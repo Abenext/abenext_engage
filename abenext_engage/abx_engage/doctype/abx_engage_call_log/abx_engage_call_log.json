@@ -1,0 +1,42 @@
+{
+  "doctype": "DocType",
+  "name": "ABX Engage Call Log",
+  "module": "ABX Engage",
+  "autoname": "hash",
+  "engine": "InnoDB",
+  "field_order": [
+    "status",
+    "provider_sid",
+    "carrier_status",
+    "metrics_json"
+  ],
+  "fields": [
+    {
+      "fieldname": "status",
+      "label": "Status",
+      "fieldtype": "Select",
+      "read_only": 1,
+      "options": "Reserved\nUncertain\nCompleted\nFailed"
+    },
+    {
+      "fieldname": "provider_sid",
+      "label": "Provider call ID",
+      "fieldtype": "Data",
+      "read_only": 1
+    },
+    {
+      "fieldname": "carrier_status",
+      "label": "Carrier status",
+      "fieldtype": "Data",
+      "read_only": 1
+    },
+    {
+      "fieldname": "metrics_json",
+      "label": "Proof evidence",
+      "fieldtype": "Long Text",
+      "read_only": 1
+    }
+  ],
+  "permissions": [],
+  "track_changes": 0
+}

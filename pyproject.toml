@@ -1,0 +1,15 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "abenext_engage"
+version = "0.1.1"
+description = "Abenext Engage internal E1 voice proof"
+requires-python = ">=3.10"
+
+[tool.setuptools.packages.find]
+include = ["abenext_engage*"]
+
+[tool.setuptools.package-data]
+abenext_engage = ["**/*.json", "**/*.html", "**/*.css", "**/*.png", "*.txt"]

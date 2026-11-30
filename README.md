@@ -1,3 +1,10 @@
 # Abenext Engage
 
-Private repository reserved for Abenext Engage. Its scope has not been defined or approved yet, so there is no code. See [abenext-platform](https://github.com/Abenext/abenext-platform) for the shared architecture.
+Private, internal development only. Frozen scope: Engage development handoff v1.1.
+App: `abenext_engage`, route: `/engage`. Frappe only.
+
+Current milestone: E1 real voice proof. Not a commercial release. Twilio Voice and OpenAI Realtime are the first candidate pair; actual account access, model availability, country eligibility, bilingual quality, latency and cost have not been established. No live customer data or production deployment. No ERPNext, Connect, CRM or Studio dependency.
+
+See [E1 guide](docs/E1.md), [tracker](docs/TRACKER.md) and [platform](https://github.com/Abenext/abenext-platform). The existing licensing v1 contract does not grant Engage entitlements. Test adapter only; production is denied.
+
+Run offline tests with `python -m unittest discover -s tests -v`. Release tooling must package only committed source; see the tracker. Owner approval and clean Frappe v15/v16 installation, live proof, CI and screenshots are required before milestone acceptance.

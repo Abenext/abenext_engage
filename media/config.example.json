@@ -1,0 +1,17 @@
+{
+  "mode": "E1_TEST",
+  "authorized": false,
+  "consent_confirmed": false,
+  "provider_budget_confirmed": false,
+  "expires_utc": "REPLACE_WITH_UTC_EXPIRY",
+  "account_sid": "REPLACE",
+  "auth_token": "REPLACE",
+  "openai_api_key": "REPLACE",
+  "from_number": "REPLACE",
+  "to_number": "REPLACE",
+  "public_base": "https://test-media.example.invalid",
+  "max_seconds": 90,
+  "port": 8765,
+  "model": "gpt-realtime",
+  "voice": "marin"
+}

@@ -1,0 +1,6 @@
+app_name = "abenext_engage"
+app_title = "Abenext Engage"
+app_publisher = "Abenext"
+app_description = "Intelligent voice and chat agents - internal E1 proof"
+app_license = "Internal development only; final license terms pending owner decision"
+app_email = "hello@abenext.com"
