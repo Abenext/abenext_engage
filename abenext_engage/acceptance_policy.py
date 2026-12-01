@@ -10,7 +10,7 @@ PHASES=(
     (5,"Speech-to-speech","Bounded isolated relay","Live latency, full-duplex and interruption acceptance"),
     (6,"Telephone history","Inbound/outbound isolated proof, private artifacts and review linkage","Authorized call, recording and retention verification"),
     (7,"Automation","Persisted simulation and retry","Worker verification and actual delivery adapter"),
-    (8,"Chat and knowledge","Text extraction, reviewed source context and bounded browser-turn memory","PDF parser and live chat validation"),
+    (8,"Chat and knowledge","Reviewed context, signed channel payload parser and durable fictional exchanges","PDF parser and live chat validation"),
     (9,"Usage and billing","Partial usage and cost scenarios","Reconciliation and approved Server billing contract"),
     (10,"Customer onboarding","Administrator boundaries and setup checklist","Approved signup, portal, entitlement and tenant isolation verification"),
 )

@@ -29,3 +29,5 @@ Existing installed sites, during authorized maintenance after backup, may provis
 Existing runtime is verified, not replaced. If a new install fails, inspect the incomplete runtime; do not blindly delete or overwrite it. This helper is not a commercial installer or automatic production upgrade.
 
 Owner-requested messaging extension: v0.1.71 adds five channel configuration drafts and offline routing in existing AI Chat. Actual external channel adapters, signatures, replay persistence, concurrent queues, delivery acceptance and public widget remain pending. Existing commercial gates unchanged.
+
+v0.1.72: signed Meta/Telegram message normalization implemented as pure policy, plus durable administrator-only fictional channel exchanges and idempotent event identities. HTTP ingress, actual provider AI dispatch/outbox, public widget and acceptance remain pending.

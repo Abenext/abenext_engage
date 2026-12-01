@@ -170,3 +170,5 @@
 - v0.1.70: same AI Chat Connection form supports site-authorized selected OpenAI, Claude, Ollama and Custom AI text agents with reviewed source, bounded history, explicit consent, private runtime and usage evidence. Existing isolated operator test unchanged. Mixed-site usage report exposes chat metrics only; no commercial billing. Full provider/production acceptance pending.
 
 - v0.1.71: existing AI Chat page supports five site-private encrypted channel configuration drafts, per-channel agent/knowledge assignment, revision checks and offline route test. Session isolation contract tested; no live webhook, external dispatch, public widget, or parallel provider processing yet. Existing cooldown and authorization remain unchanged.
+
+- v0.1.72: provider-specific signed text-event normalization (not exposed to HTTP), durable fictional exchanges in existing Conversation History, deterministic event IDs and bounded striped per-conversation locks, replay and cross-channel/session separation tests. No actual external messaging, parallel provider AI processing or live webhook endpoint.

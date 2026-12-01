@@ -123,3 +123,41 @@ def preview(channel,question,expected_revision,confirmation=None):
             return {"tested":True,"agent":agent.agent_name,"ai_provider":agent.ai_provider,"answer":result["answer"],"match_status":result["match_status"],"external_dispatches":0,"ai_generated":False,"live_enabled":False}
     except Exception:
         return {"tested":False,"reason":"Saved route unavailable. Reload and check the selected agent and source."}
+
+
+@frappe.whitelist(methods=["POST"])
+def preview_exchange(channel,peer,event,question,expected_revision,confirmation=None):
+    """Persist fictional channel conversations only. No carrier or AI requests."""
+    gate()
+    if not protected_post() or confirmation!="SAVE_FICTIONAL_CHANNEL_EXCHANGE":
+        frappe.throw("Explicit fictional exchange authorization required",frappe.PermissionError)
+    from abenext_engage.channel_intake import fictional_event,exchange_identity,exchange_lock
+    from abenext_engage.e4_api import CONV,CF,row
+    try:
+        incoming=fictional_event(peer,event,question)
+        data,revision=load(channel)
+        if revision!=expected_revision:
+            raise ValueError("Configuration changed")
+        secret=hashlib.sha256(("engage-channel-preview:"+frappe.conf.get("encryption_key")).encode()).digest()
+        label,name=exchange_identity(secret,channel,data["account"] or "website",incoming,revision)
+        with exchange_lock(private_dir(),label):
+            current,current_revision=load(channel)
+            if current_revision!=revision:
+                raise ValueError("Configuration changed")
+            agent,source=links(current)
+            existing=frappe.db.get_value(CONV,name,CF,as_dict=True)
+            if existing:
+                if existing.session_label!=label or existing.question!=incoming["text"] or existing.mode!="Offline retrieval":
+                    raise ValueError("Event identity conflict")
+                return {"saved":True,"duplicate":True,"exchange":row(existing,CF),"external_dispatches":0,"ai_generated":False}
+            result=reply(incoming["text"],agent.language,[source])
+            doc=frappe.get_doc({"doctype":CONV,"session_label":label,"language":agent.language,"question":incoming["text"],**result})
+            doc.flags.engage_offline_exchange=True
+            doc.insert(ignore_permissions=True,set_name=name)
+            if doc.name!=name:
+                raise RuntimeError("Exchange identity mismatch")
+            frappe.db.commit()
+            return {"saved":True,"duplicate":False,"exchange":row(doc,CF),"agent":agent.agent_name,"ai_provider":agent.ai_provider,"external_dispatches":0,"ai_generated":False}
+    except Exception:
+        frappe.db.rollback()
+        return {"saved":False,"reason":"Exchange not confirmed. Check the saved channel, fictional IDs and Conversation History before retrying."}

@@ -1,0 +1,7 @@
+# Messaging intake increment v0.1.72
+
+Existing Chat > Messaging Channels can save fictional TEST- customer/event exchanges using deterministic offline retrieval and the existing immutable Conversation DocType. Same event returns the saved exchange; conflicting reuse is rejected. Distinct site/channel/account/peer/configuration revision produces a distinct conversation label. 64 nonblocking site-private lock stripes bound concurrent fictional requests; a stripe collision can require manual retry. Database primary-key uniqueness is the final duplicate guard. No provider AI requests, external sends, public website widget or public callback routes.
+
+Pure signed input parser supports bounded Meta WhatsApp, Messenger, Instagram HMAC-SHA256 payloads and Telegram secret-header private text updates. Non-text events, echo, non-private Telegram events, wrong account and invalid signatures are excluded/rejected. Telegram shared secret is authentication, not a raw-body signature; external endpoint must bind the bot configuration and enforce transport, replay and retention policy. Parser is not deployed as ingress and does not persist raw events.
+
+References: https://whatsapp.github.io/WhatsApp-Nodejs-SDK/api-reference/webhooks/start/ ; https://core.telegram.org/bots/api . Real provider payload and public callback acceptance, durable production inbox/outbox, retry reconciliation, opt-in/customer privacy, separate concurrency and budget limits remain required. No new schema or page; existing cumulative targeted reload requirements remain.
