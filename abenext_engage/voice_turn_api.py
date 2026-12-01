@@ -21,7 +21,13 @@ def capability(agent):
             connection(profile["endpoint"],settings["ai_model"],settings["ai_voice"],profile["key"])
         except Exception:
             return {"ready":False,"reason":"Azure requires a valid resource HTTPS endpoint, Realtime deployment and supported voice."}
-    ready=site_enabled() and settings["ai_provider"] in ("Google Gemini","OpenAI","Azure OpenAI") and runtime().is_file()
+    if settings["ai_provider"]=="Deepgram":
+        from abenext_engage.deepgram_turn_policy import validate_configuration
+        try:
+            validate_configuration(settings["ai_model"],settings["ai_voice"],doc.language)
+        except ValueError:
+            return {"ready":False,"reason":"Deepgram preview requires English, a supported managed OpenAI model and an English Aura-2 voice."}
+    ready=site_enabled() and settings["ai_provider"] in ("Google Gemini","OpenAI","Azure OpenAI","Deepgram") and runtime().is_file()
     return {"ready":ready,"reason":"Selected provider microphone turn available; consent required." if ready else "Provider microphone adapter, runtime or site authorization unavailable."}
 
 @frappe.whitelist(methods=["POST"])
@@ -29,7 +35,7 @@ def send(agent,audio,confirmation=None):
     doc,settings=selected(agent)
     if not site_enabled() or not protected_post() or confirmation!="AUTHORIZE_MICROPHONE_TURN":
         frappe.throw("Protected microphone authorization required",frappe.PermissionError)
-    if settings["ai_provider"] not in ("Google Gemini","OpenAI","Azure OpenAI"):
+    if settings["ai_provider"] not in ("Google Gemini","OpenAI","Azure OpenAI","Deepgram"):
         return {"verified":False,"reason":"Provider microphone adapter unavailable"}
     try:
         if not isinstance(audio,str) or len(audio)>341336:
@@ -47,12 +53,15 @@ def send(agent,audio,confirmation=None):
                 key=load()
             else:
                 from abenext_engage.ai_profile_api import load as load_profile
-                script=root/"openai_voice_turn.py"
+                script=root/("deepgram_voice_turn.py" if provider=="Deepgram" else "openai_voice_turn.py")
                 profile=load_profile(provider)
                 key=profile["key"]
             payload={"key":key,"model":settings["ai_model"],"voice":settings["ai_voice"],"language":str(doc.language)[:40],"greeting":str(doc.greeting or "")[:2000],"instructions":str(doc.instructions or "")[:6000],"audio":audio}
             if provider=="Azure OpenAI":
                 payload.update({"provider":provider,"endpoint":profile["endpoint"]})
+            if provider=="Deepgram":
+                from abenext_engage.deepgram_turn_policy import validate_configuration
+                validate_configuration(payload["model"],payload["voice"],payload["language"])
             store_cipher(cooldown_path(),str(time.time()))
             result=subprocess.run([str(runtime()),str(script)],input=json.dumps(payload),text=True,stdout=subprocess.PIPE,stderr=subprocess.DEVNULL,timeout=40,check=True)
             data=json.loads(result.stdout)
