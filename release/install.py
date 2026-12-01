@@ -14,8 +14,8 @@ import zipfile
 from pathlib import Path, PurePosixPath
 
 APP = "abenext_engage"
-VERSION = "0.1.20"
-NAME = "Abenext_Engage_E1_v" + VERSION + ".zip"
+VERSION = "0.1.21"
+NAME = "Abenext_Engage_Dev_v" + VERSION + ".zip"
 
 
 def sha(data):
@@ -86,8 +86,8 @@ def main():
         installed = json.loads(capture("bench", "--site", a.site, "execute", "frappe.get_installed_apps").splitlines()[-1])
         if set(installed) != {"frappe"}:
             raise ValueError("Clean Frappe-only test site required")
-        subprocess.run([str(python), "-c", "import sys,frappe; frappe.init(site=sys.argv[1],sites_path='.'); frappe.connect(); assert not frappe.db.exists('DocType','ABX Engage Call Log'); assert not frappe.db.exists('DocType','ABX Engage Agent'); assert not frappe.db.exists('DocType','ABX Engage Voice Provider'); assert not frappe.db.exists('DocType','ABX Engage Contact'); assert not frappe.db.exists('DocType','ABX Engage Call Review'); assert not frappe.db.exists('DocType','ABX Engage Commitment'); assert not frappe.db.exists('DocType','ABX Engage Follow Up'); assert not frappe.db.exists('DocType','ABX Engage Automation Rule'); assert not frappe.db.exists('DocType','ABX Engage Knowledge'); assert not frappe.db.exists('DocType','ABX Engage Conversation'); assert not frappe.db.exists('DocType','ABX Engage Plan Draft'); assert not frappe.db.exists('Module Def','ABX Engage'); frappe.destroy()", a.site], cwd=sites, env=env, check=True)
-        if any((apps / "frappe/frappe/www" / n).exists() for n in ("engage.html", "engage.py", "engage", "engage_providers.html", "engage_providers.py", "engage_agents.html", "engage_agents.py", "engage_studio.html", "engage_studio.py", "engage_history.html", "engage_history.py", "engage_contacts.html", "engage_contacts.py", "engage_reviews.html", "engage_reviews.py", "engage_commitments.html", "engage_commitments.py", "engage_followups.html", "engage_followups.py", "engage_automation.html", "engage_automation.py", "engage_queue.html", "engage_queue.py", "engage_knowledge.html", "engage_knowledge.py", "engage_chat.html", "engage_chat.py", "engage_conversations.html", "engage_conversations.py", "engage_reports.html", "engage_reports.py", "engage_billing.html", "engage_billing.py", "engage_plans.html", "engage_plans.py", "engage_licensing.html", "engage_licensing.py")):
+        subprocess.run([str(python), "-c", "import sys,frappe; frappe.init(site=sys.argv[1],sites_path='.'); frappe.connect(); assert not frappe.db.exists('DocType','ABX Engage Call Log'); assert not frappe.db.exists('DocType','ABX Engage Agent'); assert not frappe.db.exists('DocType','ABX Engage Voice Provider'); assert not frappe.db.exists('DocType','ABX Engage Contact'); assert not frappe.db.exists('DocType','ABX Engage Call Review'); assert not frappe.db.exists('DocType','ABX Engage Commitment'); assert not frappe.db.exists('DocType','ABX Engage Follow Up'); assert not frappe.db.exists('DocType','ABX Engage Automation Rule'); assert not frappe.db.exists('DocType','ABX Engage Knowledge'); assert not frappe.db.exists('DocType','ABX Engage Conversation'); assert not frappe.db.exists('DocType','ABX Engage Plan Draft'); assert not frappe.db.exists('DocType','ABX Engage Settings'); assert not frappe.db.exists('Module Def','ABX Engage'); frappe.destroy()", a.site], cwd=sites, env=env, check=True)
+        if any((apps / "frappe/frappe/www" / n).exists() for n in ("engage.html", "engage.py", "engage", "engage_providers.html", "engage_providers.py", "engage_agents.html", "engage_agents.py", "engage_studio.html", "engage_studio.py", "engage_history.html", "engage_history.py", "engage_contacts.html", "engage_contacts.py", "engage_reviews.html", "engage_reviews.py", "engage_commitments.html", "engage_commitments.py", "engage_followups.html", "engage_followups.py", "engage_automation.html", "engage_automation.py", "engage_queue.html", "engage_queue.py", "engage_knowledge.html", "engage_knowledge.py", "engage_chat.html", "engage_chat.py", "engage_conversations.html", "engage_conversations.py", "engage_reports.html", "engage_reports.py", "engage_billing.html", "engage_billing.py", "engage_plans.html", "engage_plans.py", "engage_licensing.html", "engage_licensing.py", "engage_settings.html", "engage_settings.py", "engage_onboarding.html", "engage_onboarding.py")):
             raise ValueError("Route collision")
         return version
     with os.fdopen(os.open(sites / ".abenext-engage-install.lock", os.O_CREAT | os.O_RDWR | os.O_NOFOLLOW, 0o600), "a") as lock:
@@ -139,9 +139,9 @@ def main():
                 f.write(("\n" if content and not content.endswith("\n") else "") + APP + "\n")
             cmd("bench", "--site", a.site, "install-app", APP)
             cmd("bench", "build", "--app", APP)
-            cmd("bench", "--site", a.site, "set-config", "abenext_engage_e1_test", "1", "--parse")
+            cmd("bench", "--site", a.site, "set-config", "abenext_engage_e1_test", "0", "--parse")
             cmd("bench", "--site", a.site, "clear-cache")
-            cmd("bench", "--site", a.site, "execute", "abenext_engage.proof.verify")
+            cmd("bench", "--site", a.site, "execute", "abenext_engage.release_check.verify")
             cmd(python, "-m", "unittest", "discover", "-s", apps / APP / "tests", "-v")
             for n, value in files.items():
                 if n.startswith(APP + "/") and sha((apps / n).read_bytes()) != sha(value):

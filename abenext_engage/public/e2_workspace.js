@@ -7,7 +7,7 @@
   const fields = Array.from(form.querySelectorAll("[data-e2-field]"));
   const columns = Array.from(root.querySelectorAll("[data-e2-column]"), el => el.dataset.e2Column);
   const csrf = document.querySelector('meta[name="engage-csrf"]').content;
-  let rows = [], links = {}, loaded = false, busy = false, selected = null, truncated = false;
+  let rows = [], links = {}, loaded = false, busy = false, selected = null, truncated = false, defaultTimezone = "";
   async function api(method, payload) {
     const opts = {credentials:"same-origin",cache:"no-store",headers:{"Accept":"application/json"}};
     let path = "/api/method/abenext_engage.e2_api." + method;
@@ -49,6 +49,7 @@
         field.disabled=false;
       }
       if(row)field.value=val??"";
+      else if(key==="timezone"&&defaultTimezone)field.value=defaultTimezone;
     });
     id("e2-form-title").textContent=row?"Edit record":"New record";
     id("e2-message").textContent=Object.values(links).some(x=>x.truncated)?"Link lists show the latest 100 records.":"";
@@ -78,5 +79,7 @@
     }catch(_){loaded=false;id("e2-message").textContent="Save not confirmed. Reload and check before retrying.";}
     finally{busy=false;id("e2-save").disabled=!loaded;render();}
   });
-  refresh().catch(()=>{loaded=false;render();});
+  fetch("/api/method/abenext_engage.e6_api.get_settings",{credentials:"same-origin",cache:"no-store",headers:{"Accept":"application/json"}})
+    .then(async response=>{if(response.ok){const data=await response.json();defaultTimezone=data.message?.default_timezone||"";}})
+    .catch(()=>{}).then(refresh).catch(()=>{loaded=false;render();});
 })();

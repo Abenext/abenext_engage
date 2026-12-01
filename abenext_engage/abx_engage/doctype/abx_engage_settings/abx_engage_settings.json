@@ -1,0 +1,38 @@
+{
+  "doctype": "DocType",
+  "name": "ABX Engage Settings",
+  "module": "ABX Engage",
+  "issingle": 1,
+  "engine": "InnoDB",
+  "field_order": [
+    "workspace_name",
+    "default_language",
+    "default_timezone"
+  ],
+  "fields": [
+    {
+      "fieldname": "workspace_name",
+      "label": "Workspace Name",
+      "fieldtype": "Data",
+      "reqd": 1,
+      "default": "Abenext Engage"
+    },
+    {
+      "fieldname": "default_language",
+      "label": "Default Chat Language",
+      "fieldtype": "Select",
+      "options": "English\nUrdu\nEnglish + Urdu",
+      "reqd": 1,
+      "default": "English"
+    },
+    {
+      "fieldname": "default_timezone",
+      "label": "Default Contact and Follow-up Timezone",
+      "fieldtype": "Data",
+      "reqd": 1,
+      "default": "UTC"
+    }
+  ],
+  "permissions": [],
+  "track_changes": 0
+}

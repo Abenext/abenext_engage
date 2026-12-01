@@ -9,7 +9,7 @@ import zipfile
 from pathlib import Path, PurePosixPath
 
 APP = "abenext_engage"
-VERSION = "0.1.20"
+VERSION = "0.1.21"
 
 
 def git(*args):
@@ -38,7 +38,7 @@ def build(ref, destination):
                 "files": {path: hashlib.sha256(value).hexdigest() for path, value in sorted(payload.items())}}
     payload["MANIFEST.json"] = json.dumps(manifest, indent=2, sort_keys=True).encode()
     destination.mkdir(parents=True, exist_ok=True)
-    out = destination / ("Abenext_Engage_E1_v" + VERSION + ".zip")
+    out = destination / ("Abenext_Engage_Dev_v" + VERSION + ".zip")
     with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
         for path, value in sorted(payload.items()):
             info = zipfile.ZipInfo(path, (2026, 12, 1, 0, 0, 0))

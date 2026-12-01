@@ -18,7 +18,7 @@ class DashboardTests(unittest.TestCase):
         for text in ("Engage", "Dashboard", "Disabled on this site", "Access unverified", "Pending verification"):
             self.assertIn(text, html)
         self.assertEqual(html.count(' disabled title='), 4)
-        self.assertIn("engage.css?v=0.1.20", html)
+        self.assertIn("engage.css?v=0.1.21", html)
         self.assertNotIn('id="agent-form"', html)
         self.assertNotIn('id="provider-dialog"', html)
         self.assertIn("No simulated call counts", html)
@@ -109,7 +109,7 @@ class DashboardTests(unittest.TestCase):
         for page,kind in (("automation","rules"),("queue","queue")):
             html=self.render("engage_"+page)
             self.assertIn('data-e3-page="'+kind+'"',html)
-            self.assertIn("e3_workspace.js?v=0.1.20",html)
+            self.assertIn("e3_workspace.js?v=0.1.21",html)
             self.assertNotIn('id="e2-form"',html)
             self.assertEqual(html.count('aria-current="page"'),1)
 
@@ -117,7 +117,7 @@ class DashboardTests(unittest.TestCase):
         for page,kind in (("knowledge","knowledge"),("chat","chat"),("conversations","history")):
             html=self.render("engage_"+page)
             self.assertIn('data-e4-page="'+kind+'"',html)
-            self.assertIn("e4_workspace.js?v=0.1.20",html)
+            self.assertIn("e4_workspace.js?v=0.1.21",html)
             self.assertEqual(html.count('aria-current="page"'),1)
             self.assertNotIn('id="provider-dialog"',html)
         self.assertIn("Offline retrieval · Not AI",self.render("engage_chat"))
@@ -130,7 +130,16 @@ class DashboardTests(unittest.TestCase):
             self.assertNotIn('id="provider-dialog"',html)
             if page!="licensing":
                 self.assertIn('data-e5-page="'+page+'"',html)
-                self.assertIn("e5_workspace.js?v=0.1.20",html)
+                self.assertIn("e5_workspace.js?v=0.1.21",html)
         self.assertIn("Not verified for Engage",self.render("engage_licensing"))
         self.assertIn("Not reconciled",self.render("engage_billing"))
         self.assertIn("Illustrative scenarios only",self.render("engage_plans"))
+
+    def test_e6_routes_and_all_declared_pages(self):
+        from abenext_engage.e6_policy import ROUTES
+        for route,marker in ROUTES:
+            html=self.render(route)
+            self.assertIn(marker,html)
+            self.assertEqual(html.count('aria-current="page"'),1)
+        self.assertIn("No customer registration",self.render("engage_onboarding"))
+        self.assertIn("Save Settings",self.render("engage_settings"))

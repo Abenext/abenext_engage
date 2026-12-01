@@ -75,8 +75,8 @@
   }
   if(root.dataset.e4Page==="chat"){
     const form=id("e4-chat-form"),button=id("e4-ask");
-    button.disabled=!csrf;
-    status.textContent=csrf?"Ready for offline retrieval.":"Session token unavailable. Reload the page.";
+    button.disabled=true;
+    fetch("/api/method/abenext_engage.e6_api.get_settings",{credentials:"same-origin",cache:"no-store",headers:{"Accept":"application/json"}}).then(async response=>{if(response.ok){const data=await response.json(),language=data.message?.default_language;if(Array.from(id("e4-chat-language").options).some(o=>o.value===language))id("e4-chat-language").value=language;}}).catch(()=>{}).finally(()=>{button.disabled=!csrf;status.textContent=csrf?"Ready for offline retrieval.":"Session token unavailable. Reload the page.";});
     form.addEventListener("submit",async e=>{
       e.preventDefault();if(busy||!csrf||!form.reportValidity())return;
       busy=true;button.disabled=true;

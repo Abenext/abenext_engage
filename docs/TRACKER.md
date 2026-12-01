@@ -57,3 +57,6 @@
 
 - v0.1.19 offline CI and package passed (run 46693191535).
 - v0.1.20: E5 offline reports/analytics, creation-date filters and current state counts, usage monitoring with unknown commercial meters, local plan scenario DocType/list/create/edit/archive, licensing readiness. Reviewed pinned v1 licensing contract; no Engage entitlement or metering API, no remote request or commercial writes. Four policy tests and route render coverage. Original scope PDF and live acceptance verification pending.
+
+- v0.1.20 offline CI and package passed (run 46694044765).
+- v0.1.21: E6 settings singleton, workspace defaults, setup/readiness page, all-schema/all-route structural check, fresh installer leaves E1 flag disabled, committed development ZIP integrity validation and JS syntax checks. Master licensing contract remains v1 without Engage. No customer roles/activation, live execution, or commercial release. Actual install, HTTP, recovery and live acceptance pending.

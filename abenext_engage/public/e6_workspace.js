@@ -1,0 +1,46 @@
+(() => {
+  "use strict";
+  const id=key=>document.getElementById(key), status=id("e6-status");
+  const csrf=document.querySelector('meta[name="engage-csrf"]')?.content;
+  async function api(method,payload){
+    const opts={credentials:"same-origin",cache:"no-store",headers:{"Accept":"application/json"}};
+    if(payload){opts.method="POST";opts.headers["Content-Type"]="application/json";opts.headers["X-Frappe-CSRF-Token"]=csrf;opts.body=JSON.stringify(payload);}
+    const response=await fetch("/api/method/abenext_engage.e6_api."+method,opts),result=await response.json();
+    if(!response.ok||result.exc||result.exception||!("message" in result))throw Error("Request failed");
+    return result.message;
+  }
+  const form=id("e6-form");
+  if(form){
+    const fields={workspace_name:id("e6-name"),default_language:id("e6-language"),default_timezone:id("e6-timezone")};
+    let ready=false,busy=false;
+    function fill(data){Object.keys(fields).forEach(k=>{fields[k].value=data[k]??"";});}
+    function sync(){Object.values(fields).forEach(f=>f.disabled=!ready||busy||!csrf);id("e6-save").disabled=!ready||busy||!csrf;}
+    api("get_settings").then(data=>{fill(data);ready=true;status.textContent="Preferences loaded.";}).catch(()=>{status.textContent="Settings unavailable. Verify schema and workers.";}).finally(sync);
+    form.addEventListener("submit",async e=>{
+      e.preventDefault();if(!ready||busy||!csrf||!form.reportValidity())return;
+      const values=Object.fromEntries(Object.entries(fields).map(([k,v])=>[k,v.value]));
+      busy=true;sync();status.textContent="Saving preferences…";
+      try{const result=await api("save_settings",{values});fill(result);status.textContent="Preferences saved.";}
+      catch(_){ready=false;status.textContent="Save not confirmed. Reload and check preferences.";}
+      finally{busy=false;sync();}
+    });return;
+  }
+  if(!id("e6-readiness"))return;
+  async function refresh(){
+    id("e6-refresh").disabled=true;status.textContent="Checking installed schema…";id("e6-rows").replaceChildren();
+    try{
+      const data=await api("readiness");
+      if(!Array.isArray(data?.schemas))throw Error("Invalid result");
+      let passed=0;
+      data.schemas.forEach(item=>{
+        const tr=document.createElement("tr");
+        [item.doctype,item.installed?"Yes":"Missing",item.empty_permissions?"Yes":"Not verified"].forEach(value=>{const td=document.createElement("td");td.textContent=value;tr.append(td);});
+        if(item.installed&&item.empty_permissions)passed++;
+        id("e6-rows").append(tr);
+      });
+      status.textContent=passed+" of "+data.schemas.length+" schema checks passed · "+data.route_count+" declared routes · v"+data.version;
+    }catch(_){status.textContent="Checks unavailable. No readiness result verified.";}
+    finally{id("e6-refresh").disabled=false;}
+  }
+  id("e6-refresh").addEventListener("click",refresh);refresh();
+})();
