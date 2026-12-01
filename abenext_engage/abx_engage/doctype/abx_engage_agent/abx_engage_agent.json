@@ -8,6 +8,9 @@
     "agent_name",
     "language",
     "provider_connection",
+    "ai_provider",
+    "ai_model",
+    "ai_voice",
     "voice_country",
     "custom_country",
     "voice_provider",
@@ -81,6 +84,23 @@
       "fieldtype": "Select",
       "options": "Draft",
       "default": "Draft",
+      "read_only": 1
+    },
+    {
+      "fieldname": "ai_provider",
+      "label": "Configured AI Provider",
+      "fieldtype": "Data"
+    },
+    {
+      "fieldname": "ai_model",
+      "label": "AI Model",
+      "fieldtype": "Data",
+      "read_only": 1
+    },
+    {
+      "fieldname": "ai_voice",
+      "label": "AI Voice",
+      "fieldtype": "Data",
       "read_only": 1
     }
   ],

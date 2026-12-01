@@ -7,6 +7,9 @@
   const fields = {agent_name:byId("agent-name"), language:byId("agent-language"), greeting:byId("agent-greeting"), instructions:byId("agent-instructions"), voice_country:byId("voice-country"), custom_country:byId("custom-country"), voice_provider:byId("voice-provider"), custom_provider:byId("custom-provider")};
   const connection = byId("agent-connection");
   let connections = [], connectionsLoaded = false;
+  const ai=byId("agent-ai-provider");let aiRows=[],aiLoaded=false;
+  function showAI(){const row=aiRows.find(r=>r.provider===ai.value);byId("agent-ai-model").textContent=row?.model||"Not configured";byId("agent-ai-voice").textContent=row?.voice||"Not configured";byId("agent-ai-status").textContent=row?.state||"Select a saved AI configuration.";byId("preview-ai-engine").textContent=ai.value||"Not selected";}
+  ai.addEventListener("change",showAI);
   const save = form.querySelector('button[type="submit"]');
   const csrf = document.querySelector('meta[name="engage-csrf"]').content;
   let drafts = [], busy = false, loaded = false;
@@ -39,6 +42,8 @@
     if (linked && !Array.from(connection.options).some(o => o.value === linked)) connection.add(new Option("Linked draft (not in loaded list)", linked));
     connection.value = linked;
     select.value = item ? item.name : "";
+    if(item?.ai_provider&&!Array.from(ai.options).some(o=>o.value===item.ai_provider))ai.add(new Option(item.ai_provider+" (configuration unavailable)",item.ai_provider));
+    ai.value=item?.ai_provider||"";showAI();
     if (item) Object.keys(fields).filter(k => k !== "voice_provider").forEach(k => { fields[k].value = item[k] || ""; });
     syncVoice(item ? item.voice_provider || "" : "");
     if (linked) applyConnection();
@@ -61,6 +66,7 @@
     byId("agent-new").disabled = value || !loaded;
     Object.values(fields).forEach(field => { field.disabled = value || !loaded; });
     connection.disabled = value || !loaded || !connectionsLoaded;
+    ai.disabled=value||!loaded||!aiLoaded;
     manualButtons.forEach(button => { button.disabled = value || !loaded || !csrf; });
   }
   async function api(method, data) {
@@ -122,20 +128,21 @@
     if (busy || !loaded || !csrf || !form.reportValidity()) return;
     const payload = Object.fromEntries(Object.entries(fields).map(([k,v]) => [k,v.value]));
     if (connectionsLoaded) payload.provider_connection = connection.value;
+    if(aiLoaded)payload.ai_provider=ai.value;
     if (select.value) payload.name = select.value;
     setBusy(true);
     message.textContent = "Saving draft…";
     try {
       const draft = await api("save_agent", payload);
       if (!draft || !draft.name) throw new Error("Missing ID");
-      message.textContent = "Draft saved. Live calling remains locked.";
+      message.textContent = "Draft saved. Live calling remains locked.";window.EngageNotice?.report(message.textContent,"success","Agent Saved");
       try { await refresh(draft.name); }
       catch (_) { loaded = false; message.textContent = "Draft saved. Reload the page to refresh the list."; }
-    } catch (_) { message.textContent = "Save not confirmed. Reload and check the list before retrying."; loaded = false; }
+    } catch (_) { message.textContent = "Save not confirmed. Reload and check the list before retrying."; loaded = false;window.EngageNotice?.report(message.textContent); }
     finally { setBusy(false); }
   });
   setBusy(true);
-  loadConnections().then(() => refresh()).then(() => {
+  Promise.all([loadConnections(),api("configured_ai_providers").then(rows=>{if(!Array.isArray(rows))throw Error("Unavailable");aiRows=rows;ai.replaceChildren(new Option("No AI configuration",""));rows.forEach(r=>ai.add(new Option(r.provider,r.provider)));aiLoaded=true;}).catch(()=>{byId("agent-ai-status").textContent="AI configuration unavailable.";})]).then(() => refresh()).then(() => {
     const params = new URLSearchParams(window.location.search);
     const requested = params.get("provider"), country = params.get("country");
     if (csrf && requested && providerOptions.includes(requested)) {
