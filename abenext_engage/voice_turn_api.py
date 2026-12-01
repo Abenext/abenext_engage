@@ -10,15 +10,20 @@ from abenext_engage.gemini_setup import protected_post, load
 from abenext_engage.provider_credentials import private_dir, store_cipher
 from abenext_engage.e1_policy import attempt_lock
 
-PAIR=("Anthropic Claude","ElevenLabs")
+PAIR=("Anthropic Claude","ElevenLabs","Ollama","Custom AI Provider")
 
-def pair_configuration(language):
+def pair_configuration(language,provider):
     from abenext_engage.ai_profile_api import load as load_profile,gate
     from abenext_engage.speech_pair_policy import validate_pair
     gate()
-    claude=load_profile("Anthropic Claude")
     speech=load_profile("ElevenLabs")
-    return validate_pair(claude,speech,language)
+    if provider in ("Ollama","Custom AI Provider"):
+        from abenext_engage.local_gateway_policy import validate_gateway
+        from abenext_engage.speech_pair_policy import validate_speech
+        approved=frappe.conf.get("abenext_engage_local_ai_gateways") or {}
+        gateway=validate_gateway(provider,load_profile(provider),approved)
+        return {**validate_speech(speech,language),**gateway}
+    return validate_pair(load_profile("Anthropic Claude"),speech,language)
 
 @frappe.whitelist(methods=["GET"])
 def capability(agent):
@@ -39,9 +44,9 @@ def capability(agent):
             return {"ready":False,"reason":"Deepgram preview requires English, a supported managed OpenAI model and an English Aura-2 voice."}
     if settings["ai_provider"] in PAIR:
         try:
-            pair_configuration(doc.language)
+            pair_configuration(doc.language,settings["ai_provider"])
         except Exception:
-            return {"ready":False,"reason":"English preview requires configured Claude and ElevenLabs profiles, a supported speech model and voice ID."}
+            return {"ready":False,"reason":"English preview requires ElevenLabs speech configuration and the selected text provider profile. Local gateways require site-operator approval."}
     ready=site_enabled() and settings["ai_provider"] in ("Google Gemini","OpenAI","Azure OpenAI","Deepgram",*PAIR) and runtime().is_file()
     return {"ready":ready,"reason":"Selected provider microphone turn available; consent required." if ready else "Provider microphone adapter, runtime or site authorization unavailable."}
 

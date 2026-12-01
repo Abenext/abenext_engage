@@ -10,7 +10,8 @@ import wave
 from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
 from abenext_engage.gemini_policy import NoRedirect
-from abenext_engage.speech_pair_policy import validate_pair
+from abenext_engage.speech_pair_policy import validate_pair,validate_speech
+from abenext_engage.local_gateway_policy import validate_gateway,chat_request,chat_result
 from abenext_engage.voice_preview_policy import MAX_PCM,wav_base64
 
 def post(opener,url,key_headers,body,content_type,limit):
@@ -37,7 +38,14 @@ def multipart(pcm):
     return b"".join(parts),"multipart/form-data; boundary="+boundary
 
 def run(p,opener=None):
-    pair=validate_pair({"key":p["claude_key"],"model":p["claude_model"],"endpoint":""},{"key":p["speech_key"],"model":p["speech_model"],"voice":p["speech_voice"],"endpoint":""},p["language"])
+    speech={"key":p["speech_key"],"model":p["speech_model"],"voice":p["speech_voice"],"endpoint":""}
+    provider=p.get("gateway_provider")
+    if provider:
+        pair=validate_speech(speech,p["language"])
+        # The parent API confirms the exact site operator allowlist before spawning us.
+        gateway=validate_gateway(provider,{"endpoint":p["gateway_origin"],"key":p["gateway_key"],"model":p["gateway_model"]},{provider:p["gateway_origin"]})
+    else:
+        pair=validate_pair({"key":p["claude_key"],"model":p["claude_model"],"endpoint":""},speech,p["language"])
     pcm=base64.b64decode(p["audio"],validate=True)
     if not 3200<=len(pcm)<=256000 or len(pcm)%2:
         raise ValueError("Invalid input")
@@ -50,14 +58,19 @@ def run(p,opener=None):
     if not isinstance(inp,str) or not inp.strip() or len(inp)>4000:
         raise ValueError("Transcript unavailable")
     system="Fictional administrator voice test. Answer briefly in English in one sentence. No tools or customer data. Saved greeting context: "+p["greeting"]+"\nSaved instructions: "+p["instructions"]
-    request={"model":pair["claude_model"],"max_tokens":128,"system":system,"messages":[{"role":"user","content":inp}],"stream":False}
-    reply=json.loads(post(opener,"https://api.anthropic.com/v1/messages",{"x-api-key":pair["claude_key"],"anthropic-version":"2023-06-01"},json.dumps(request).encode(),"application/json",131072))
-    if reply.get("stop_reason") not in ("end_turn","max_tokens") or not isinstance(reply.get("content"),list):
-        raise ValueError("Response incomplete")
-    blocks=reply["content"]
-    if not blocks or any(b.get("type")!="text" or not isinstance(b.get("text"),str) for b in blocks):
-        raise ValueError("Unexpected response content")
-    text=" ".join(b["text"] for b in blocks).strip()
+    if provider:
+        url,auth,request=chat_request(gateway,system,inp)
+        reply=json.loads(post(opener,url,auth,json.dumps(request).encode(),"application/json",131072))
+        text=chat_result(provider,reply)
+    else:
+        request={"model":pair["claude_model"],"max_tokens":128,"system":system,"messages":[{"role":"user","content":inp}],"stream":False}
+        reply=json.loads(post(opener,"https://api.anthropic.com/v1/messages",{"x-api-key":pair["claude_key"],"anthropic-version":"2023-06-01"},json.dumps(request).encode(),"application/json",131072))
+        if reply.get("stop_reason") not in ("end_turn","max_tokens") or not isinstance(reply.get("content"),list):
+            raise ValueError("Response incomplete")
+        blocks=reply["content"]
+        if not blocks or any(b.get("type")!="text" or not isinstance(b.get("text"),str) for b in blocks):
+            raise ValueError("Unexpected response content")
+        text=" ".join(b["text"] for b in blocks).strip()
     if not text or len(text)>1000:
         raise ValueError("Speech response limit")
     audio=post(opener,"https://api.elevenlabs.io/v1/text-to-speech/"+pair["speech_voice"]+"?output_format=pcm_24000",headers,json.dumps({"text":text,"model_id":pair["speech_model"]}).encode(),"application/json",MAX_PCM)
