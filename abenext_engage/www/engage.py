@@ -1,5 +1,7 @@
 import frappe
 
+from abenext_engage.e1_policy import test_allowed
+
 no_cache = 1
 
 
@@ -8,9 +10,18 @@ def get_context(context):
         frappe.local.flags.redirect_location = "/login?redirect-to=/engage"
         raise frappe.Redirect
     if frappe.session.user != "Administrator":
-        frappe.throw("E1 is restricted to the isolated test-site administrator", frappe.PermissionError)
-    from abenext_engage.proof import test_gate
-    test_gate()
+        frappe.throw("Engage development preview is restricted to Administrator", frappe.PermissionError)
     context.no_cache = 1
-    context.attempts = frappe.get_all("ABX Engage Call Log", fields=["status", "carrier_status", "creation"], limit=1)
+    context.test_enabled = test_allowed(
+        frappe.conf.get("abenext_engage_e1_test"),
+        frappe.get_installed_apps(),
+        frappe.session.user,
+    )
+    context.attempts = []
+    if context.test_enabled:
+        context.attempts = frappe.get_all(
+            "ABX Engage Call Log",
+            fields=["status", "carrier_status", "creation"],
+            limit=1,
+        )
     return context

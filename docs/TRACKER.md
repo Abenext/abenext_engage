@@ -1,9 +1,11 @@
 # Engage milestone tracker
 
 - Frozen scope: Engage handoff v1.1. Master reference: abenext-platform commit b4ae956e2ff946ca5a145ce2be4edde2efa1bcb8.
-- E1: In development, v0.1.2. Private Frappe-only foundation, branded route, protected configuration, durable attempt, media bridge, offline unit tests and committed-source fresh installer added.
+- E1: In development, v0.1.3. Private Frappe-only foundation, branded route, protected configuration, durable attempt, media bridge, offline unit tests and committed-source fresh installer added.
 - Offline CI workflow and development ZIP artifact configured; results pending. No commercial release. Current runtime requires Python 3.11+; v15 Python 3.10 compatibility remains to be addressed.
 - Actual isolated v15/v16 install, HTTP permission verification, desktop/mobile screenshots, signed callback/replay integration tests, concurrency proof, installer failure recovery, real call, measured cost, bilingual/date/timezone and interruption/stop acceptance pending.
 - Current licensing v1 is not an Engage entitlement contract. No production bypass or guessed endpoints.
 - E2/E3 case and automation, E4 chat and knowledge, E5/E6 commercial completion gated on E1 approval.
 - Ownership and distribution terms require owner decision. No production changes or sibling repository edits.
+
+- v0.1.3: permit Administrator-only read-only development status page on co-installed sites. No call evidence queried when E1 gate is closed; no dialing, provider access or configuration changes. Live proof still requires an isolated Frappe-only test site. Production route verification pending.

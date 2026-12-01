@@ -8,3 +8,5 @@ Current milestone: E1 real voice proof. Not a commercial release. Twilio Voice a
 See [E1 guide](docs/E1.md), [tracker](docs/TRACKER.md) and [platform](https://github.com/Abenext/abenext-platform). The existing licensing v1 contract does not grant Engage entitlements. Test adapter only; production is denied.
 
 Run offline tests with `python -m unittest discover -s tests -v`. Release tooling must package only committed source; see the tracker. Owner approval and clean Frappe v15/v16 installation, live proof, CI and screenshots are required before milestone acceptance.
+
+The Administrator may view the read-only development status at `/engage` on a site with other apps installed. E1 provider execution and access to test evidence remain restricted to an explicitly enabled isolated Frappe-only site. Co-installation does not authorize live calls.
