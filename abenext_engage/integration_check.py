@@ -31,7 +31,7 @@ def run(confirmation=None):
     from frappe.utils import nowdate
     verify()
     # No existing workflow/evidence data allowed. Settings singleton is not modified.
-    normal = [name for name in DOCTYPES if name != "ABX Engage Settings"]
+    normal = [name for name in DOCTYPES if name not in ("ABX Engage Settings","ABX Engage AI Settings")]
     for name in normal:
         if frappe.db.count(name):
             raise RuntimeError("Smoke test requires empty records: " + name)

@@ -1,0 +1,40 @@
+{
+  "doctype": "DocType",
+  "name": "ABX Engage AI Settings",
+  "module": "ABX Engage",
+  "issingle": 1,
+  "engine": "InnoDB",
+  "field_order": [
+    "ai_provider",
+    "realtime_model",
+    "voice"
+  ],
+  "fields": [
+    {
+      "fieldname": "ai_provider",
+      "label": "AI Provider",
+      "fieldtype": "Select",
+      "options": "OpenAI",
+      "default": "OpenAI",
+      "reqd": 1
+    },
+    {
+      "fieldname": "realtime_model",
+      "label": "Realtime Model",
+      "fieldtype": "Select",
+      "options": "gpt-realtime\ngpt-realtime-2.1\ngpt-realtime-2.1-mini",
+      "default": "gpt-realtime",
+      "reqd": 1
+    },
+    {
+      "fieldname": "voice",
+      "label": "Voice",
+      "fieldtype": "Select",
+      "options": "marin\ncedar\nalloy\ncoral\nsage\nverse",
+      "default": "marin",
+      "reqd": 1
+    }
+  ],
+  "permissions": [],
+  "track_changes": 0
+}

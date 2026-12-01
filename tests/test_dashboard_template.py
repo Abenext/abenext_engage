@@ -18,7 +18,7 @@ class DashboardTests(unittest.TestCase):
         for text in ("Engage", "Dashboard", "Disabled on this site", "Access unverified", "Pending verification"):
             self.assertIn(text, html)
         self.assertEqual(html.count(' disabled title='), 4)
-        self.assertIn("engage.css?v=0.1.23", html)
+        self.assertIn("engage.css?v=0.1.24", html)
         self.assertNotIn('id="agent-form"', html)
         self.assertNotIn('id="provider-dialog"', html)
         self.assertIn("No simulated call counts", html)
@@ -109,7 +109,7 @@ class DashboardTests(unittest.TestCase):
         for page,kind in (("automation","rules"),("queue","queue")):
             html=self.render("engage_"+page)
             self.assertIn('data-e3-page="'+kind+'"',html)
-            self.assertIn("e3_workspace.js?v=0.1.23",html)
+            self.assertIn("e3_workspace.js?v=0.1.24",html)
             self.assertNotIn('id="e2-form"',html)
             self.assertEqual(html.count('aria-current="page"'),1)
 
@@ -117,7 +117,7 @@ class DashboardTests(unittest.TestCase):
         for page,kind in (("knowledge","knowledge"),("chat","chat"),("conversations","history")):
             html=self.render("engage_"+page)
             self.assertIn('data-e4-page="'+kind+'"',html)
-            self.assertIn("e4_workspace.js?v=0.1.23",html)
+            self.assertIn("e4_workspace.js?v=0.1.24",html)
             self.assertEqual(html.count('aria-current="page"'),1)
             self.assertNotIn('id="provider-dialog"',html)
         self.assertIn("Offline retrieval · Not AI",self.render("engage_chat"))
@@ -130,7 +130,7 @@ class DashboardTests(unittest.TestCase):
             self.assertNotIn('id="provider-dialog"',html)
             if page!="licensing":
                 self.assertIn('data-e5-page="'+page+'"',html)
-                self.assertIn("e5_workspace.js?v=0.1.23",html)
+                self.assertIn("e5_workspace.js?v=0.1.24",html)
         self.assertIn("Not verified for Engage",self.render("engage_licensing"))
         self.assertIn("Not reconciled",self.render("engage_billing"))
         self.assertIn("Illustrative scenarios only",self.render("engage_plans"))
@@ -149,4 +149,10 @@ class DashboardTests(unittest.TestCase):
         self.assertIn('id="connection-test" disabled',html)
         self.assertIn('id="connection-credential-panel"',html)
         self.assertIn('id="connection-authorize"',html)
+        self.assertNotIn('type="password"',html)
+
+    def test_ai_configuration_no_browser_secret(self):
+        html=self.render('engage_ai_settings')
+        self.assertIn('id="ai-settings"',html)
+        self.assertIn('id="ai-test" disabled',html)
         self.assertNotIn('type="password"',html)

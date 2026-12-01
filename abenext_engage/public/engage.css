@@ -38,3 +38,5 @@
 .e5-workspace .workspace-summary-grid{margin:16px 0}.e5-workspace .provider-table td{vertical-align:top}.e5-workspace .workspace-summary h3{margin-top:0}.e5-workspace .workspace-summary-grid strong{overflow-wrap:anywhere}
 
 #connection-credential-panel[hidden],#connection-authorize-wrap[hidden]{display:none!important}#connection-credential-panel{margin:12px 0}#connection-authorize{width:auto;vertical-align:middle;margin-right:6px}#connection-test-result{overflow-wrap:anywhere}
+
+#ai-authorize-wrap[hidden]{display:none!important}#ai-authorize{width:auto;vertical-align:middle;margin-right:6px}

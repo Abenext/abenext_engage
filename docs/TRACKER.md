@@ -66,3 +66,6 @@
 
 - v0.1.22 offline CI and package passed (run 46695321238).
 - v0.1.23: isolated Twilio account metadata test adapter, private encrypted credentials via masked CLI (no browser secret submission), UI status and explicit read authorization, fixed destination TLS/no redirects/no proxy, sanitized outcome, existing E1 lock and separate disabled-by-default flag. No schema change, no call or AI session. Actual provider, Frappe DB and HTTP checks pending.
+
+- v0.1.23 offline CI and package passed (run 46697524245).
+- v0.1.24: AI Configuration route and singleton, protected CLI key storage, isolated no-audio OpenAI Realtime session negotiation and effective configuration check, regression tests. No actual provider request, no live generation, no E1 config or commercial change. Actual Frappe and provider verification pending.
