@@ -69,3 +69,6 @@
 
 - v0.1.23 offline CI and package passed (run 46697524245).
 - v0.1.24: AI Configuration route and singleton, protected CLI key storage, isolated no-audio OpenAI Realtime session negotiation and effective configuration check, regression tests. No actual provider request, no live generation, no E1 config or commercial change. Actual Frappe and provider verification pending.
+
+- v0.1.24 offline CI and package passed (run 46698021669).
+- v0.1.25: Voice Studio local microphone and speaker test, isolated explicitly armed two-turn synthetic Realtime audio preview with saved model/voice, bounded clips, no upload of microphone audio, no phone calls or customer content. Mock protocol and template tests. Browser, real provider and actual speech-to-speech acceptance pending.
