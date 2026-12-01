@@ -9,6 +9,7 @@ from abenext_engage.install_setup import status as encryption_status
 from abenext_engage.gemini_setup import protected_post
 from abenext_engage.common_account_policy import identity,validate
 from abenext_engage.twilio_setup_api import enabled
+from abenext_engage.voice_connection_verify import supported,verify_read
 
 def gate():
     require_admin()
@@ -34,7 +35,7 @@ def load(name):
 @frappe.whitelist(methods=["GET"])
 def capability():
     require_admin()
-    return {"enabled":enabled(),**encryption_status(),"live_calls_enabled":False}
+    return {"enabled":enabled(),**encryption_status(),"remote_providers":["Telnyx","Plivo"],"live_calls_enabled":False}
 
 @frappe.whitelist(methods=["GET"])
 def status(name):
@@ -44,7 +45,7 @@ def status(name):
         data=load(name)
         same=data["identity"]==identity(row)
         validate(data["values"])
-        return {"configured":same,"stored":True,"state":"Encrypted configuration stored; provider not verified" if same else "Stored credentials belong to previous connection settings; remove or replace","live_calls_enabled":False}
+        return {"configured":same,"stored":True,"can_verify":same and supported(data["identity"]),"state":"Encrypted configuration stored; provider not verified" if same else "Stored credentials belong to previous connection settings; remove or replace","live_calls_enabled":False}
     except FileNotFoundError:
         return {"configured":False,"stored":False,"state":"Credentials not configured","live_calls_enabled":False}
     except Exception:
@@ -87,3 +88,23 @@ def clear(name,confirmation=None):
         except FileNotFoundError:
             pass
     return {"configured":False,"stored":False,"state":"Credentials removed","live_calls_enabled":False}
+
+@frappe.whitelist(methods=["POST"])
+def verify(name,confirmation=None):
+    gate()
+    if not protected_post() or confirmation!="AUTHORIZE_COMMON_PROVIDER_READ":
+        frappe.throw("Protected read authorization required",frappe.PermissionError)
+    try:
+        with attempt_lock(private_dir()):
+            row=row_for(name)
+            data=load(name)
+            current=identity(row)
+            if current!=data["identity"]:
+                return {"verified":False,"reason":"Connection settings changed; replace credentials","live_calls_enabled":False}
+            result=verify_read(current,validate(data["values"]))
+            # A concurrent metadata edit must not yield a success for a stale connection.
+            if identity(row_for(name))!=current:
+                return {"verified":False,"reason":"Connection changed during verification","live_calls_enabled":False}
+            return {**result,"live_calls_enabled":False}
+    except Exception:
+        return {"verified":False,"reason":"Provider verification could not be confirmed","live_calls_enabled":False}
