@@ -4,7 +4,7 @@
   if(!root)return;
   const id=key=>document.getElementById(key),status=id("e5-status");
   const csrf=document.querySelector('meta[name="engage-csrf"]').content;
-  const labels={providers:"Provider drafts",agents:"Agent drafts",contacts:"Test contacts",reviews:"Manual call reviews",commitments:"Commitments",followups:"Follow-ups",rules:"Automation rules",knowledge:"Knowledge sources",chat:"Offline chat exchanges"};
+  const labels={providers:"Provider drafts",agents:"Agent drafts",contacts:"Test contacts",reviews:"Manual call reviews",commitments:"Commitments",followups:"Follow-ups",rules:"Automation rules",knowledge:"Knowledge sources",chat:"Saved test chat exchanges"};
   async function api(method,params={},post=false){
     let url="/api/method/abenext_engage.e5_api."+method;
     const opts={credentials:"same-origin",cache:"no-store",headers:{"Accept":"application/json"}};
@@ -43,7 +43,8 @@
           row([labels[k],"Total",group.total]);
           Object.entries(group.breakdown||{}).forEach(([category,count])=>row([labels[k],category,count]));
         });
-        status.textContent=result.start+" to "+result.end+" · Site timezone: "+result.timezone+" · Offline records";
+        status.textContent=result.start+" to "+result.end+" · Site timezone: "+result.timezone+" · Test records";
+        if(root.dataset.e5Page==="billing")window.dispatchEvent(new CustomEvent("engage-usage-range",{detail:{start:result.start,end:result.end}}));
       }catch(_){if(token===request)status.textContent="Report unavailable. Verify date range, schema and application workers.";}
       finally{if(token===request)id("e5-refresh").disabled=false;}
     }

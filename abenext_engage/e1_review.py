@@ -5,6 +5,7 @@ import statistics
 
 from abenext_engage.e1_policy import TERMINAL
 from abenext_engage.call_artifacts import metadata
+from abenext_engage.usage_policy import call_meter
 
 
 def number(value, upper):
@@ -75,4 +76,4 @@ def database_evidence(data):
             "latency_ms":[x for x in latency[:1000] if number(x,300000) is not None] if isinstance(latency,list) else [],
             "stop_requested":data.get("stop_requested") is True,
             "error":bool(data.get("error")),
-            "artifact_metadata":metadata(data)}
+            "artifact_metadata":metadata(data),"test_usage":call_meter(data)}

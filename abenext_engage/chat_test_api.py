@@ -12,6 +12,7 @@ from abenext_engage.provider_credentials import enabled,gate,private_dir,read_ci
 from abenext_engage.e1_policy import attempt_lock
 from abenext_engage.ai_policy import validate_key
 from abenext_engage.agent_policy import valid_id
+from abenext_engage.usage_policy import token_pair
 from abenext_engage.chat_test_policy import prepare,answer_text,MODE,CONFIRM,ARM,MAX_TURNS
 
 EXTRA=["ai_model","turn_number"]
@@ -109,7 +110,8 @@ def ask(session_label,language,question,source_id,confirmation=None):
             answer=answer_text(data["answer"])
             doc=frappe.get_doc({"doctype":CONV,"session_label":session_label,"language":language,"question":payload["question"],
                  "answer":answer,"match_status":"AI assisted","knowledge_source":source_id,"source_title":source.title,
-                 "source_modified":str(source.modified),"mode":MODE,"ai_model":payload["model"],"turn_number":len(history)+1})
+                 "source_modified":str(source.modified),"mode":MODE,"ai_model":payload["model"],"turn_number":len(history)+1,
+                 "usage_json":json.dumps(token_pair(data.get("usage")))})
             doc.flags.engage_ai_exchange=True
             doc.insert(ignore_permissions=True)
             # Persist before releasing shared lock. No automatic retry if result uncertain.

@@ -84,3 +84,6 @@
 
 - v0.1.28 offline CI and package passed (run 46704275161).
 - v0.1.29: browser TXT import, isolated private bounded PDF/DOCX/TXT draft extraction, reviewed source selection and isolated one-arm-per-request Realtime text generation, same-session bounded history, existing Conversation schema extension. No actual provider request or binary upload, commercial chat or OCR. Real parser/runtime/DB/HTTP tests pending.
+
+- v0.1.29 offline CI and package passed (run 46705576792).
+- v0.1.30: allowlisted observed E1 carrier duration/token snapshot, completed AI chat usage field, bounded isolated review, Decimal blended-rate cost scenario. No complete billing ledger, actual cost reconciliation or commercial integration. Master v1 lacks Engage; no Server change. Actual DB, provider and HTTP validation pending.

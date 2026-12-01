@@ -40,6 +40,6 @@ class ChatTests(unittest.TestCase):
           {"type":"response.created","response":{"id":"r"}},
           {"type":"response.output_text.delta","response_id":"r","delta":"Blue seven"},
           {"type":"response.done","response":{"id":"r","status":"completed"}}]]
-        self.assertEqual(asyncio.run(module.generate(ws,self.make())),"Blue seven")
+        self.assertEqual(asyncio.run(module.generate(ws,self.make())),{"answer":"Blue seven","usage":None})
         self.assertEqual([json.loads(c.args[0])["type"] for c in ws.send.await_args_list],
                          ["session.update","conversation.item.create","response.create"])

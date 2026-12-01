@@ -191,6 +191,7 @@ async def run(c, result):
             marks = {}
             played = generated = index = 0
             blocked = set()
+            reported_responses = set()
             async with ai_connection(c) as ai:
                 await configure(ai, c)
 
@@ -265,8 +266,16 @@ async def run(c, result):
                                 data["stop_requested"] = True
                                 return
                         elif k == "response.done":
-                            data["usage"].append(e.get("response", {}).get("usage", {}))
-                            save()
+                            response = e.get("response", {})
+                            response_id = response.get("id")
+                            if not isinstance(response_id, str) or not response_id:
+                                raise RuntimeError("Missing response identity")
+                            if response_id not in reported_responses:
+                                if len(reported_responses) >= 1000:
+                                    raise RuntimeError("Response evidence bound exceeded")
+                                reported_responses.add(response_id)
+                                data["usage"].append(response.get("usage"))
+                                save()
                         elif k == "error":
                             raise RuntimeError("AI stream error")
                 tasks = [asyncio.create_task(inbound()), asyncio.create_task(outbound())]

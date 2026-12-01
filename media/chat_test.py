@@ -8,6 +8,7 @@ from urllib.parse import urlencode
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
 from abenext_engage.ai_policy import MODELS,validate_key
 from abenext_engage.chat_test_policy import answer_text
+from abenext_engage.usage_policy import token_pair
 
 
 async def generate(ws,payload):
@@ -49,7 +50,7 @@ async def generate(ws,payload):
             response=event["response"]
             if not response_id or response.get("id")!=response_id or response.get("status")!="completed":
                 raise RuntimeError("Incomplete response")
-            return answer_text(result)
+            return {"answer":answer_text(result),"usage":token_pair(response.get("usage"))}
     raise RuntimeError("Response event limit exceeded")
 
 
@@ -73,7 +74,7 @@ def main():
         if len(raw)>131072:
             raise ValueError("Input too large")
         data=json.loads(raw)
-        result={"verified":True,"answer":asyncio.run(check(validate_key(data["key"]),data["payload"]))}
+        result={"verified":True,**asyncio.run(check(validate_key(data["key"]),data["payload"]))}
     except Exception:
         result={"verified":False}
     print(json.dumps(result,ensure_ascii=False))

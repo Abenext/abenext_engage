@@ -16,7 +16,8 @@
     "source_modified",
     "mode",
     "ai_model",
-    "turn_number"
+    "turn_number",
+    "usage_json"
   ],
   "fields": [
     {
@@ -94,6 +95,12 @@
       "fieldname": "turn_number",
       "label": "AI Test Turn",
       "fieldtype": "Int",
+      "read_only": 1
+    },
+    {
+      "fieldname": "usage_json",
+      "label": "Observed Test Token Usage",
+      "fieldtype": "Small Text",
       "read_only": 1
     }
   ],
