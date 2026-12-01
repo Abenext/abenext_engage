@@ -102,3 +102,5 @@
 - v0.1.36: provider draft Delete action with explicit confirmation, revision checks, normal framework dependency checks and protected credential-file guard; no automatic credential deletion or live action. Server/browser validation pending.
 
 - v0.1.37: provider delete row lock through database API, read-only deletion eligibility diagnostic, safe validation feedback and list recovery after failed HTTP deletion. No force delete or automatic credential removal; live root cause not verified.
+
+- v0.1.38: explicit credential-save outcomes, encrypted read-back before success, separate missing/unreadable states, sanitized HTTP error status and no-secret CLI diagnostics. Actual site save and provider access remain unverified.

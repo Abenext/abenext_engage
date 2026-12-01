@@ -19,13 +19,13 @@
     if(post){opts.method="POST";opts.headers["Content-Type"]="application/json";opts.headers["X-Frappe-CSRF-Token"]=csrf;opts.body=JSON.stringify(data);}
     else if(Object.keys(data).length)path+="?"+new URLSearchParams(data);
     const response=await fetch(path,opts),payload=await response.json();
-    if(!response.ok||payload.exc||payload.exception||!("message" in payload))throw Error("Unavailable");
+    if(!response.ok||payload.exc||payload.exception||!("message" in payload)){const error=Error("Unavailable");error.httpStatus=response.status;throw error;}
     return payload.message;
   }
   function show(data){
     configured=data.configured===true;
-    summary.textContent=configured?"Account SID: "+data.account_sid+" · Auth Token: Stored · Calling Number: "+data.calling_number:"Account SID: Pending · Auth Token: Pending · Calling Number: Pending";
-    status.textContent=data.unavailable?"Credential storage unavailable; review server configuration.":configured?"Credentials stored · Account access unverified":"Credentials not configured";
+    summary.textContent=data.unavailable?"Saved status unavailable":configured?"Account SID: "+data.account_sid+" · Auth Token: Stored · Calling Number: "+data.calling_number:"Account SID: Pending · Auth Token: Pending · Calling Number: Pending";
+    status.textContent=data.unavailable?(data.reason||"Credential storage unavailable; review server configuration."):configured?"Credentials stored · Account access unverified":"Credentials not configured";
   }
   dialog.addEventListener("engage-provider-open",async e=>{
     const g=++generation;row=e.detail;enabled=false;configured=false;form.reset();summary.textContent="";result.textContent="";
@@ -46,13 +46,13 @@
     if(busy||!enabled||!row||!csrf)return;
     const g=generation;busy=true;sync();result.textContent="Processing…";
     try{const response=await api(method,{name:row.name,...data},true);if(g===generation)after(response);}
-    catch(_){if(g===generation){enabled=false;result.textContent="Result not confirmed. Reopen the connection to check its state.";}}
+    catch(error){if(g===generation){const code=Number.isInteger(error.httpStatus)?" (HTTP "+error.httpStatus+")":"";try{const current=await api("status",{name:row.name});if(g===generation)show(current);}catch(_){if(g===generation){configured=false;status.textContent="Saved status unavailable";summary.textContent="";}}if(g===generation)result.textContent="Request not confirmed"+code+". Check the saved status before retrying.";}}
     finally{busy=false;form.reset();sync();}
   }
   form.addEventListener("submit",e=>{
     e.preventDefault();if(save.disabled||!form.reportValidity())return;
     mutate("configure",{account_sid:id("twilio-sid").value,auth_token:id("twilio-token").value,
-      calling_number:id("twilio-number").value,confirmation:"AUTHORIZE_TWILIO_ACCOUNT_CONFIGURATION"},data=>{show(data);result.textContent=data.configured?"Credentials saved securely.":"Credentials not confirmed.";});
+      calling_number:id("twilio-number").value,confirmation:"AUTHORIZE_TWILIO_ACCOUNT_CONFIGURATION"},data=>{if(data.saved===true&&data.configured===true){show(data);result.textContent="Credentials saved and encrypted storage verified. Click Verify Account Access.";}else{result.textContent=data.reason||"Credentials not confirmed.";}});
   });
   verify.addEventListener("click",()=>{if(!verify.disabled&&window.confirm("Authorize a read-only Twilio account request? No call will be placed."))mutate("verify",{confirmation:"AUTHORIZED_PROVIDER_ACCOUNT_READ"},data=>{result.textContent=data.state+" · "+data.reason;});});
   clear.addEventListener("click",()=>{if(!clear.disabled&&window.confirm("Remove the stored Twilio credentials?"))mutate("clear",{confirmation:"REMOVE_TWILIO_ACCOUNT_CONFIGURATION"},data=>{show(data);result.textContent="Credentials removed.";});});

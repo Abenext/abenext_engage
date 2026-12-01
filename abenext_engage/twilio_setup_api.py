@@ -44,30 +44,52 @@ def status(name):
     except FileNotFoundError:
         return {"configured":False,"live_calls_enabled":False}
     except Exception:
-        return {"configured":False,"unavailable":True,"live_calls_enabled":False}
+        return {"configured":False,"unavailable":True,"reason":"Stored credentials could not be read or decrypted.","live_calls_enabled":False}
 
 @frappe.whitelist(methods=["POST"])
 def configure(name,account_sid,auth_token,calling_number,confirmation=None):
     gate()
     check_provider(name)
     # Do not allow URL/query-string secret submission. Framework CSRF remains mandatory.
-    request=frappe.local.request
+    def rejected(reason):
+        return {"saved":False,"reason":reason,"live_calls_enabled":False}
+    request=getattr(frappe.local,"request",None)
     if not request or request.method!="POST" or request.query_string or request.mimetype!="application/json":
-        frappe.throw("Use the protected configuration form")
+        return rejected("Protected POST JSON request required.")
     if not request.is_secure and request.headers.get("X-Forwarded-Proto")!="https":
-        frappe.throw("HTTPS required")
-    if confirmation!=CONFIRM or not frappe.conf.get("encryption_key"):
-        frappe.throw("Authorization and existing site encryption key required")
-    from frappe.utils.password import encrypt
+        return rejected("HTTPS required. Check trusted reverse proxy configuration.")
+    if confirmation!=CONFIRM:
+        return rejected("Account configuration authorization required.")
+    if not frappe.conf.get("encryption_key"):
+        return rejected("Site encryption key is unavailable. Contact the administrator.")
     try:
         data=validate(account_sid,auth_token,calling_number)
+    except (ValueError,TypeError):
+        return rejected("Invalid Account SID, Auth Token or international calling number format.")
+    from frappe.utils.password import encrypt
+    try:
         with attempt_lock(private_dir()):
             check_provider(name)
             store_cipher(path_for(name),encrypt(json.dumps(data,separators=(",",":"))))
-        return summary(data)
+            if load(name)!=data:
+                return rejected("Encrypted storage read-back did not match. Reopen the connection before retrying.")
+        return {"saved":True,**summary(data)}
     except Exception:
-        # Never return exception text containing request data.
-        return {"configured":False,"unavailable":True,"live_calls_enabled":False}
+        # Never return raw exception text, credentials or encrypted values.
+        return rejected("Encrypted storage could not be confirmed. Check the site encryption key and private directory permissions.")
+
+def diagnose_saved_accounts():
+    """Administrator-only CLI diagnostic; returns no raw credentials or key."""
+    gate()
+    rows=frappe.get_all("ABX Engage Voice Provider",filters={"voice_provider":"Twilio","connection_type":"Voice API","status":"Draft"},fields=["name","connection_name"],limit_page_length=100)
+    output=[]
+    for row in rows:
+        state=status(row.name)
+        output.append({"name":row.name,"connection_name":row.connection_name,
+                       "configured":state.get("configured",False),
+                       "unavailable":state.get("unavailable",False),
+                       "reason":state.get("reason","Encrypted credentials readable" if state.get("configured") else "No saved credential file")})
+    return {"encryption_key_present":bool(frappe.conf.get("encryption_key")),"connections":output,"live_calls_enabled":False}
 
 @frappe.whitelist(methods=["POST"])
 def verify(name,confirmation=None):
