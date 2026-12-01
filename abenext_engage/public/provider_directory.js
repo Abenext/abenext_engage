@@ -10,6 +10,8 @@
   const fields = {connection_name:id("connection-name"),voice_country:id("connection-country"),custom_country:id("connection-custom-country"),voice_provider:id("connection-provider"),custom_provider:id("connection-custom-provider"),connection_type:id("connection-type"),sip_host:id("connection-host"),sip_port:id("connection-port"),sip_transport:id("connection-transport"),api_base_url:id("connection-api-url")};
   const countries = {PK:"Pakistan",GB:"United Kingdom",US:"United States"};
   let rows = [], loaded = false, busy = false, editing = null, selectedName = "", truncated = false;
+  let credentialReady=false, credentialRequest=0, testing=false;
+  const testButton=id("connection-test"), authorize=id("connection-authorize");
   function updateFields() {
     const customCountry = fields.voice_country.value === "Other", customProvider = selectedName === "Other";
     const sip = ["SIP Trunk","Existing PBX"].includes(fields.connection_type.value), api = fields.connection_type.value === "Voice API";
@@ -21,7 +23,8 @@
     id("connection-api").hidden = !api;
     [fields.sip_host,fields.sip_port,fields.sip_transport].forEach(f => { f.disabled = !sip || busy; });
     fields.api_base_url.disabled = !api || busy;
-    save.disabled = busy || !loaded || !csrf || !selectedName || selectedName === "Skype";
+    save.disabled = busy || testing || !loaded || !csrf || !selectedName || selectedName === "Skype";
+    testButton.disabled=busy||testing||!csrf||!credentialReady||!authorize.checked||!editing||selectedName!=="Twilio"||fields.connection_type.value!=="Voice API";
   }
   function filter() {
     const matches = region.value ? options.filter(o => region.value === "ALL" || o.dataset.directoryRegion === region.value || o.dataset.directoryRegion === "GLOBAL") : [];
@@ -32,7 +35,7 @@
     id("provider-count").textContent = region.value ? matches.length + " of " + options.length + " directory entries" : "Select a country to see available directory options.";
   }
   function openSetup(name, row=null) {
-    if (busy || !name) return;
+    if (busy || testing || !name) return;
     const panel = panels.find(p => p.dataset.directoryPanel === name);
     if (!panel) return;
     panels.forEach(p => { p.hidden = p !== panel; });
@@ -47,6 +50,7 @@
     id("connection-message").textContent = !loaded || !csrf ? "Draft storage unavailable. Manuals remain readable." : "";
     updateFields();
     if (!dialog.open) dialog.showModal();
+    loadCredentialStatus();
   }
   async function api(method,data) {
     const opts = {credentials:"same-origin",cache:"no-store",headers:{"Accept":"application/json"}};
@@ -61,6 +65,51 @@
     if (!response.ok || result.exc || result.exception || !("message" in result)) throw Error("Request failed");
     return result.message;
   }
+  async function testApi(method,params={},post=false) {
+    const opts={credentials:"same-origin",cache:"no-store",headers:{"Accept":"application/json"}};
+    let path="/api/method/abenext_engage.provider_test_api."+method;
+    if(post){opts.method="POST";opts.headers["Content-Type"]="application/json";opts.headers["X-Frappe-CSRF-Token"]=csrf;opts.body=JSON.stringify(params);}
+    else if(Object.keys(params).length)path+="?"+new URLSearchParams(params);
+    const response=await fetch(path,opts),result=await response.json();
+    if(!response.ok||result.exc||result.exception||!("message" in result))throw Error("Unavailable");
+    return result.message;
+  }
+  async function loadCredentialStatus(){
+    const request=++credentialRequest;
+    credentialReady=false;authorize.checked=false;
+    id("connection-test-result").textContent="";
+    id("connection-authorize-wrap").hidden=true;
+    const supported=selectedName==="Twilio"&&fields.connection_type.value==="Voice API";
+    id("connection-credential-panel").hidden=!supported;
+    id("connection-credential-id").textContent="";
+    updateFields();
+    if(!supported)return;
+    const state=id("connection-credential-state");
+    state.textContent="Checking capability…";
+    try{
+      const capability=await testApi("capability");
+      if(request!==credentialRequest)return;
+      if(!capability.enabled){state.textContent="Locked on this site. Isolated test environment required.";return;}
+      if(!editing||editing.connection_type!=="Voice API"){state.textContent="Save the Twilio Voice API draft first, then reopen it.";return;}
+      id("connection-credential-id").textContent="Provider ID: "+editing.name+" · Use the isolated operator configuration instructions.";
+      const result=await testApi("credential_status",{name:editing.name});
+      if(request!==credentialRequest)return;
+      state.textContent=result.state;credentialReady=result.configured===true;
+      id("connection-authorize-wrap").hidden=!credentialReady;
+    }catch(_){if(request===credentialRequest)state.textContent="Credential status unavailable.";}
+    finally{if(request===credentialRequest)updateFields();}
+  }
+  authorize.addEventListener("change",updateFields);
+  testButton.addEventListener("click",async()=>{
+    if(testButton.disabled)return;
+    testing=true;updateFields();id("connection-test-result").textContent="Checking account access…";
+    try{
+      const result=await testApi("test_connection",{name:editing.name,confirmation:"AUTHORIZED_PROVIDER_ACCOUNT_READ"},true);
+      id("connection-test-result").textContent=result.state+" · "+result.reason;
+    }catch(_){id("connection-test-result").textContent="Account check not confirmed. No call was requested.";}
+    finally{testing=false;authorize.checked=false;updateFields();}
+  });
+  dialog.addEventListener("close",()=>{credentialRequest++;credentialReady=false;authorize.checked=false;updateFields();});
   function render() {
     const q = id("provider-list-search").value.trim().toLowerCase();
     const matches = rows.filter(r => [r.connection_name,r.voice_provider,r.custom_provider,r.voice_country,r.custom_country].some(v => String(v||"").toLowerCase().includes(q)));
@@ -91,12 +140,12 @@
   id("directory-open").addEventListener("click",()=>openSetup(provider.value));
   id("provider-list-search").addEventListener("input",render);
   fields.voice_country.addEventListener("change",updateFields);
-  fields.connection_type.addEventListener("change",updateFields);
-  dialog.addEventListener("cancel",e=>{if(busy)e.preventDefault();});
-  dialog.addEventListener("submit",e=>{if(busy && e.target!==form)e.preventDefault();});
+  fields.connection_type.addEventListener("change",()=>{updateFields();loadCredentialStatus();});
+  dialog.addEventListener("cancel",e=>{if(busy||testing)e.preventDefault();});
+  dialog.addEventListener("submit",e=>{if((busy||testing) && e.target!==form)e.preventDefault();});
   form.addEventListener("submit",async e=>{
     e.preventDefault();
-    if (busy||!loaded||!csrf||!form.reportValidity()||!selectedName||selectedName==="Skype")return;
+    if (busy||testing||!loaded||!csrf||!form.reportValidity()||!selectedName||selectedName==="Skype")return;
     const payload=Object.fromEntries(Object.entries(fields).map(([k,v])=>[k,v.value]));
     payload.voice_provider=selectedName;
     if(editing){payload.name=editing.name;payload.expected_modified=editing.modified;}

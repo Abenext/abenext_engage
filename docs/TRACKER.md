@@ -63,3 +63,6 @@
 
 - v0.1.21 offline CI and package passed (run 46694720104).
 - v0.1.22 integration phase: normalize stored time for E2/E3; guarded CLI-only rollback smoke test across provider/agent, E2/E3, E4/E5 and settings, with selected guest service denial. Empty isolated test site only, no E1 flag or external calls. Unit regression and instructions added. Actual DB, HTTP and live tests not yet executed.
+
+- v0.1.22 offline CI and package passed (run 46695321238).
+- v0.1.23: isolated Twilio account metadata test adapter, private encrypted credentials via masked CLI (no browser secret submission), UI status and explicit read authorization, fixed destination TLS/no redirects/no proxy, sanitized outcome, existing E1 lock and separate disabled-by-default flag. No schema change, no call or AI session. Actual provider, Frappe DB and HTTP checks pending.
