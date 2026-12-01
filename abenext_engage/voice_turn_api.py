@@ -13,7 +13,15 @@ from abenext_engage.e1_policy import attempt_lock
 @frappe.whitelist(methods=["GET"])
 def capability(agent):
     doc,settings=selected(agent)
-    ready=site_enabled() and settings["ai_provider"] in ("Google Gemini","OpenAI") and runtime().is_file()
+    if settings["ai_provider"]=="Azure OpenAI":
+        from abenext_engage.ai_profile_api import load as load_profile
+        from abenext_engage.azure_realtime_policy import connection
+        try:
+            profile=load_profile("Azure OpenAI")
+            connection(profile["endpoint"],settings["ai_model"],settings["ai_voice"],profile["key"])
+        except Exception:
+            return {"ready":False,"reason":"Azure requires a valid resource HTTPS endpoint, Realtime deployment and supported voice."}
+    ready=site_enabled() and settings["ai_provider"] in ("Google Gemini","OpenAI","Azure OpenAI") and runtime().is_file()
     return {"ready":ready,"reason":"Selected provider microphone turn available; consent required." if ready else "Provider microphone adapter, runtime or site authorization unavailable."}
 
 @frappe.whitelist(methods=["POST"])
@@ -21,7 +29,7 @@ def send(agent,audio,confirmation=None):
     doc,settings=selected(agent)
     if not site_enabled() or not protected_post() or confirmation!="AUTHORIZE_MICROPHONE_TURN":
         frappe.throw("Protected microphone authorization required",frappe.PermissionError)
-    if settings["ai_provider"] not in ("Google Gemini","OpenAI"):
+    if settings["ai_provider"] not in ("Google Gemini","OpenAI","Azure OpenAI"):
         return {"verified":False,"reason":"Provider microphone adapter unavailable"}
     try:
         if not isinstance(audio,str) or len(audio)>341336:
@@ -40,8 +48,11 @@ def send(agent,audio,confirmation=None):
             else:
                 from abenext_engage.ai_profile_api import load as load_profile
                 script=root/"openai_voice_turn.py"
-                key=load_profile(provider)["key"]
+                profile=load_profile(provider)
+                key=profile["key"]
             payload={"key":key,"model":settings["ai_model"],"voice":settings["ai_voice"],"language":str(doc.language)[:40],"greeting":str(doc.greeting or "")[:2000],"instructions":str(doc.instructions or "")[:6000],"audio":audio}
+            if provider=="Azure OpenAI":
+                payload.update({"provider":provider,"endpoint":profile["endpoint"]})
             store_cipher(cooldown_path(),str(time.time()))
             result=subprocess.run([str(runtime()),str(script)],input=json.dumps(payload),text=True,stdout=subprocess.PIPE,stderr=subprocess.DEVNULL,timeout=40,check=True)
             data=json.loads(result.stdout)

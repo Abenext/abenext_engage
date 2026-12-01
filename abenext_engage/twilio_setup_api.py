@@ -102,7 +102,12 @@ def verify(name,confirmation=None):
     try:
         with attempt_lock(private_dir()):
             data=load(name)
-            return {**account_read(data["sid"],data["token"]),"live_calls_enabled":False}
+            account=account_read(data["sid"],data["token"])
+            if account.get("state")!="Account access verified":
+                return {**account,"live_calls_enabled":False}
+            from abenext_engage.twilio_number_policy import number_read
+            number=number_read(data["sid"],data["token"],data["calling_number"])
+            return {**account,"reason":account["reason"]+"; "+number["reason"],"number_verified":number["verified"],"live_calls_enabled":False}
     except Exception:
         return {"state":"Unverified","reason":"Account verification unavailable","live_calls_enabled":False}
 

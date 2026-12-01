@@ -23,6 +23,7 @@ def resample(pcm):
 
 async def dialogue(ws,p,settings):
     event=session_event(settings)
+    azure=p.get("provider")=="Azure OpenAI"
     session=event["session"]
     session["instructions"]="Administrator fictional voice preview. No tools or customer data. Answer briefly in "+p["language"]+". Agent greeting: "+p["greeting"]+"\nAgent instructions: "+p["instructions"]
     session["audio"]["input"]["transcription"]={"model":"gpt-4o-mini-transcribe"}
@@ -31,7 +32,12 @@ async def dialogue(ws,p,settings):
         e=json.loads(await ws.recv())
         if e.get("type")=="error":raise ValueError("Setup rejected")
         if e.get("type")=="session.updated":
-            if not confirmed(e,settings):raise ValueError("Session mismatch")
+            if azure:
+                from abenext_engage.azure_realtime_policy import confirmed_session
+                match=confirmed_session(e,settings["voice"])
+            else:
+                match=confirmed(e,settings)
+            if not match:raise ValueError("Session mismatch")
             break
     else:raise ValueError("Setup not confirmed")
     pcm=resample(base64.b64decode(p["audio"],validate=True))
@@ -83,10 +89,16 @@ async def run(p):
     from websockets.asyncio.client import connect
     class FixedOrigin(connect):
         def process_redirect(self,exc):return exc
-    settings=validate_settings({"ai_provider":"OpenAI","realtime_model":p["model"],"voice":p["voice"]})
-    key=validate_key(p["key"])
+    if p.get("provider")=="Azure OpenAI":
+        from abenext_engage.azure_realtime_policy import connection
+        url,headers=connection(p["endpoint"],p["model"],p["voice"],p["key"])
+        settings=validate_settings({"ai_provider":"OpenAI","realtime_model":"gpt-realtime","voice":p["voice"]})
+    else:
+        settings=validate_settings({"ai_provider":"OpenAI","realtime_model":p["model"],"voice":p["voice"]})
+        url="wss://api.openai.com/v1/realtime?"+urlencode({"model":p["model"]})
+        headers={"Authorization":"Bearer "+validate_key(p["key"])}
     async with asyncio.timeout(35):
-        async with FixedOrigin("wss://api.openai.com/v1/realtime?"+urlencode({"model":p["model"]}),additional_headers={"Authorization":"Bearer "+key},proxy=None,open_timeout=10,close_timeout=3,max_size=262144) as ws:
+        async with FixedOrigin(url,additional_headers=headers,proxy=None,open_timeout=10,close_timeout=3,max_size=262144) as ws:
             return await dialogue(ws,p,settings)
 
 if __name__=="__main__":
