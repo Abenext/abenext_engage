@@ -14,7 +14,7 @@
       "fieldname": "ai_provider",
       "label": "AI Provider",
       "fieldtype": "Select",
-      "options": "OpenAI",
+      "options": "OpenAI\nGoogle Gemini\nOllama\nAnthropic Claude\nAzure OpenAI\nDeepgram\nElevenLabs\nCustom AI Provider",
       "default": "OpenAI",
       "reqd": 1
     },
@@ -22,7 +22,7 @@
       "fieldname": "realtime_model",
       "label": "Realtime Model",
       "fieldtype": "Select",
-      "options": "gpt-realtime\ngpt-realtime-2.1\ngpt-realtime-2.1-mini",
+      "options": "gpt-realtime\ngpt-realtime-2.1\ngpt-realtime-2.1-mini\nNot configured",
       "default": "gpt-realtime",
       "reqd": 1
     },
@@ -30,7 +30,7 @@
       "fieldname": "voice",
       "label": "Voice",
       "fieldtype": "Select",
-      "options": "marin\ncedar\nalloy\ncoral\nsage\nverse",
+      "options": "marin\ncedar\nalloy\ncoral\nsage\nverse\nNot configured",
       "default": "marin",
       "reqd": 1
     }
