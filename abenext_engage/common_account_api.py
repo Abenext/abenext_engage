@@ -1,0 +1,89 @@
+"""Common encrypted draft account storage. No provider requests or dial actions."""
+import json
+import frappe
+from abenext_engage.provider_api import require_admin,DT
+from abenext_engage.provider_credentials import private_dir,read_cipher,store_cipher
+from abenext_engage.agent_policy import valid_id
+from abenext_engage.e1_policy import attempt_lock
+from abenext_engage.install_setup import status as encryption_status
+from abenext_engage.gemini_setup import protected_post
+from abenext_engage.common_account_policy import identity,validate
+from abenext_engage.twilio_setup_api import enabled
+
+def gate():
+    require_admin()
+    if not enabled() or not encryption_status()["encryption_key_format_valid"]:
+        frappe.throw("Secure account setup not authorized or encryption unavailable",frappe.PermissionError)
+
+def path_for(name):
+    if not valid_id(name):
+        raise ValueError("Invalid connection ID")
+    return private_dir()/("engage-common-account-"+name+".enc")
+
+def row_for(name):
+    path_for(name)
+    row=frappe.db.get_value(DT,name,["voice_provider","connection_type","custom_provider","sip_host","sip_port","sip_transport","api_base_url","status","modified"],as_dict=True)
+    if not row or row["status"]!="Draft":
+        raise ValueError("Saved connection draft required")
+    return row
+
+def load(name):
+    from frappe.utils.password import decrypt
+    return json.loads(decrypt(read_cipher(path_for(name))))
+
+@frappe.whitelist(methods=["GET"])
+def capability():
+    require_admin()
+    return {"enabled":enabled(),**encryption_status(),"live_calls_enabled":False}
+
+@frappe.whitelist(methods=["GET"])
+def status(name):
+    gate()
+    try:
+        row=row_for(name)
+        data=load(name)
+        same=data["identity"]==identity(row)
+        validate(data["values"])
+        return {"configured":same,"stored":True,"state":"Encrypted configuration stored; provider not verified" if same else "Stored credentials belong to previous connection settings; remove or replace","live_calls_enabled":False}
+    except FileNotFoundError:
+        return {"configured":False,"stored":False,"state":"Credentials not configured","live_calls_enabled":False}
+    except Exception:
+        return {"configured":False,"stored":True,"state":"Saved configuration unavailable or incompatible; remove or replace","live_calls_enabled":False}
+
+@frappe.whitelist(methods=["POST"])
+def configure(name,expected_modified,profile,confirmation=None):
+    gate()
+    if not protected_post() or confirmation!="AUTHORIZE_COMMON_ACCOUNT_STORAGE":
+        return {"saved":False,"reason":"Protected HTTPS authorization required"}
+    try:
+        values=validate(profile)
+        from frappe.utils.password import encrypt
+        with attempt_lock(private_dir()):
+            row=row_for(name)
+            if str(row["modified"])!=str(expected_modified):
+                return {"saved":False,"reason":"Connection changed; reopen before saving credentials"}
+            data={"identity":identity(row),"values":values}
+            cipher=encrypt(json.dumps(data,separators=(",",":"),ensure_ascii=False))
+            if len(cipher)>4096:
+                return {"saved":False,"reason":"Encrypted credential size exceeds limit"}
+            store_cipher(path_for(name),cipher)
+            if load(name)!=data:
+                return {"saved":False,"reason":"Credential read-back not confirmed"}
+        return {"saved":True,"configured":True,"stored":True,"state":"Encrypted configuration stored; provider not verified","live_calls_enabled":False}
+    except Exception:
+        return {"saved":False,"reason":"Credential storage not confirmed; check fields and saved connection"}
+
+@frappe.whitelist(methods=["POST"])
+def clear(name,confirmation=None):
+    gate()
+    if not protected_post() or confirmation!="REMOVE_COMMON_ACCOUNT_STORAGE":
+        frappe.throw("Protected removal authorization required",frappe.PermissionError)
+    with attempt_lock(private_dir()):
+        row_for(name)
+        path=path_for(name)
+        try:
+            read_cipher(path)
+            path.unlink()
+        except FileNotFoundError:
+            pass
+    return {"configured":False,"stored":False,"state":"Credentials removed","live_calls_enabled":False}

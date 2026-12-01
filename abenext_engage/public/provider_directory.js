@@ -53,6 +53,7 @@
     fields.voice_country.value = countries[region.value] || "";
     if (row) Object.keys(fields).forEach(k => {fields[k].value = row[k] || "";});
     else if(name==="Twilio"){fields.connection_type.value="Voice API";fields.api_base_url.value="https://api.twilio.com";}
+    else if(name!=="Other"){const kind=panel.querySelector(".directory-top p")?.textContent||"";fields.connection_type.value=kind.includes("PBX")||kind.includes("phone system")?"Existing PBX":kind.includes("Programmable")||kind.includes("Voice API")?"Voice API":kind.includes("SIP")||kind.includes("trunk")?"SIP Trunk":"";}
     fields.voice_provider.value = name === "Other" ? "Manual / Custom Provider" : name;
     id("provider-form-title").textContent = row ? "Edit connection" : "New connection";
     id("connection-message").textContent = !loaded || !csrf ? "Draft storage unavailable. Manuals remain readable." : "";
@@ -192,7 +193,7 @@
     const payload=Object.fromEntries(Object.entries(fields).map(([k,v])=>[k,v.value]));
     payload.voice_provider=selectedName;
     if(editing){payload.name=editing.name;payload.expected_modified=editing.modified;}
-    const account=selectedName==="Twilio"&&fields.connection_type.value==="Voice API";
+    const account=true;
     const intent={plan:null};
     if(account){
       dialog.dispatchEvent(new CustomEvent("engage-account-save-plan",{detail:intent}));
@@ -208,7 +209,7 @@
       editing=result;
       rows=[result,...rows.filter(item=>item.name!==result.name)].slice(0,100);
       id("provider-form-title").textContent="Edit connection";
-      const keepOpen=result.voice_provider==="Twilio"&&result.connection_type==="Voice API";
+      const keepOpen=true;
       // Retain the confirmed identity before any credential write.
       let complete=true;
       if(account)complete=await intent.plan.apply(result);

@@ -9,7 +9,7 @@ class ProviderDeleteTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder:
             name="abcdefghij"
             self.assertFalse(credentials_present(folder,name))
-            for prefix in ("engage-provider-", "engage-twilio-account-"):
+            for prefix in ("engage-provider-", "engage-twilio-account-", "engage-common-account-"):
                 path=Path(folder)/(prefix+name+".enc")
                 path.touch()
                 self.assertTrue(credentials_present(folder,name))

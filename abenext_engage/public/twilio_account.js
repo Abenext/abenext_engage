@@ -68,6 +68,7 @@
   }
   // One action, two existing protected APIs; no cross-store atomicity claim.
   dialog.addEventListener("engage-account-save-plan",e=>{
+    if(panel.hidden)return;
     const intent=e.detail;
     intent.handled=true;
     if(panel.hidden||busy||!enabled||!csrf){
