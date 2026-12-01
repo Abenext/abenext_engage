@@ -55,3 +55,5 @@
 .twilio-feedback:empty{display:none}.twilio-feedback{margin:12px 0;padding:10px 12px;border:1px solid var(--border);border-radius:8px;background:var(--bg);color:var(--navy);font-size:14px;font-weight:600;line-height:1.5;overflow-wrap:anywhere}.twilio-feedback[data-kind="success"]{color:#166534;background:#f0fdf4;border-color:#bbf7d0}.twilio-feedback[data-kind="error"]{color:#991b1b;background:#fef2f2;border-color:#fecaca}
 
 #provider-save-actions{margin-top:20px}#provider-save-actions[hidden],#connection-test[hidden]{display:none!important}
+
+.engage-notice{border:1px solid #dce3ee;border-radius:18px;padding:24px;width:min(440px,calc(100vw - 32px));max-width:100%;box-sizing:border-box;background:#fff;color:#071326;box-shadow:0 24px 80px #07132640}.engage-notice::backdrop{background:#07132666}.engage-notice h2{font-size:20px;margin:0 0 12px;color:#b50b42}.engage-notice p{line-height:1.6;overflow-wrap:anywhere;margin:0 0 20px}.engage-notice button{display:block;margin-left:auto;border:0;background:#c5094b;color:#fff;border-radius:9px;padding:10px 24px;font-weight:600;cursor:pointer}

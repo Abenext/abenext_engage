@@ -79,9 +79,10 @@
     e.preventDefault();if(!ready||busy||!csrf)return;
     const payload=values(),g=isGemini(),p=profile(),newKey=g?key.value.trim():"";
     const changed=dirty(p),profileValues=p?{key:pk.value.trim(),endpoint:p.endpoint_needed?pe.value:"",model:pm.value,voice:pv.value}:null;
-    if(newKey&&(!geminiEnabled||!consent.checked)){status.textContent="Authorize secure API key storage before saving.";return;}
-    if(changed&&(!p.enabled||!pc.checked||!window.isSecureContext)){status.textContent="Authorize secure account storage before saving.";return;}
-    if(changed&&(!pm.value.trim()||(p.endpoint_needed&&!pe.value.trim())||(p.key_needed&&!p.key_stored&&!pk.value.trim()))){status.textContent="Enter required account model, endpoint and API key.";return;}
+    if(g&&newKey&&!consent.checked){status.textContent=window.EngageNotice.report("Please check ‘I authorize encrypted storage of this key’ before saving.");return;}
+    if(newKey&&!geminiEnabled){status.textContent=window.EngageNotice.report("Authorize secure API key storage before saving.");return;}
+    if(changed&&(!p.enabled||!pc.checked||!window.isSecureContext)){status.textContent=window.EngageNotice.report("Authorize secure account storage before saving.");return;}
+    if(changed&&(!pm.value.trim()||(p.endpoint_needed&&!pe.value.trim())||(p.key_needed&&!p.key_stored&&!pk.value.trim()))){status.textContent=window.EngageNotice.report("Enter required account model, endpoint and API key.");return;}
     busy=true;authorize.checked=false;sync();status.textContent="Saving…";
     let metadataSaved=false;
     try{
@@ -91,12 +92,13 @@
       if(changed)outcome=await api("configure",{provider:payload.ai_provider,profile:profileValues,confirmation:"AUTHORIZE_AI_PROFILE_STORAGE"},"ai_profile_api");
       fill(await api("get_settings"));
       status.textContent=outcome&&outcome.saved!==true?"Provider settings saved; "+(outcome.reason||"Account storage not confirmed."):g?(geminiCredential.configured?"Configuration and API key saved. Verify AI Connection next.":"Model settings saved; API key not configured."):profile()?.configured?"Account configuration saved successfully. Live runtime pending.":"Provider preference saved.";
-    }catch(_){ready=false;status.textContent=metadataSaved?"Provider settings saved; account save not confirmed. Reload to check.":"Save not confirmed. Reload and check saved configuration.";}
+      if(outcome&&outcome.saved!==true)window.EngageNotice.report(status.textContent);
+    }catch(_){ready=false;status.textContent=metadataSaved?"Provider settings saved; account save not confirmed. Reload to check.":"Save not confirmed. Reload and check saved configuration.";window.EngageNotice.report(status.textContent);}
     finally{key.value="";consent.checked=false;pk.value="";pc.checked=false;busy=false;sync();}
   });
   test.addEventListener("click",async()=>{
     if(test.disabled)return;busy=true;sync();id("ai-result").textContent="Checking account access…";
-    try{const result=isGemini()?await api("verify",{confirmation:"AUTHORIZE_GEMINI_MODEL_READ"},"gemini_setup"):await api("verify",{provider:fields.ai_provider.value,confirmation:"AUTHORIZE_AI_PROFILE_READ"},"ai_profile_api");id("ai-result").textContent=result.state+" · "+result.reason;}
+    try{const result=isGemini()?await api("verify",{confirmation:"AUTHORIZE_GEMINI_MODEL_READ"},"gemini_setup"):await api("verify",{provider:fields.ai_provider.value,confirmation:"AUTHORIZE_AI_PROFILE_READ"},"ai_profile_api");id("ai-result").textContent=result.state+" · "+result.reason;if(result.verified!==true)window.EngageNotice.report(id("ai-result").textContent);}
     catch(_){id("ai-result").textContent="Account check not confirmed.";}
     finally{busy=false;authorize.checked=false;sync();}
   });

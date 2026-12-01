@@ -120,3 +120,5 @@
 - v0.1.45: reject incompatible AI configuration responses before enabling inputs; explicit stale-worker message instead of misleading pending adapter status. v0.1.44 CI passed (46734513738); actual HTTP verification pending.
 
 - v0.1.46: Gemini AQ. key validation and separate format/storage errors; encrypted account profiles for all other providers, fixed metadata checks for OpenAI, Anthropic, Deepgram and ElevenLabs. Azure, Ollama and Custom endpoint metadata only. No live routing. Browser and real account verification pending.
+
+- v0.1.47: shared workspace popup for native validation and AI configuration failures; other module-specific failure paths require follow-up audit. Browser and CI pending. No credential or permission changes.
