@@ -155,7 +155,7 @@ CATALOG[-2:-2] = [
         "Open a Voxtelesys business account or contact support to enable Voice API or obtain SIP trunk service.",
         "For SIP, obtain assigned host, transport, approved caller IDs and authentication requirements; for Voice API, obtain access credentials and review VoXML and webhook documentation.",
         "Confirm number availability, supported destinations, media integration, permission for automated calling and written charges.",
-        "Select Voxtelesys in the agent draft and save. Actual credentials, connection test and live calls require an approved adapter."
+        "Select Voxtelesys in the agent draft and save. Actual credentials, connection verification and live calls require an approved adapter."
     ]
 },
     {

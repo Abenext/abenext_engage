@@ -18,7 +18,7 @@ class DashboardTests(unittest.TestCase):
         for text in ("Engage", "Dashboard", "Disabled on this site", "Access unverified", "Pending verification"):
             self.assertIn(text, html)
         self.assertEqual(html.count(' disabled title='), 4)
-        self.assertIn("engage.css?v=0.1.31", html)
+        self.assertIn("engage.css?v=0.1.32", html)
         self.assertNotIn('id="agent-form"', html)
         self.assertNotIn('id="provider-dialog"', html)
         self.assertIn("No simulated call counts", html)
@@ -88,7 +88,7 @@ class DashboardTests(unittest.TestCase):
 
     def test_e1_history_never_shows_evidence_on_mixed_site(self):
         html = self.render("engage_history", e1_summary={"evidence_available":True,"carrier_status":"SECRET_MARKER"})
-        self.assertIn("E1 evidence is not accessible on this site.", html)
+        self.assertIn("Call evidence is not accessible on this site.", html)
         self.assertNotIn("SECRET_MARKER", html)
         self.assertIn('id="call-history"', html)
 
@@ -109,7 +109,7 @@ class DashboardTests(unittest.TestCase):
         for page,kind in (("automation","rules"),("queue","queue")):
             html=self.render("engage_"+page)
             self.assertIn('data-e3-page="'+kind+'"',html)
-            self.assertIn("e3_workspace.js?v=0.1.31",html)
+            self.assertIn("e3_workspace.js?v=0.1.32",html)
             self.assertNotIn('id="e2-form"',html)
             self.assertEqual(html.count('aria-current="page"'),1)
 
@@ -117,7 +117,7 @@ class DashboardTests(unittest.TestCase):
         for page,kind in (("knowledge","knowledge"),("chat","chat"),("conversations","history")):
             html=self.render("engage_"+page)
             self.assertIn('data-e4-page="'+kind+'"',html)
-            self.assertIn("e4_workspace.js?v=0.1.31",html)
+            self.assertIn("e4_workspace.js?v=0.1.32",html)
             self.assertEqual(html.count('aria-current="page"'),1)
             self.assertNotIn('id="provider-dialog"',html)
         self.assertIn("Offline retrieval · Not AI",self.render("engage_chat"))
@@ -130,7 +130,7 @@ class DashboardTests(unittest.TestCase):
             self.assertNotIn('id="provider-dialog"',html)
             if page!="licensing":
                 self.assertIn('data-e5-page="'+page+'"',html)
-                self.assertIn("e5_workspace.js?v=0.1.31",html)
+                self.assertIn("e5_workspace.js?v=0.1.32",html)
         self.assertIn("Not verified for Engage",self.render("engage_licensing"))
         self.assertIn("Not reconciled",self.render("engage_billing"))
         self.assertIn("Illustrative scenarios only",self.render("engage_plans"))
@@ -192,3 +192,11 @@ class DashboardTests(unittest.TestCase):
 
     def test_phase_readiness(self):
         self.assertIn('id="e6-phase-rows"',self.render('engage_onboarding'))
+
+    def test_professional_module_labels(self):
+        html=self.render()
+        self.assertIn("<h2>Voice Provider</h2>",html)
+        self.assertNotIn("E1 test carrier",html)
+        for route in ("engage_contacts","engage_automation","engage_chat","engage_billing","engage_onboarding","engage_studio"):
+            self.assertNotRegex(self.render(route),r">E[1-6] · ")
+        self.assertIn("Live calling is locked",html)
