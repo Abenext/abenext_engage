@@ -29,7 +29,10 @@ def credential_status():
         return {"configured":False,"state":"Secure installation setup required"}
     try:
         load()
-        return {"configured":True,"state":"API key stored securely; model access not yet verified"}
+        from abenext_engage.ai_api import public_preference,DT
+        from abenext_engage.ai_verification import summary
+        settings=public_preference(frappe.get_single(DT))
+        return {"configured":True,"state":"API key stored securely; model access not yet verified",**summary(path(),settings,"Model access")}
     except FileNotFoundError:
         return {"configured":False,"state":"API key not configured"}
     except Exception:
@@ -70,7 +73,9 @@ def verify(confirmation=None):
         if settings["ai_provider"]!="Google Gemini" or settings["realtime_model"] not in MODELS:
             return {"verified":False,"state":"Unverified","reason":"Save a Gemini model selection first"}
         with attempt_lock(private_dir()):
-            return model_read(load(),settings["realtime_model"])
+            from abenext_engage.ai_verification import record
+            result=model_read(load(),settings["realtime_model"])
+            return record(path(),settings,result)
     except Exception:
         return {"verified":False,"state":"Unverified","reason":"Protected key or model access unavailable"}
 

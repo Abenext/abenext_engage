@@ -45,7 +45,11 @@
     const canVerify=g?geminiEnabled&&geminiCredential.configured===true&&!key.value:!!(p?.enabled&&p.configured&&p.can_verify&&!dirty(p));
     test.disabled=blocked||!canVerify||!authorize.checked||!unchanged;
     id("ai-authorize-wrap").hidden=!canVerify||!unchanged;
-    id("ai-credential").textContent=g?(geminiCredential.state||"Unavailable"):p?.state||"Unavailable";
+    const credential=g?geminiCredential:p;
+    id("ai-credential").textContent=credential?.state||"Unavailable";
+    id("ai-credential").classList.toggle("engage-verified",credential?.verified===true&&unchanged&&!key.value&&!dirty(p));
+    if(credential?.verified===true&&unchanged&&!key.value&&!dirty(p))id("ai-credential").textContent+=" · Last verified: "+credential.verified_at+" UTC";
+    else if(credential?.verified===true)id("ai-credential").textContent="Configuration changed — verify after saving.";
   }
   async function api(method,payload,ns="ai_api"){
     const opts={credentials:"same-origin",cache:"no-store",headers:{Accept:"application/json"}};
@@ -55,7 +59,7 @@
     return result.message;
   }
   function fill(data){
-    if(data.configuration_revision!==3||!Array.isArray(data.providers)||!data.profiles){const e=Error("Application server update required");e.stale=true;throw e;}
+    if(data.configuration_revision!==4||!Array.isArray(data.providers)||!data.profiles){const e=Error("Application server update required");e.stale=true;throw e;}
     providers=data.providers;profiles=data.profiles;
     options(fields.ai_provider,providers.map(p=>p.name),data.settings.ai_provider);
     updateChoices(data.settings.realtime_model,data.settings.voice);
@@ -100,7 +104,8 @@
   });
   test.addEventListener("click",async()=>{
     if(test.disabled)return;busy=true;sync();id("ai-result").textContent="Checking account access…";
-    try{const result=isGemini()?await api("verify",{confirmation:"AUTHORIZE_GEMINI_MODEL_READ"},"gemini_setup"):await api("verify",{provider:fields.ai_provider.value,confirmation:"AUTHORIZE_AI_PROFILE_READ"},"ai_profile_api");id("ai-result").textContent=result.state+" · "+result.reason;notify(id("ai-result").textContent,result.verified===true?"success":"error",result.verified===true?"Connection Verified":"Connection Failed");if(result.verified===true){id("ai-credential").textContent="Model/account access verified for this check";id("ai-result").classList.add("engage-verified");}}
+    try{const result=isGemini()?await api("verify",{confirmation:"AUTHORIZE_GEMINI_MODEL_READ"},"gemini_setup"):await api("verify",{provider:fields.ai_provider.value,confirmation:"AUTHORIZE_AI_PROFILE_READ"},"ai_profile_api");id("ai-result").textContent=result.state+" · "+result.reason;notify(id("ai-result").textContent,result.verified===true?"success":"error",result.verified===true?"Connection Verified":"Connection Failed");if(result.verified===true)id("ai-result").classList.add("engage-verified");else id("ai-result").classList.remove("engage-verified");
+      const refreshed=await api("get_settings");fill(refreshed);}
     catch(_){id("ai-result").textContent=notify("Account check not confirmed.");}
     finally{busy=false;authorize.checked=false;sync();}
   });

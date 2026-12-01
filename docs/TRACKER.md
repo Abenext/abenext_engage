@@ -124,3 +124,5 @@
 - v0.1.47: shared workspace popup for native validation and AI configuration failures; other module-specific failure paths require follow-up audit. Browser and CI pending. No credential or permission changes.
 
 - v0.1.48: typed shared modal feedback and AI configuration save, missing key, authorization, verification and removal outcomes; browser alert fallback if shared script absent. Verified result highlighted for current check only. No permanent verification storage or runtime changes. Other module-specific feedback audit and browser/CI acceptance pending.
+
+- v0.1.49: persistent per-provider read-only verification receipts tied to encrypted credential contents and Gemini model/voice preference. Shared configuration view displays last verified UTC; no claims of live connectivity. Five fixed-origin providers support metadata checks; Azure, Ollama and Custom remain configuration-only. No new schema, live adapter, credential replacement or permission changes. CI/browser acceptance pending.

@@ -32,7 +32,7 @@ def get_settings():
     supported=settings["ai_provider"]=="OpenAI"
     available=supported and enabled()
     from abenext_engage import gemini_setup, ai_profile_api
-    return {"configuration_revision":3,"profiles":ai_profile_api.all_status(),"settings":settings,"providers":catalog(),"gemini_enabled":gemini_setup.enabled(),"gemini_credential":gemini_setup.credential_status(),"test_enabled":available,
+    return {"configuration_revision":4,"profiles":ai_profile_api.all_status(),"settings":settings,"providers":catalog(),"gemini_enabled":gemini_setup.enabled(),"gemini_credential":gemini_setup.credential_status(),"test_enabled":available,
             "credential":ai_credentials.status() if available else
             {"configured":False,"state":"Locked on this site" if supported else "Integration adapter pending"},
             "live_calls_enabled":False}

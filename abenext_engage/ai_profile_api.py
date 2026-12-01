@@ -33,8 +33,9 @@ def summary(provider):
         return {**base,"state":"Secure account setup requires site authorization and encryption"}
     try:
         data=load(provider)
+        from abenext_engage.ai_verification import summary
         return {**base,"configured":True,"key_stored":bool(data["key"]),"endpoint":data["endpoint"],
-                "model":data["model"],"voice":data["voice"],"state":"Account configuration stored; access not verified"}
+                "model":data["model"],"voice":data["voice"],"state":"Account configuration stored; access not verified",**summary(path(provider),{"provider":provider},"Account metadata access")}
     except FileNotFoundError:
         return {**base,"state":"Account not configured"}
     except Exception:
@@ -83,7 +84,9 @@ def verify(provider,confirmation=None):
         if public_preference(frappe.get_single(DT))["ai_provider"]!=provider:
             return {"verified":False,"state":"Unverified","reason":"Save selected provider first"}
         with attempt_lock(private_dir()):
-            return read_account(provider,load(provider)["key"])
+            from abenext_engage.ai_verification import record
+            result=read_account(provider,load(provider)["key"])
+            return record(path(provider),{"provider":provider},result)
     except Exception:
         return {"verified":False,"state":"Unverified","reason":"Protected profile or account access unavailable"}
 
