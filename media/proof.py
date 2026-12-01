@@ -1,0 +1,318 @@
+"""Isolated E1 media proof. One authorized call, no automatic redial."""
+import argparse
+import asyncio
+import base64
+import json
+import os
+import re
+import statistics
+import sys
+import time
+import uuid
+from pathlib import Path
+from urllib.parse import urlencode, urlsplit
+from xml.etree.ElementTree import Element, SubElement, tostring
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from abenext_engage.e1_policy import TERMINAL, load_config
+
+STOP = re.compile(r"\s*(stop|please stop|end call|hang up|stop the call|بس|بند کریں|کال بند کریں)[.!؟۔\s]*", re.I)
+
+
+def twiml(c, nonce):
+    root = Element("Response")
+    SubElement(root, "Say").text = ("This is an authorized Abenext AI voice test. AI processes audio and a private test transcript is retained. No audio recording. Press zero or hang up to stop.")
+    stream = SubElement(SubElement(root, "Connect"), "Stream", url="wss://" + urlsplit(c["public_base"]).netloc + "/engage-e1/media")
+    SubElement(stream, "Parameter", name="proof", value=nonce)
+    SubElement(root, "Hangup")
+    return tostring(root, encoding="unicode")
+
+
+def session(c):
+    return {"type": "session.update", "session": {
+        "type": "realtime",
+        "instructions": ("You are Abenext Engage, an AI test agent. Use natural Urdu and English, including code switching. Use fictional data only. Ask for a fictional document commitment. Repeat exact date, time and Asia/Karachi timezone and ask for confirmation. A promise is not proof of receipt. Never request real personal or financial information. Stop immediately when asked. Keep replies short. No tools."),
+        "output_modalities": ["audio"], "max_output_tokens": 256,
+        "audio": {"input": {"format": {"type": "audio/pcmu"},
+                            "turn_detection": {"type": "server_vad", "create_response": True, "interrupt_response": True},
+                            "transcription": {"model": "gpt-4o-mini-transcribe"}},
+                  "output": {"format": {"type": "audio/pcmu"}, "voice": c["voice"]}}
+    }}
+
+
+def authorized_start(start, c, sid, nonce):
+    return bool(start and sid and start.get("callSid") == sid
+                and start.get("accountSid") == c["account_sid"]
+                and start.get("customParameters", {}).get("proof") == nonce
+                and start.get("mediaFormat", {}).get("encoding") == "audio/x-mulaw"
+                and start.get("mediaFormat", {}).get("sampleRate") == 8000
+                and start.get("mediaFormat", {}).get("channels") == 1
+                and start.get("streamSid"))
+
+
+def write_evidence(path, data):
+    tmp = path.with_suffix(".tmp")
+    fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600)
+    with os.fdopen(fd, "w") as f:
+        json.dump(data, f, ensure_ascii=False, indent=2)
+        f.flush()
+        os.fsync(f.fileno())
+    os.replace(tmp, path)
+
+
+async def run(c, result):
+    import uvicorn
+    from starlette.applications import Starlette
+    from starlette.responses import PlainTextResponse
+    from starlette.routing import Route, WebSocketRoute
+    from starlette.websockets import WebSocketDisconnect
+    from twilio.http.http_client import TwilioHttpClient
+    from twilio.request_validator import RequestValidator
+    from twilio.rest import Client
+    from websockets.asyncio.client import connect
+    import urllib.request
+
+    client = Client(c["account_sid"], c["auth_token"], http_client=TwilioHttpClient(timeout=10))
+    validator = RequestValidator(c["auth_token"])
+    nonce = uuid.uuid4().hex
+    data = {"carrier_status": "unknown", "audio_frames": 0, "latency_ms": [],
+            "interruptions": 0, "usage": [], "transcript": [], "recording": False,
+            "model": c["model"], "cost_reconciled": False}
+    sid_ready, finished = asyncio.Event(), asyncio.Event()
+    used = False
+
+    def save():
+        write_evidence(result, data)
+
+    def ai_connection():
+        return connect("wss://api.openai.com/v1/realtime?" + urlencode({"model": c["model"]}),
+                       additional_headers={"Authorization": "Bearer " + c["openai_api_key"]},
+                       open_timeout=10, close_timeout=5, max_size=2**20)
+
+    async def configure(ai):
+        await ai.send(json.dumps(session(c)))
+        async with asyncio.timeout(15):
+            while True:
+                event = json.loads(await ai.recv())
+                if event["type"] == "session.updated":
+                    return
+                if event["type"] == "error":
+                    raise RuntimeError("AI session rejected")
+
+    async def health(request):
+        return PlainTextResponse("engage-e1-ready")
+
+    async def handler(ws):
+        nonlocal used
+        external = c["public_base"] + "/engage-e1/media"
+        sig = ws.headers.get("x-twilio-signature", "")
+        urls = (external, external.replace("https://", "wss://", 1))
+        if used or not sig or not any(validator.validate(url, {}, sig) for url in urls):
+            await ws.close(code=1008)
+            return
+        await ws.accept()
+        claimed = False
+        try:
+            start = None
+            for _ in range(3):
+                msg = await asyncio.wait_for(ws.receive_json(), 8)
+                if msg.get("event") == "start":
+                    start = msg["start"]
+                    break
+            await asyncio.wait_for(sid_ready.wait(), 15)
+            if used or not authorized_start(start, c, data.get("call_sid"), nonce):
+                await ws.close(code=1008)
+                return
+            used = claimed = True
+            stream = start["streamSid"]
+            speech_end = None
+            playing = None
+            marks = {}
+            played = generated = index = 0
+            blocked = set()
+            async with ai_connection() as ai:
+                await configure(ai)
+
+                async def send(obj):
+                    await ai.send(json.dumps(obj))
+
+                await send({"type": "response.create", "response": {"instructions": "Greet the authorized tester briefly in Urdu and English and ask which language to use."}})
+
+                async def inbound():
+                    nonlocal played
+                    while True:
+                        m = await ws.receive_json()
+                        kind = m.get("event")
+                        if m.get("streamSid") != stream:
+                            raise ValueError("Stream mismatch")
+                        if kind == "media":
+                            payload = m["media"]["payload"]
+                            if len(payload) > 16384:
+                                raise ValueError("Oversize media")
+                            await send({"type": "input_audio_buffer.append", "audio": payload})
+                        elif kind == "mark":
+                            value = marks.pop(m["mark"]["name"], None)
+                            if value and playing == value[0]:
+                                played = max(played, value[1])
+                        elif kind == "dtmf" and m["dtmf"]["digit"] == "0":
+                            data["stop_requested"] = True
+                            return
+                        elif kind == "stop":
+                            return
+
+                async def outbound():
+                    nonlocal speech_end, playing, played, generated, index
+                    async for raw in ai:
+                        e = json.loads(raw)
+                        k = e["type"]
+                        if k == "input_audio_buffer.speech_stopped":
+                            speech_end = time.monotonic()
+                        elif k == "input_audio_buffer.speech_started" and playing and generated > played:
+                            data["interruptions"] += 1
+                            blocked.add(playing)
+                            await ws.send_json({"event": "clear", "streamSid": stream})
+                            marks.clear()
+                            await send({"type": "conversation.item.truncate", "item_id": playing, "content_index": 0, "audio_end_ms": played})
+                            playing = None
+                        elif k == "response.output_audio.delta":
+                            item = e["item_id"]
+                            if item in blocked:
+                                continue
+                            if item != playing:
+                                playing = item
+                                played = generated = 0
+                            if speech_end is not None:
+                                data["latency_ms"].append(round((time.monotonic() - speech_end) * 1000))
+                                speech_end = None
+                            payload = e["delta"]
+                            generated += len(base64.b64decode(payload, validate=True)) // 8
+                            if generated - played > 12000:
+                                raise RuntimeError("Audio queue limit")
+                            index += 1
+                            data["audio_frames"] += 1
+                            mark = str(index)
+                            marks[mark] = (item, generated)
+                            await ws.send_json({"event": "media", "streamSid": stream, "media": {"payload": payload}})
+                            await ws.send_json({"event": "mark", "streamSid": stream, "mark": {"name": mark}})
+                        elif k in {"response.output_audio_transcript.done", "conversation.item.input_audio_transcription.completed"}:
+                            transcript = str(e.get("transcript", ""))[:2000]
+                            if len(data["transcript"]) < 100:
+                                data["transcript"].append({"role": "agent" if k.startswith("response") else "tester", "text": transcript})
+                            if k.startswith("conversation") and STOP.fullmatch(transcript):
+                                data["stop_requested"] = True
+                                return
+                        elif k == "response.done":
+                            data["usage"].append(e.get("response", {}).get("usage", {}))
+                            save()
+                        elif k == "error":
+                            raise RuntimeError("AI stream error")
+                tasks = [asyncio.create_task(inbound()), asyncio.create_task(outbound())]
+                try:
+                    done, _ = await asyncio.wait(tasks, timeout=c["max_seconds"], return_when=asyncio.FIRST_COMPLETED)
+                    if not done:
+                        data["error"] = "Media timeout"
+                    for task in done:
+                        task.result()
+                finally:
+                    for task in tasks:
+                        task.cancel()
+                    await asyncio.gather(*tasks, return_exceptions=True)
+        except WebSocketDisconnect:
+            pass
+        except Exception as exc:
+            if claimed:
+                data["error"] = type(exc).__name__
+        finally:
+            if claimed:
+                finished.set()
+                save()
+            try:
+                await ws.close()
+            except Exception:
+                pass
+
+    server = uvicorn.Server(uvicorn.Config(
+        Starlette(routes=[Route("/engage-e1/health", health), WebSocketRoute("/engage-e1/media", handler)]),
+        host="127.0.0.1", port=c["port"], log_level="critical", access_log=False, ws_max_size=65536))
+    task = asyncio.create_task(server.serve())
+    call = None
+    try:
+        for _ in range(100):
+            if server.started:
+                break
+            if task.done():
+                raise RuntimeError("Media server failed")
+            await asyncio.sleep(0.1)
+        if not server.started:
+            raise RuntimeError("Media startup timed out")
+
+        def check_proxy():
+            with urllib.request.urlopen(c["public_base"] + "/engage-e1/health", timeout=10) as response:
+                if response.read(100) != b"engage-e1-ready":
+                    raise RuntimeError("Proxy health mismatch")
+
+        await asyncio.to_thread(check_proxy)
+        account = await asyncio.to_thread(client.api.accounts(c["account_sid"]).fetch)
+        if account.status != "active":
+            raise RuntimeError("Carrier account inactive")
+        async with ai_connection() as ai:
+            await configure(ai)
+        data["dial_requested"] = True
+        save()
+        call = await asyncio.to_thread(client.calls.create, to=c["to_number"], from_=c["from_number"],
+                                       twiml=twiml(c, nonce), time_limit=c["max_seconds"], timeout=20, record=False)
+        data["call_sid"] = call.sid
+        save()
+        sid_ready.set()
+        deadline = time.monotonic() + c["max_seconds"] + 40
+        while time.monotonic() < deadline:
+            call = await asyncio.to_thread(client.calls(call.sid).fetch)
+            data["carrier_status"] = call.status
+            if call.status in TERMINAL or finished.is_set():
+                break
+            await asyncio.sleep(2)
+    except Exception as exc:
+        data["error"] = type(exc).__name__
+    finally:
+        if call:
+            try:
+                if call.status not in TERMINAL:
+                    await asyncio.to_thread(client.calls(call.sid).update, status="completed" if call.status == "in-progress" else "canceled")
+                call = await asyncio.to_thread(client.calls(call.sid).fetch)
+                data.update(carrier_status=call.status, duration_seconds=call.duration,
+                            carrier_price=call.price, carrier_currency=call.price_unit)
+            except Exception:
+                data["carrier_status"] = "unknown"
+                data["error"] = "Carrier reconciliation required"
+        if data["latency_ms"]:
+            data["median_server_turn_ms"] = statistics.median(data["latency_ms"])
+        server.should_exit = True
+        try:
+            await asyncio.wait_for(task, 15)
+        finally:
+            save()
+
+
+def main():
+    p = argparse.ArgumentParser()
+    action = p.add_mutually_exclusive_group(required=True)
+    action.add_argument("--check", action="store_true")
+    action.add_argument("--run", action="store_true")
+    p.add_argument("config")
+    p.add_argument("result", nargs="?")
+    a = p.parse_args()
+    try:
+        c = load_config(a.config)
+        if a.run:
+            if not a.result:
+                raise ValueError("Result path required")
+            asyncio.run(run(c, Path(a.result)))
+        else:
+            print("Protected E1 configuration validated; live access not tested")
+    except Exception as exc:
+        print("E1 stopped: " + type(exc).__name__)
+        raise SystemExit(1) from None
+
+
+if __name__ == "__main__":
+    main()
