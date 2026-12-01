@@ -10,6 +10,16 @@ from abenext_engage.gemini_setup import protected_post, load
 from abenext_engage.provider_credentials import private_dir, store_cipher
 from abenext_engage.e1_policy import attempt_lock
 
+PAIR=("Anthropic Claude","ElevenLabs")
+
+def pair_configuration(language):
+    from abenext_engage.ai_profile_api import load as load_profile,gate
+    from abenext_engage.speech_pair_policy import validate_pair
+    gate()
+    claude=load_profile("Anthropic Claude")
+    speech=load_profile("ElevenLabs")
+    return validate_pair(claude,speech,language)
+
 @frappe.whitelist(methods=["GET"])
 def capability(agent):
     doc,settings=selected(agent)
@@ -27,7 +37,12 @@ def capability(agent):
             validate_configuration(settings["ai_model"],settings["ai_voice"],doc.language)
         except ValueError:
             return {"ready":False,"reason":"Deepgram preview requires English, a supported managed OpenAI model and an English Aura-2 voice."}
-    ready=site_enabled() and settings["ai_provider"] in ("Google Gemini","OpenAI","Azure OpenAI","Deepgram") and runtime().is_file()
+    if settings["ai_provider"] in PAIR:
+        try:
+            pair_configuration(doc.language)
+        except Exception:
+            return {"ready":False,"reason":"English preview requires configured Claude and ElevenLabs profiles, a supported speech model and voice ID."}
+    ready=site_enabled() and settings["ai_provider"] in ("Google Gemini","OpenAI","Azure OpenAI","Deepgram",*PAIR) and runtime().is_file()
     return {"ready":ready,"reason":"Selected provider microphone turn available; consent required." if ready else "Provider microphone adapter, runtime or site authorization unavailable."}
 
 @frappe.whitelist(methods=["POST"])
@@ -35,7 +50,7 @@ def send(agent,audio,confirmation=None):
     doc,settings=selected(agent)
     if not site_enabled() or not protected_post() or confirmation!="AUTHORIZE_MICROPHONE_TURN":
         frappe.throw("Protected microphone authorization required",frappe.PermissionError)
-    if settings["ai_provider"] not in ("Google Gemini","OpenAI","Azure OpenAI","Deepgram"):
+    if settings["ai_provider"] not in ("Google Gemini","OpenAI","Azure OpenAI","Deepgram",*PAIR):
         return {"verified":False,"reason":"Provider microphone adapter unavailable"}
     try:
         if not isinstance(audio,str) or len(audio)>341336:
@@ -51,12 +66,18 @@ def send(agent,audio,confirmation=None):
             if provider=="Google Gemini":
                 script=root/"gemini_voice_turn.py"
                 key=load()
+            elif provider in PAIR:
+                script=root/"speech_pair_turn.py"
+                pair=pair_configuration(doc.language)
+                key=""
             else:
                 from abenext_engage.ai_profile_api import load as load_profile
                 script=root/("deepgram_voice_turn.py" if provider=="Deepgram" else "openai_voice_turn.py")
                 profile=load_profile(provider)
                 key=profile["key"]
             payload={"key":key,"model":settings["ai_model"],"voice":settings["ai_voice"],"language":str(doc.language)[:40],"greeting":str(doc.greeting or "")[:2000],"instructions":str(doc.instructions or "")[:6000],"audio":audio}
+            if provider in PAIR:
+                payload.update(pair)
             if provider=="Azure OpenAI":
                 payload.update({"provider":provider,"endpoint":profile["endpoint"]})
             if provider=="Deepgram":

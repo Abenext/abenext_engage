@@ -4,7 +4,7 @@ This is an incremental development commit, not acceptance of all 17 items. Maint
 
 | Item | Current evidence / remaining gate |
 |---|---|
-| 1 AI adapters | Gemini bounded turn observed on development site. OpenAI, Azure OpenAI and Deepgram bounded turns implemented but provider acceptance pending. Four others pending. Deepgram preview English only. |
+| 1 AI adapters | Gemini bounded turn observed on development site. OpenAI, Azure OpenAI and Deepgram bounded turns implemented but provider acceptance pending. Claude and ElevenLabs paired speech pipeline added v0.1.61 (both profiles required, English only, no independent standalone adapter). Ollama and Custom AI pending. Deepgram preview English only. Provider acceptance pending. |
 | 2 Incoming | Production webhook/media routing and signature/replay acceptance pending. |
 | 3 Outgoing | Isolated E1 proof only; explicit approved sandbox test pending. |
 | 4 Agent telephone | Runtime connection and approved consent/limits pending. |
