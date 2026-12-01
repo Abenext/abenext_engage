@@ -128,3 +128,5 @@
 - v0.1.49: persistent per-provider read-only verification receipts tied to encrypted credential contents and Gemini model/voice preference. Shared configuration view displays last verified UTC; no claims of live connectivity. Five fixed-origin providers support metadata checks; Azure, Ollama and Custom remain configuration-only. No new schema, live adapter, credential replacement or permission changes. CI/browser acceptance pending.
 
 - v0.1.50: administrator-only agent draft linkage to configured AI provider, dynamic model/voice display, stored non-secret snapshot, preserved existing telephone linkage. Gemini selectable when its saved model/voice preference is current; other seven use their saved account profiles. One profile per provider; no new live adapters, no secret exposure or routing. Targeted Agent schema reload and browser/CI validation pending.
+
+- v0.1.51: explicit administrator draft deletion with confirmation, modified-time guard, normal Frappe dependency checks, and list refresh. No cascading provider deletion requested. CI and server testing pending.

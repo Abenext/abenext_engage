@@ -5,7 +5,7 @@ from abenext_engage.agent_policy import validate_draft, valid_id
 from abenext_engage.agent_connection import resolve_connection
 
 DT = "ABX Engage Agent"
-FIELDS = ["name", "agent_name", "language", "greeting", "instructions", "status", "voice_country", "custom_country", "voice_provider", "custom_provider", "provider_connection", "ai_provider", "ai_model", "ai_voice"]
+FIELDS = ["name", "modified", "agent_name", "language", "greeting", "instructions", "status", "voice_country", "custom_country", "voice_provider", "custom_provider", "provider_connection", "ai_provider", "ai_model", "ai_voice"]
 
 
 def require_admin():
@@ -62,3 +62,15 @@ def configured_ai_providers():
     require_admin()
     from abenext_engage.agent_ai import configured
     return configured()
+
+
+@frappe.whitelist(methods=["POST"])
+def delete_agent(name, expected_modified=None, confirmation=None):
+    require_admin()
+    if not valid_id(name) or confirmation != "DELETE_AGENT_DRAFT" or not expected_modified:
+        frappe.throw("Explicit draft deletion confirmation required")
+    doc = frappe.get_doc(DT, name, for_update=True)
+    if doc.status != "Draft" or str(doc.modified) != str(expected_modified):
+        frappe.throw("Draft changed or is not eligible for deletion. Reload before retrying.")
+    frappe.delete_doc(DT, name, ignore_permissions=True)
+    return {"deleted": True, "name": name}

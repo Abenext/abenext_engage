@@ -44,6 +44,7 @@
     select.value = item ? item.name : "";
     if(item?.ai_provider&&!Array.from(ai.options).some(o=>o.value===item.ai_provider))ai.add(new Option(item.ai_provider+" (configuration unavailable)",item.ai_provider));
     ai.value=item?.ai_provider||"";showAI();
+    byId("agent-delete").disabled=busy||!loaded||!csrf||!item;
     if (item) Object.keys(fields).filter(k => k !== "voice_provider").forEach(k => { fields[k].value = item[k] || ""; });
     syncVoice(item ? item.voice_provider || "" : "");
     if (linked) applyConnection();
@@ -64,6 +65,7 @@
     save.disabled = value || !loaded || !csrf;
     select.disabled = value || !loaded;
     byId("agent-new").disabled = value || !loaded;
+    byId("agent-delete").disabled=value||!loaded||!csrf||!select.value;
     Object.values(fields).forEach(field => { field.disabled = value || !loaded; });
     connection.disabled = value || !loaded || !connectionsLoaded;
     ai.disabled=value||!loaded||!aiLoaded;
@@ -109,6 +111,8 @@
   connection.addEventListener("change", applyConnection);
   select.addEventListener("change", () => choose(select.value));
   byId("agent-new").addEventListener("click", () => choose(""));
+  byId("agent-delete").addEventListener("click",()=>{if(busy||!loaded||!csrf||!select.value)return;const item=drafts.find(d=>d.name===select.value);if(!item)return;byId("agent-delete-name").textContent=item.agent_name;byId("agent-delete-dialog").showModal();});
+  byId("agent-delete-confirm").addEventListener("click",async()=>{const item=drafts.find(d=>d.name===select.value);if(busy||!loaded||!csrf||!item)return;byId("agent-delete-dialog").close();setBusy(true);try{const result=await api("delete_agent",{name:item.name,expected_modified:item.modified,confirmation:"DELETE_AGENT_DRAFT"});if(result?.deleted!==true||result.name!==item.name)throw Error("Unconfirmed");try{await refresh();message.textContent="Agent deleted successfully.";window.EngageNotice?.report(message.textContent,"success","Agent Deleted");}catch(_){loaded=false;message.textContent="Agent deleted. Reload to refresh the list.";window.EngageNotice?.report(message.textContent,"warning");}}catch(_){message.textContent="Deletion not confirmed. The draft may be linked to another record or changed. Reload and check before retrying.";window.EngageNotice?.report(message.textContent);}finally{setBusy(false);}});
   fields.voice_country.addEventListener("change", () => { if (connectionsLoaded) connection.value = ""; syncVoice(); preview(); });
   manualButtons.forEach(button => button.addEventListener("click", () => {
     if (busy || !loaded) return;
