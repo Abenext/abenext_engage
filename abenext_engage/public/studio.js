@@ -80,8 +80,8 @@
       options.body = JSON.stringify(data);
     }
     const response = await fetch("/api/method/abenext_engage.agent_api." + method, options);
-    if (!response.ok) throw new Error("Request failed");
     const result = await response.json();
+    if (!response.ok) {const err=Error("Request failed");err.httpStatus=response.status;const allowed=["PermissionError","LinkExistsError","ValidationError","TimestampMismatchError","DoesNotExistError","CSRFTokenError"];if(allowed.includes(result.exc_type))err.safeType=result.exc_type;throw err;}
     if (result.exc || result.exception || !("message" in result)) throw new Error("Request failed");
     return result.message;
   }
@@ -112,7 +112,7 @@
   select.addEventListener("change", () => choose(select.value));
   byId("agent-new").addEventListener("click", () => choose(""));
   byId("agent-delete").addEventListener("click",()=>{if(busy||!loaded||!csrf||!select.value)return;const item=drafts.find(d=>d.name===select.value);if(!item)return;byId("agent-delete-name").textContent=item.agent_name;byId("agent-delete-dialog").showModal();});
-  byId("agent-delete-confirm").addEventListener("click",async()=>{const item=drafts.find(d=>d.name===select.value);if(busy||!loaded||!csrf||!item)return;byId("agent-delete-dialog").close();setBusy(true);try{const result=await api("delete_agent",{name:item.name,expected_modified:item.modified,confirmation:"DELETE_AGENT_DRAFT"});if(result?.deleted!==true||result.name!==item.name)throw Error("Unconfirmed");try{await refresh();message.textContent="Agent deleted successfully.";window.EngageNotice?.report(message.textContent,"success","Agent Deleted");}catch(_){loaded=false;message.textContent="Agent deleted. Reload to refresh the list.";window.EngageNotice?.report(message.textContent,"warning");}}catch(_){message.textContent="Deletion not confirmed. The draft may be linked to another record or changed. Reload and check before retrying.";window.EngageNotice?.report(message.textContent);}finally{setBusy(false);}});
+  byId("agent-delete-confirm").addEventListener("click",async()=>{const item=drafts.find(d=>d.name===select.value);if(busy||!loaded||!csrf||!item)return;byId("agent-delete-dialog").close();setBusy(true);try{const result=await api("delete_agent",{name:item.name,expected_modified:item.modified,confirmation:"DELETE_AGENT_DRAFT"});if(result?.deleted===false){message.textContent=result.reason||"Deletion blocked.";window.EngageNotice?.report(message.textContent);return;}if(result?.deleted!==true||result.name!==item.name)throw Error("Unconfirmed");try{await refresh();message.textContent="Agent deleted successfully.";window.EngageNotice?.report(message.textContent,"success","Agent Deleted");}catch(_){loaded=false;message.textContent="Agent deleted. Reload to refresh the list.";window.EngageNotice?.report(message.textContent,"warning");}}catch(error){message.textContent="Deletion not confirmed"+(error.httpStatus?" (HTTP "+error.httpStatus+(error.safeType?" / "+error.safeType:"")+")":"")+". Reload and check before retrying.";window.EngageNotice?.report(message.textContent);}finally{setBusy(false);}});
   fields.voice_country.addEventListener("change", () => { if (connectionsLoaded) connection.value = ""; syncVoice(); preview(); });
   manualButtons.forEach(button => button.addEventListener("click", () => {
     if (busy || !loaded) return;

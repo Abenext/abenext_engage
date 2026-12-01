@@ -130,3 +130,5 @@
 - v0.1.50: administrator-only agent draft linkage to configured AI provider, dynamic model/voice display, stored non-secret snapshot, preserved existing telephone linkage. Gemini selectable when its saved model/voice preference is current; other seven use their saved account profiles. One profile per provider; no new live adapters, no secret exposure or routing. Targeted Agent schema reload and browser/CI validation pending.
 
 - v0.1.51: explicit administrator draft deletion with confirmation, modified-time guard, normal Frappe dependency checks, and list refresh. No cascading provider deletion requested. CI and server testing pending.
+
+- v0.1.52: use database row lock for agent deletion, normalized revision comparison, safe specific dependency/validation outcomes and HTTP diagnostics. No force deletion or provider changes. Actual server failure cause and CI/browser acceptance pending.

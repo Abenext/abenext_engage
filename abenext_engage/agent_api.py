@@ -69,8 +69,22 @@ def delete_agent(name, expected_modified=None, confirmation=None):
     require_admin()
     if not valid_id(name) or confirmation != "DELETE_AGENT_DRAFT" or not expected_modified:
         frappe.throw("Explicit draft deletion confirmation required")
-    doc = frappe.get_doc(DT, name, for_update=True)
-    if doc.status != "Draft" or str(doc.modified) != str(expected_modified):
-        frappe.throw("Draft changed or is not eligible for deletion. Reload before retrying.")
-    frappe.delete_doc(DT, name, ignore_permissions=True)
+    from frappe.utils import get_datetime
+    row = frappe.db.get_value(DT, name, ["status", "modified"], as_dict=True, for_update=True)
+    if not row:
+        return {"deleted": False, "reason": "Agent no longer exists. Refresh the list."}
+    try:
+        same_revision = get_datetime(row.modified) == get_datetime(expected_modified)
+    except (ValueError, TypeError, OverflowError):
+        same_revision = False
+    if row.status != "Draft" or not same_revision:
+        return {"deleted": False, "reason": "Agent changed or is not a draft. Refresh before deleting."}
+    try:
+        frappe.delete_doc(DT, name, ignore_permissions=True)
+    except frappe.LinkExistsError:
+        frappe.db.rollback()
+        return {"deleted": False, "reason": "Agent is linked to another record. Remove the link before deleting."}
+    except frappe.ValidationError:
+        frappe.db.rollback()
+        return {"deleted": False, "reason": "Deletion blocked by document validation. Check related records."}
     return {"deleted": True, "name": name}
