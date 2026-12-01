@@ -39,6 +39,8 @@
     const panel = panels.find(p => p.dataset.directoryPanel === name);
     if (!panel) return;
     panels.forEach(p => { p.hidden = p !== panel; });
+    panels.forEach(p => p.querySelectorAll(".provider-setup-manual").forEach(manual => { manual.open = false; }));
+    dialog.scrollTop = 0;
     editing = row;
     selectedName = name;
     form.reset();
@@ -50,6 +52,7 @@
     id("connection-message").textContent = !loaded || !csrf ? "Draft storage unavailable. Manuals remain readable." : "";
     updateFields();
     if (!dialog.open) dialog.showModal();
+    dialog.scrollTop = 0;
     loadCredentialStatus();
   }
   async function api(method,data) {

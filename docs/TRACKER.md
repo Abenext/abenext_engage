@@ -92,3 +92,5 @@
 - v0.1.31: consolidated readiness inventory and direct permission probe; explicit mixed-site page/installer guard, malformed legacy usage handling, normalized new execution timestamps. No real provider or site tests, no commercial customer activation. Remaining dependencies in docs/ACCEPTANCE.md.
 
 - v0.1.32: professional workspace headings; preserve preview/simulation/locked states and authorization gates. No new schema or live activation.
+
+- v0.1.33: collapsed provider setup manuals in every active provider dialog, expand on demand; reset disclosure on each open. No data or authorization changes.
