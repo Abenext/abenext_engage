@@ -27,3 +27,5 @@ Existing installed sites, during authorized maintenance after backup, may provis
     bench --site "$SITE" execute abenext_engage.runtime_setup.ensure --kwargs '{"confirmation":"AUTHORIZE_ENGAGE_RUNTIME_INSTALL"}'
 
 Existing runtime is verified, not replaced. If a new install fails, inspect the incomplete runtime; do not blindly delete or overwrite it. This helper is not a commercial installer or automatic production upgrade.
+
+Owner-requested messaging extension: v0.1.71 adds five channel configuration drafts and offline routing in existing AI Chat. Actual external channel adapters, signatures, replay persistence, concurrent queues, delivery acceptance and public widget remain pending. Existing commercial gates unchanged.
