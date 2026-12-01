@@ -50,7 +50,7 @@
     providers=data.providers;
     options(fields.ai_provider,providers.map(p=>p.name),data.settings.ai_provider);
     updateChoices(data.settings.realtime_model,data.settings.voice);
-    saved={...data.settings};
+    saved=Object.fromEntries(Object.keys(fields).map(k=>[k,data.settings[k]]));
     geminiEnabled=data.gemini_enabled===true&&window.isSecureContext;
     geminiCredential=data.gemini_credential||{};
     capable=data.test_enabled===true&&data.credential?.configured===true;
