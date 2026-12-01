@@ -18,7 +18,7 @@ class DashboardTests(unittest.TestCase):
         for text in ("Engage", "Dashboard", "Disabled on this site", "Access unverified", "Pending verification"):
             self.assertIn(text, html)
         self.assertEqual(html.count(' disabled title='), 4)
-        self.assertIn("engage.css?v=0.1.16", html)
+        self.assertIn("engage.css?v=0.1.17", html)
         self.assertNotIn('id="agent-form"', html)
         self.assertNotIn('id="provider-dialog"', html)
         self.assertIn("No simulated call counts", html)
@@ -94,3 +94,13 @@ class DashboardTests(unittest.TestCase):
 
     def test_agent_connection_selector(self):
         self.assertIn('id="agent-connection" disabled', self.render("engage_agents"))
+
+    def test_e2_pages_are_separate_and_no_live_actions(self):
+        for kind in ("contacts", "reviews", "commitments", "followups"):
+            html = self.render("engage_" + kind)
+            self.assertIn('data-e2-kind="' + kind + '"', html)
+            self.assertIn('id="e2-new" type="button" class="directory-open" disabled', html)
+            self.assertIn("No calls, messages or reminders are sent.", html)
+            self.assertNotIn('id="provider-dialog"', html)
+            self.assertNotIn('id="agent-form"', html)
+            self.assertEqual(html.count('aria-current="page"'), 1)

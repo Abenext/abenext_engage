@@ -1,0 +1,71 @@
+{
+  "doctype": "DocType",
+  "name": "ABX Engage Commitment",
+  "module": "ABX Engage",
+  "autoname": "hash",
+  "engine": "InnoDB",
+  "title_field": "subject",
+  "field_order": [
+    "contact",
+    "call_review",
+    "subject",
+    "due_date",
+    "due_time",
+    "timezone",
+    "status"
+  ],
+  "fields": [
+    {
+      "fieldname": "contact",
+      "label": "Contact",
+      "fieldtype": "Link",
+      "reqd": 1,
+      "options": "ABX Engage Contact",
+      "in_list_view": 1
+    },
+    {
+      "fieldname": "call_review",
+      "label": "Call Review (optional)",
+      "fieldtype": "Link",
+      "reqd": 0,
+      "options": "ABX Engage Call Review"
+    },
+    {
+      "fieldname": "subject",
+      "label": "Commitment",
+      "fieldtype": "Data",
+      "reqd": 1,
+      "in_list_view": 1
+    },
+    {
+      "fieldname": "due_date",
+      "label": "Due Date",
+      "fieldtype": "Date",
+      "reqd": 1,
+      "in_list_view": 1
+    },
+    {
+      "fieldname": "due_time",
+      "label": "Due Time",
+      "fieldtype": "Time",
+      "reqd": 1
+    },
+    {
+      "fieldname": "timezone",
+      "label": "Timezone",
+      "fieldtype": "Data",
+      "reqd": 1
+    },
+    {
+      "fieldname": "status",
+      "label": "Status",
+      "fieldtype": "Select",
+      "reqd": 1,
+      "options": "Pending\nFulfilled\nCancelled",
+      "default": "Pending",
+      "in_list_view": 1
+    }
+  ],
+  "permissions": [],
+  "track_changes": 0
+}

@@ -45,3 +45,6 @@
 
 - v0.1.15 offline CI and package passed (run 46688937504).
 - v0.1.16: consolidate E1 offline development; optional provider draft linkage, gated sanitized proof history, correct stale installer verification for five pages and three DocTypes, regression tests. No customer contact/recording expansion or live adapter changes. Actual v15/v16 install, HTTP and real call acceptance still pending; no proof completion claimed.
+
+- v0.1.16 offline CI and package passed (run 46690322972).
+- v0.1.17: E2 offline contact, manual call review, commitment and follow-up pages/DocTypes, admin-only create/read/edit APIs, link and timezone validation, search and explicit synthetic reference. No live call, recording, AI extraction, dispatch or E3 automation. E1 gate remains intact. Original handoff PDF not retrieved this turn; exact E2 scope and live acceptance remain to be checked. CI/actual schema verification pending.

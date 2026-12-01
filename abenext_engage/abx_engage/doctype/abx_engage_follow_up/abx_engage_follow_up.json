@@ -1,0 +1,78 @@
+{
+  "doctype": "DocType",
+  "name": "ABX Engage Follow Up",
+  "module": "ABX Engage",
+  "autoname": "hash",
+  "engine": "InnoDB",
+  "title_field": "subject",
+  "field_order": [
+    "contact",
+    "commitment",
+    "subject",
+    "due_date",
+    "due_time",
+    "timezone",
+    "notes",
+    "status"
+  ],
+  "fields": [
+    {
+      "fieldname": "contact",
+      "label": "Contact",
+      "fieldtype": "Link",
+      "reqd": 1,
+      "options": "ABX Engage Contact",
+      "in_list_view": 1
+    },
+    {
+      "fieldname": "commitment",
+      "label": "Commitment (optional)",
+      "fieldtype": "Link",
+      "reqd": 0,
+      "options": "ABX Engage Commitment"
+    },
+    {
+      "fieldname": "subject",
+      "label": "Follow-up Subject",
+      "fieldtype": "Data",
+      "reqd": 1,
+      "in_list_view": 1
+    },
+    {
+      "fieldname": "due_date",
+      "label": "Due Date",
+      "fieldtype": "Date",
+      "reqd": 1,
+      "in_list_view": 1
+    },
+    {
+      "fieldname": "due_time",
+      "label": "Due Time",
+      "fieldtype": "Time",
+      "reqd": 1
+    },
+    {
+      "fieldname": "timezone",
+      "label": "Timezone",
+      "fieldtype": "Data",
+      "reqd": 1
+    },
+    {
+      "fieldname": "notes",
+      "label": "Notes (fictional)",
+      "fieldtype": "Small Text",
+      "reqd": 0
+    },
+    {
+      "fieldname": "status",
+      "label": "Status",
+      "fieldtype": "Select",
+      "reqd": 1,
+      "options": "Pending\nCompleted\nCancelled",
+      "default": "Pending",
+      "in_list_view": 1
+    }
+  ],
+  "permissions": [],
+  "track_changes": 0
+}

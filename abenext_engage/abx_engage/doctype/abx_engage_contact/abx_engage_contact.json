@@ -1,0 +1,54 @@
+{
+  "doctype": "DocType",
+  "name": "ABX Engage Contact",
+  "module": "ABX Engage",
+  "autoname": "hash",
+  "engine": "InnoDB",
+  "title_field": "contact_name",
+  "field_order": [
+    "contact_name",
+    "company_name",
+    "reference",
+    "timezone",
+    "status"
+  ],
+  "fields": [
+    {
+      "fieldname": "contact_name",
+      "label": "Contact Name",
+      "fieldtype": "Data",
+      "reqd": 1,
+      "in_list_view": 1
+    },
+    {
+      "fieldname": "company_name",
+      "label": "Company (fictional)",
+      "fieldtype": "Data",
+      "reqd": 0
+    },
+    {
+      "fieldname": "reference",
+      "label": "Synthetic Reference",
+      "fieldtype": "Data",
+      "reqd": 1,
+      "in_list_view": 1
+    },
+    {
+      "fieldname": "timezone",
+      "label": "Timezone",
+      "fieldtype": "Data",
+      "reqd": 1
+    },
+    {
+      "fieldname": "status",
+      "label": "Status",
+      "fieldtype": "Select",
+      "reqd": 1,
+      "options": "Active\nInactive",
+      "default": "Active",
+      "in_list_view": 1
+    }
+  ],
+  "permissions": [],
+  "track_changes": 0
+}

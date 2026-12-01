@@ -1,0 +1,82 @@
+(() => {
+  "use strict";
+  const root = document.getElementById("e2-workspace");
+  if (!root) return;
+  const id = key => document.getElementById(key);
+  const kind = root.dataset.e2Kind, dialog = id("e2-dialog"), form = id("e2-form");
+  const fields = Array.from(form.querySelectorAll("[data-e2-field]"));
+  const columns = Array.from(root.querySelectorAll("[data-e2-column]"), el => el.dataset.e2Column);
+  const csrf = document.querySelector('meta[name="engage-csrf"]').content;
+  let rows = [], links = {}, loaded = false, busy = false, selected = null, truncated = false;
+  async function api(method, payload) {
+    const opts = {credentials:"same-origin",cache:"no-store",headers:{"Accept":"application/json"}};
+    let path = "/api/method/abenext_engage.e2_api." + method;
+    if (payload) {
+      opts.method = "POST"; opts.headers["Content-Type"] = "application/json";
+      opts.headers["X-Frappe-CSRF-Token"] = csrf; opts.body = JSON.stringify({kind,...payload});
+    } else path += "?" + new URLSearchParams({kind});
+    const response = await fetch(path, opts), result = await response.json();
+    if (!response.ok || result.exc || result.exception || !("message" in result)) throw Error("Request failed");
+    return result.message;
+  }
+  function label(key,value) {
+    return links[key]?.rows?.find(row => row.name === value)?.label || value || "—";
+  }
+  function render() {
+    const query = id("e2-search").value.trim().toLowerCase();
+    const matches = rows.filter(row => fields.some(field => String(label(field.dataset.e2Field,row[field.dataset.e2Field])).toLowerCase().includes(query)));
+    const tbody = id("e2-list"); tbody.replaceChildren();
+    matches.forEach(row => {
+      const tr = document.createElement("tr");
+      columns.forEach(key => {const td=document.createElement("td");td.textContent=label(key,row[key]);tr.append(td);});
+      const td=document.createElement("td"), button=document.createElement("button");
+      button.type="button";button.textContent="Edit";button.className="studio-reset provider-dismiss";
+      button.disabled=!loaded||!csrf||busy;button.addEventListener("click",()=>open(row));td.append(button);tr.append(td);tbody.append(tr);
+    });
+    if(!matches.length){const tr=document.createElement("tr"),td=document.createElement("td");td.colSpan=columns.length+1;td.textContent=loaded?"No matching records.":"Records unavailable.";tr.append(td);tbody.append(tr);}
+    id("e2-list-status").textContent = loaded ? matches.length+" of "+rows.length+" records"+(truncated?" (latest 100 only)":"") : "Workflow unavailable. Verify schema, session and application workers.";
+    id("e2-new").disabled = !loaded || !csrf || busy;
+  }
+  function open(row=null) {
+    if(!loaded||!csrf||busy)return;
+    selected=row;form.reset();
+    fields.forEach(field=>{
+      const key=field.dataset.e2Field, val=row?.[key];
+      if(field.hasAttribute("data-e2-link")){
+        field.replaceChildren(new Option("Select record",""));
+        (links[key]?.rows||[]).forEach(r=>field.add(new Option(r.label,r.name)));
+        if(val&&!Array.from(field.options).some(o=>o.value===val))field.add(new Option("Existing linked record",val));
+        field.disabled=false;
+      }
+      if(row)field.value=val??"";
+    });
+    id("e2-form-title").textContent=row?"Edit record":"New record";
+    id("e2-message").textContent=Object.values(links).some(x=>x.truncated)?"Link lists show the latest 100 records.":"";
+    id("e2-save").disabled=false;
+    dialog.showModal();
+  }
+  async function refresh(){
+    const [records,options]=await Promise.all([api("list_records"),api("link_options")]);
+    if(!Array.isArray(records?.rows)||!options||typeof options!=="object")throw Error("Invalid result");
+    rows=records.rows;links=options;truncated=Boolean(records.truncated);loaded=true;render();
+  }
+  id("e2-new").addEventListener("click",()=>open());
+  id("e2-search").addEventListener("input",render);
+  dialog.addEventListener("cancel",e=>{if(busy)e.preventDefault();});
+  dialog.addEventListener("submit",e=>{if(busy&&e.target!==form)e.preventDefault();});
+  form.addEventListener("submit",async e=>{
+    e.preventDefault();
+    if(busy||!loaded||!csrf||!form.reportValidity())return;
+    const payload={values:Object.fromEntries(fields.map(f=>[f.dataset.e2Field,f.value]))};
+    if(selected){payload.name=selected.name;payload.expected_modified=selected.modified;}
+    busy=true;id("e2-save").disabled=true;id("e2-message").textContent="Saving…";
+    try{
+      const saved=await api("save_record",payload);
+      if(!saved?.name)throw Error("Save unconfirmed");
+      try{await refresh();dialog.close();}
+      catch(_){loaded=false;id("e2-message").textContent="Saved. Reload to refresh records.";}
+    }catch(_){loaded=false;id("e2-message").textContent="Save not confirmed. Reload and check before retrying.";}
+    finally{busy=false;id("e2-save").disabled=!loaded;render();}
+  });
+  refresh().catch(()=>{loaded=false;render();});
+})();
