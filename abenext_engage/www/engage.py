@@ -12,6 +12,7 @@ def get_context(context):
     if frappe.session.user != "Administrator":
         frappe.throw("Engage development preview is restricted to Administrator", frappe.PermissionError)
     context.no_cache = 1
+    context.engage_csrf_token = frappe.sessions.get_csrf_token()
     context.test_enabled = test_allowed(
         frappe.conf.get("abenext_engage_e1_test"),
         frappe.get_installed_apps(),

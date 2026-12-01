@@ -1,0 +1,52 @@
+{
+  "doctype": "DocType",
+  "name": "ABX Engage Agent",
+  "module": "ABX Engage",
+  "autoname": "hash",
+  "engine": "InnoDB",
+  "field_order": [
+    "agent_name",
+    "language",
+    "greeting",
+    "instructions",
+    "status"
+  ],
+  "fields": [
+    {
+      "fieldname": "agent_name",
+      "label": "Agent Name",
+      "fieldtype": "Data",
+      "reqd": 1
+    },
+    {
+      "fieldname": "language",
+      "label": "Language",
+      "fieldtype": "Select",
+      "options": "English\nUrdu\nEnglish + Urdu",
+      "reqd": 1,
+      "default": "English + Urdu"
+    },
+    {
+      "fieldname": "greeting",
+      "label": "Greeting",
+      "fieldtype": "Small Text",
+      "reqd": 1
+    },
+    {
+      "fieldname": "instructions",
+      "label": "Instructions",
+      "fieldtype": "Long Text",
+      "reqd": 1
+    },
+    {
+      "fieldname": "status",
+      "label": "Status",
+      "fieldtype": "Select",
+      "options": "Draft",
+      "default": "Draft",
+      "read_only": 1
+    }
+  ],
+  "permissions": [],
+  "track_changes": 0
+}

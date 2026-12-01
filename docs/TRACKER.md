@@ -20,3 +20,5 @@
 
 - v0.1.6 GitHub Actions offline CI and package passed (run 46670554900).
 - v0.1.7: collapsible E1 setup guide, versioned dashboard assets and administrator CLI-only sanitized evidence review. Four added offline tests. No database schema change or dialing permission change. Provider access, live call, cost and owner acceptance still block subsequent milestones.
+
+- v0.1.8: owner directed offline module development ahead of real-call verification, with provider decisions deferred. E1 live acceptance and commercial gates remain closed. Added administrator-only Voice Studio draft configuration, ABX Engage Agent DocType, create/edit/list API, text-only greeting preview and validation tests. No voice generation, call or provider configuration. Existing-site targeted schema reload required after backup; live UI/DB verification pending.

@@ -3,8 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="engage-csrf" content="{{ engage_csrf_token | default('', true) | e }}">
 <title>Abenext Engage | Real voice proof</title>
-<link rel="stylesheet" href="/assets/abenext_engage/engage.css?v=0.1.7">
+<link rel="stylesheet" href="/assets/abenext_engage/engage.css?v=0.1.8">
 </head>
 <body>
 <svg class="symbol-library" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
@@ -30,8 +31,8 @@
 <a class="brand" href="/engage" aria-label="Abenext Engage overview"><img src="/assets/abenext_engage/abenext-logo.png" alt="Abenext"><span class="brand-divider"></span><span class="product-mark"><svg viewBox="0 0 30 28" aria-hidden="true"><path d="M3 12v4M9 7v14M15 3v22M21 7v14M27 12v4" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></svg><strong>Engage</strong></span></a>
 <nav class="nav" aria-label="Engage navigation">
 <a class="nav-item active" href="/engage" aria-current="page">{{ icon('home') }}<span>Engage</span></a>
-<span class="nav-item unavailable" aria-disabled="true" title="Available after E1 acceptance">{{ icon('mic') }}<span>Voice Studio</span></span>
-<span class="nav-item unavailable" aria-disabled="true" title="In development">{{ icon('agents') }}<span>Agents</span></span>
+<a class="nav-item" href="#voice-studio">{{ icon('mic') }}<span>Voice Studio</span></a>
+<a class="nav-item" href="#agent-drafts">{{ icon('agents') }}<span>Agents</span></a>
 <span class="nav-item unavailable" aria-disabled="true" title="In development">{{ icon('history') }}<span>Call History</span></span>
 <span class="nav-item unavailable" aria-disabled="true" title="In development">{{ icon('settings') }}<span>Settings</span></span>
 </nav>
@@ -57,7 +58,7 @@
 <section class="panel" id="acceptance" aria-labelledby="acceptance-title">
 <div class="panel-illustration" aria-hidden="true"><div class="clipboard-tile">{{ icon('list', 'clipboard-icon') }}</div><div class="mini-clock">{{ icon('clock') }}</div></div>
 <div class="panel-content"><div class="panel-heading"><div><div class="section-kicker">RELEASE READINESS</div><h2 id="acceptance-title">Acceptance gate</h2></div><span class="pending-label">{{ icon('clock') }}Pending verification</span></div>
-<p class="panel-description">Complete the real voice proof before enabling Voice Studio.</p>
+<p class="panel-description">Complete the real voice proof before enabling live Voice Studio actions.</p>
 <ul class="checklist">{% for item in ['Authorized test numbers','Consent and AI disclosure','English and Urdu conversation','Confirmed date and timezone','Interruption and stop handling','Latency and actual cost'] %}<li><span class="check-icon">{{ icon('clock') }}</span><span>{{ item }}</span></li>{% endfor %}</ul>
 </div>
 </section>
@@ -76,11 +77,30 @@
 <li><strong>Configure authorized providers</strong><p>Use the private configuration described in the E1 operator guide. Confirm carrier account, AI access, both numbers, consent, expiry and spend limits. Never paste credentials in this dashboard.</p></li>
 <li><strong>Run a no-dial connection check</strong><code>bench --site "$SITE" execute abenext_engage.proof.preflight</code><p>Run only on the isolated test site after configuration. This negotiates provider access without placing a call.</p></li>
 <li><strong>Perform the authorized single voice test</strong><p>After HTTPS media routing and provider checks, test English, Urdu, a fictional commitment with exact date/time/timezone, interruption and stop handling. Record observed quality and actual provider charges.</p></li>
-<li><strong>Review sanitized technical evidence</strong><code>bench --site "$SITE" execute abenext_engage.proof.review</code><p>Technical metrics do not certify language quality or cost. Obtain owner acceptance before starting Voice Studio or automation.</p></li>
+<li><strong>Review sanitized technical evidence</strong><code>bench --site "$SITE" execute abenext_engage.proof.review</code><p>Technical metrics do not certify language quality or cost. Obtain owner acceptance before enabling live Voice Studio or automation.</p></li>
 </ol>
 <p class="guide-note">{{ icon('lock') }} Setup instructions only. No provider calls, credential collection or acceptance changes occur from this panel.</p>
 </div></details>
-<footer class="page-footer"><span>Abenext Engage · v0.1.7</span><span>Planned controls are locked until the applicable milestone is approved.</span></footer>
+<section class="studio" id="voice-studio" aria-labelledby="studio-title">
+<div class="studio-heading"><div class="card-icon">{{ icon('mic') }}</div><div><div class="section-kicker">OFFLINE DEVELOPMENT</div><h2 id="studio-title">Voice Studio</h2><p>Configure and review your agent before connecting a voice provider.</p></div><span class="status-pill">{{ icon('lock') }} Live audio locked</span></div>
+<div class="studio-grid">
+<section class="studio-form" id="agent-drafts">
+<h3>Agent configuration</h3><p class="studio-help">Synthetic test content only. No phone numbers, credentials or customer information.</p>
+<div class="studio-field"><label for="agent-select">Saved drafts</label><select id="agent-select"><option value="">New agent</option></select></div>
+<form id="agent-form">
+<div class="studio-field"><label for="agent-name">Agent name</label><input id="agent-name" maxlength="100" required placeholder="Document Follow-up Agent"></div>
+<div class="studio-field"><label for="agent-language">Language</label><select id="agent-language"><option>English + Urdu</option><option>English</option><option>Urdu</option></select></div>
+<div class="studio-field"><label for="agent-greeting">Greeting</label><textarea id="agent-greeting" maxlength="500" rows="3" required placeholder="Hello, this is an Abenext test agent."></textarea></div>
+<div class="studio-field"><label for="agent-instructions">Agent instructions</label><textarea id="agent-instructions" maxlength="4000" rows="5" required placeholder="Use fictional information only. Confirm the exact follow-up date, time and timezone."></textarea></div>
+<div class="studio-buttons"><button class="studio-save" type="submit">{{ icon('file') }} Save draft</button><button class="studio-reset" type="button" id="agent-new">New draft</button></div>
+</form>
+<p id="agent-message" class="studio-help" role="status" aria-live="polite">Loading saved drafts…</p>
+</section>
+<section class="studio-preview"><h3>Conversation preview</h3><span class="status-pill">Text-only simulation</span><div class="preview-chat"><div class="chat-agent"><span class="chat-avatar">{{ icon('agents') }}</span><div><small id="preview-name">New agent</small><p id="preview-greeting">Your greeting will appear here.</p></div></div><div class="chat-user">Hello, I am reviewing the test agent.</div></div><div class="studio-note">{{ icon('info') }} <span>Preview displays your draft greeting only. No AI response is generated, no microphone is opened and no call is placed.</span></div><div class="studio-provider"><span>Telephony provider</span><strong>Not selected</strong><span>AI engine</span><strong>Not selected</strong></div></section>
+</div>
+</section>
+<script src="/assets/abenext_engage/studio.js?v=0.1.8" defer></script>
+<footer class="page-footer"><span>Abenext Engage · v0.1.8</span><span>Planned controls are locked until the applicable milestone is approved.</span></footer>
 </main>
 </body>
 </html>

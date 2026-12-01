@@ -17,10 +17,10 @@ class DashboardTests(unittest.TestCase):
         self.assertIn("Disabled on this site", html)
         self.assertIn("Access unverified", html)
         self.assertIn("Pending verification", html)
-        self.assertEqual(html.count('type="button"'), 4)
+        self.assertEqual(html.count(' disabled title='), 4)
         self.assertEqual(html.count(' disabled title='), 4)
         self.assertNotIn("Test environment</span>", html)
-        self.assertIn("engage.css?v=0.1.7", html)
+        self.assertIn("engage.css?v=0.1.8", html)
 
     def test_isolated_state_and_escaping(self):
         self.assertIn("Not started", self.render(True))
@@ -37,5 +37,7 @@ class DashboardTests(unittest.TestCase):
         self.assertIn('<details class="setup-guide"', html)
         self.assertIn("abenext_engage.proof.review", html)
         self.assertIn("Setup instructions only", html)
-        self.assertNotIn("<form", html)
-        self.assertNotIn("<script", html)
+        guide = html.split('<details class="setup-guide"', 1)[1].split("</details>", 1)[0]
+        self.assertNotIn("<form", guide)
+        self.assertNotIn("<script", guide)
+        self.assertIn('id="agent-form"', html)

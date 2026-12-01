@@ -10,6 +10,7 @@ class PreviewTests(unittest.TestCase):
     def load_route(self, user="Administrator", apps=None, flag=1):
         frappe = types.ModuleType("frappe")
         frappe.session = types.SimpleNamespace(user=user)
+        frappe.sessions = types.SimpleNamespace(get_csrf_token=Mock(return_value="test-csrf"))
         frappe.conf = {"abenext_engage_e1_test": flag}
         frappe.get_installed_apps = Mock(return_value=apps or ["frappe", "abenext_engage", "erpnext"])
         frappe.get_all = Mock(return_value=[{"status": "Completed"}])
