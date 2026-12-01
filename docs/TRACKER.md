@@ -72,3 +72,6 @@
 
 - v0.1.24 offline CI and package passed (run 46698021669).
 - v0.1.25: Voice Studio local microphone and speaker test, isolated explicitly armed two-turn synthetic Realtime audio preview with saved model/voice, bounded clips, no upload of microphone audio, no phone calls or customer content. Mock protocol and template tests. Browser, real provider and actual speech-to-speech acceptance pending.
+
+- v0.1.25 structural verification on abenext.com passed (operator output: 13 schemas/21 templates); CI run 46700190620 failed on stale studio text assertion, package skipped.
+- v0.1.26: correct obsolete assertion; add one-session loopback speech lab with real microphone PCM stream, bounded manual turns, streaming output, latency and terminal manual interruption, operator-only isolated runtime and SSH tunnel. Policy and template tests; no actual provider request or production proxy change. Full-duplex/VAD and acceptance remain pending.
