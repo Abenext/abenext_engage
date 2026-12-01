@@ -12,13 +12,13 @@
       dialog.append(heading,message,close);document.body.append(dialog);
       dialog.addEventListener("close",()=>{if(previous?.isConnected)previous.focus();next();});
     }
-    if(dialog.open)return;previous=document.activeElement;message.textContent=queue.shift();dialog.showModal();
+    if(dialog.open)return;previous=document.activeElement;const item=queue.shift();heading.textContent=item.title;message.textContent=item.text;dialog.dataset.kind=item.kind;dialog.showModal();
   }
-  function report(text){if(text){queue.push(String(text));next();}return text;}
+  function report(text,kind="error",title=null){if(text){queue.push({text:String(text),kind,title:title||({success:"Success",warning:"Please review",error:"Error"}[kind]||"Please review")});next();}return text;}
   window.EngageNotice=Object.freeze({report});
   document.addEventListener("invalid",e=>{
     const field=e.target;if(!field.form||invalidForm===field.form)return;
     invalidForm=field.form;queueMicrotask(()=>{invalidForm=null;});
-    report("Please complete or correct the required field before continuing.");
+    report("Please complete or correct the required field before continuing.","warning");
   },true);
 })();

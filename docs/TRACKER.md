@@ -122,3 +122,5 @@
 - v0.1.46: Gemini AQ. key validation and separate format/storage errors; encrypted account profiles for all other providers, fixed metadata checks for OpenAI, Anthropic, Deepgram and ElevenLabs. Azure, Ollama and Custom endpoint metadata only. No live routing. Browser and real account verification pending.
 
 - v0.1.47: shared workspace popup for native validation and AI configuration failures; other module-specific failure paths require follow-up audit. Browser and CI pending. No credential or permission changes.
+
+- v0.1.48: typed shared modal feedback and AI configuration save, missing key, authorization, verification and removal outcomes; browser alert fallback if shared script absent. Verified result highlighted for current check only. No permanent verification storage or runtime changes. Other module-specific feedback audit and browser/CI acceptance pending.
