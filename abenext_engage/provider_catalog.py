@@ -171,9 +171,224 @@ CATALOG[-2:-2] = [
 }
 ]
 
+
+# Expanded candidate directory; no live adapters are enabled by these entries.
+CATALOG[-2:-2] = [
+    {
+        "name": "PTCL",
+        "kind": "Enterprise SIP",
+        "url": "https://ptcl.com.pk/",
+        "steps": [
+            "Contact PTCL or your authorized administrator for the approved business telephony integration and automated calling permissions.",
+            "Obtain the provisioned SIP host, authentication method, approved numbers, codecs and channel limits.",
+            "Confirm destination eligibility, consent requirements, security, channel limits and actual provider charges.",
+            "Save a connection draft only. Credential verification, live calls and media integration require an approved adapter."
+        ]
+    },
+    {
+        "name": "Nayatel",
+        "kind": "Enterprise SIP",
+        "url": "https://www.nayatel.com/business/sip-trunk",
+        "steps": [
+            "Contact Nayatel or your authorized administrator for the approved business telephony integration and automated calling permissions.",
+            "Obtain the provisioned SIP host, authentication method, approved numbers, codecs and channel limits.",
+            "Confirm destination eligibility, consent requirements, security, channel limits and actual provider charges.",
+            "Save a connection draft only. Credential verification, live calls and media integration require an approved adapter."
+        ]
+    },
+    {
+        "name": "Multinet",
+        "kind": "Enterprise SIP",
+        "url": "https://multinet.com.pk/voice-communication-services/",
+        "steps": [
+            "Contact Multinet or your authorized administrator for the approved business telephony integration and automated calling permissions.",
+            "Obtain the provisioned SIP host, authentication method, approved numbers, codecs and channel limits.",
+            "Confirm destination eligibility, consent requirements, security, channel limits and actual provider charges.",
+            "Save a connection draft only. Credential verification, live calls and media integration require an approved adapter."
+        ]
+    },
+    {
+        "name": "Wateen",
+        "kind": "Enterprise SIP",
+        "url": "https://wateen.com/voice/",
+        "steps": [
+            "Contact Wateen or your authorized administrator for the approved business telephony integration and automated calling permissions.",
+            "Obtain the provisioned SIP host, authentication method, approved numbers, codecs and channel limits.",
+            "Confirm destination eligibility, consent requirements, security, channel limits and actual provider charges.",
+            "Save a connection draft only. Credential verification, live calls and media integration require an approved adapter."
+        ]
+    },
+    {
+        "name": "Sinch",
+        "kind": "Programmable voice / SIP",
+        "url": "https://developers.sinch.com/docs/voice-2.0/api-reference/sip",
+        "steps": [
+            "Contact Sinch or your authorized administrator for the approved business telephony integration and automated calling permissions.",
+            "Review the supported Voice API, SIP or enterprise integration method; obtain account requirements, authorized numbers, callback and media documentation.",
+            "Confirm destination eligibility, consent requirements, security, channel limits and actual provider charges.",
+            "Save a connection draft only. Credential verification, live calls and media integration require an approved adapter."
+        ]
+    },
+    {
+        "name": "Bird (MessageBird)",
+        "kind": "Programmable voice / SIP",
+        "url": "https://bird.com/voice-api/faqs",
+        "steps": [
+            "Contact Bird (MessageBird) or your authorized administrator for the approved business telephony integration and automated calling permissions.",
+            "Review the supported Voice API, SIP or enterprise integration method; obtain account requirements, authorized numbers, callback and media documentation.",
+            "Confirm destination eligibility, consent requirements, security, channel limits and actual provider charges.",
+            "Save a connection draft only. Credential verification, live calls and media integration require an approved adapter."
+        ]
+    },
+    {
+        "name": "DIDWW",
+        "kind": "Enterprise SIP",
+        "url": "https://doc.didww.com/voice/outbound-trunks/index.html",
+        "steps": [
+            "Contact DIDWW or your authorized administrator for the approved business telephony integration and automated calling permissions.",
+            "Obtain the provisioned SIP host, authentication method, approved numbers, codecs and channel limits.",
+            "Confirm destination eligibility, consent requirements, security, channel limits and actual provider charges.",
+            "Save a connection draft only. Credential verification, live calls and media integration require an approved adapter."
+        ]
+    },
+    {
+        "name": "Exotel",
+        "kind": "Programmable voice / SIP",
+        "url": "https://docs.exotel.com/",
+        "steps": [
+            "Contact Exotel or your authorized administrator for the approved business telephony integration and automated calling permissions.",
+            "Review the supported Voice API, SIP or enterprise integration method; obtain account requirements, authorized numbers, callback and media documentation.",
+            "Confirm destination eligibility, consent requirements, security, channel limits and actual provider charges.",
+            "Save a connection draft only. Credential verification, live calls and media integration require an approved adapter."
+        ]
+    },
+    {
+        "name": "3CX",
+        "kind": "Existing PBX",
+        "url": "https://www.3cx.com/phone-system/sip-server/",
+        "steps": [
+            "Contact 3CX or your authorized administrator for the approved business telephony integration and automated calling permissions.",
+            "Obtain the supported SIP trunk or PBX media integration, host, transport, authentication, codecs, extension and routing details.",
+            "Confirm destination eligibility, consent requirements, security, channel limits and actual provider charges.",
+            "Save a connection draft only. Credential verification, live calls and media integration require an approved adapter."
+        ]
+    },
+    {
+        "name": "Asterisk",
+        "kind": "Existing PBX",
+        "url": "https://docs.asterisk.org/",
+        "steps": [
+            "Contact Asterisk or your authorized administrator for the approved business telephony integration and automated calling permissions.",
+            "Obtain the supported SIP trunk or PBX media integration, host, transport, authentication, codecs, extension and routing details.",
+            "Confirm destination eligibility, consent requirements, security, channel limits and actual provider charges.",
+            "Save a connection draft only. Credential verification, live calls and media integration require an approved adapter."
+        ]
+    },
+    {
+        "name": "FreePBX",
+        "kind": "Existing PBX",
+        "url": "https://www.freepbx.org/",
+        "steps": [
+            "Contact FreePBX or your authorized administrator for the approved business telephony integration and automated calling permissions.",
+            "Obtain the supported SIP trunk or PBX media integration, host, transport, authentication, codecs, extension and routing details.",
+            "Confirm destination eligibility, consent requirements, security, channel limits and actual provider charges.",
+            "Save a connection draft only. Credential verification, live calls and media integration require an approved adapter."
+        ]
+    },
+    {
+        "name": "FreeSWITCH",
+        "kind": "Existing PBX / softswitch",
+        "url": "https://developer.signalwire.com/freeswitch/",
+        "steps": [
+            "Contact FreeSWITCH or your authorized administrator for the approved business telephony integration and automated calling permissions.",
+            "Obtain the supported SIP trunk or PBX media integration, host, transport, authentication, codecs, extension and routing details.",
+            "Confirm destination eligibility, consent requirements, security, channel limits and actual provider charges.",
+            "Save a connection draft only. Credential verification, live calls and media integration require an approved adapter."
+        ]
+    },
+    {
+        "name": "FusionPBX",
+        "kind": "Existing PBX",
+        "url": "https://docs.fusionpbx.com/",
+        "steps": [
+            "Contact FusionPBX or your authorized administrator for the approved business telephony integration and automated calling permissions.",
+            "Obtain the supported SIP trunk or PBX media integration, host, transport, authentication, codecs, extension and routing details.",
+            "Confirm destination eligibility, consent requirements, security, channel limits and actual provider charges.",
+            "Save a connection draft only. Credential verification, live calls and media integration require an approved adapter."
+        ]
+    },
+    {
+        "name": "Grandstream",
+        "kind": "Existing PBX",
+        "url": "https://www.grandstream.com/",
+        "steps": [
+            "Contact Grandstream or your authorized administrator for the approved business telephony integration and automated calling permissions.",
+            "Obtain the supported SIP trunk or PBX media integration, host, transport, authentication, codecs, extension and routing details.",
+            "Confirm destination eligibility, consent requirements, security, channel limits and actual provider charges.",
+            "Save a connection draft only. Credential verification, live calls and media integration require an approved adapter."
+        ]
+    },
+    {
+        "name": "Yeastar",
+        "kind": "Existing PBX",
+        "url": "https://www.yeastar.com/",
+        "steps": [
+            "Contact Yeastar or your authorized administrator for the approved business telephony integration and automated calling permissions.",
+            "Obtain the supported SIP trunk or PBX media integration, host, transport, authentication, codecs, extension and routing details.",
+            "Confirm destination eligibility, consent requirements, security, channel limits and actual provider charges.",
+            "Save a connection draft only. Credential verification, live calls and media integration require an approved adapter."
+        ]
+    },
+    {
+        "name": "RingCentral",
+        "kind": "Enterprise phone system / Voice API",
+        "url": "https://developers.ringcentral.com/guide/voice",
+        "steps": [
+            "Contact RingCentral or your authorized administrator for the approved business telephony integration and automated calling permissions.",
+            "Review the supported Voice API, SIP or enterprise integration method; obtain account requirements, authorized numbers, callback and media documentation.",
+            "Confirm destination eligibility, consent requirements, security, channel limits and actual provider charges.",
+            "Save a connection draft only. Credential verification, live calls and media integration require an approved adapter."
+        ]
+    },
+    {
+        "name": "Zoom Phone",
+        "kind": "Enterprise phone system / SIP",
+        "url": "https://support.zoom.com/hc/en/article?id=zm_kb&sysparm_article=KB0083637",
+        "steps": [
+            "Contact Zoom Phone or your authorized administrator for the approved business telephony integration and automated calling permissions.",
+            "Review the supported Voice API, SIP or enterprise integration method; obtain account requirements, authorized numbers, callback and media documentation.",
+            "Confirm destination eligibility, consent requirements, security, channel limits and actual provider charges.",
+            "Save a connection draft only. Credential verification, live calls and media integration require an approved adapter."
+        ]
+    },
+    {
+        "name": "Amazon Connect",
+        "kind": "Cloud contact center",
+        "url": "https://docs.aws.amazon.com/connect/latest/adminguide/concepts-telephony.html",
+        "steps": [
+            "Contact Amazon Connect or your authorized administrator for the approved business telephony integration and automated calling permissions.",
+            "Review the supported Voice API, SIP or enterprise integration method; obtain account requirements, authorized numbers, callback and media documentation.",
+            "Confirm destination eligibility, consent requirements, security, channel limits and actual provider charges.",
+            "Save a connection draft only. Credential verification, live calls and media integration require an approved adapter."
+        ]
+    },
+    {
+        "name": "Azure Communication Services",
+        "kind": "Programmable voice / SIP",
+        "url": "https://learn.microsoft.com/azure/communication-services/overview",
+        "steps": [
+            "Contact Azure Communication Services or your authorized administrator for the approved business telephony integration and automated calling permissions.",
+            "Review the supported Voice API, SIP or enterprise integration method; obtain account requirements, authorized numbers, callback and media documentation.",
+            "Confirm destination eligibility, consent requirements, security, channel limits and actual provider charges.",
+            "Save a connection draft only. Credential verification, live calls and media integration require an approved adapter."
+        ]
+    }
+]
+
 # Directory categories are browsing aids, not verified country coverage.
 REGIONAL_NAMES = {"Zong": "PK", "Jazz Business": "PK", "Gamma": "GB", "BT Business": "GB",
                   "Bandwidth": "US", "Voxtelesys": "US"}
+REGIONAL_NAMES.update({"PTCL":"PK","Nayatel":"PK","Multinet":"PK","Wateen":"PK"})
 for entry in CATALOG:
     entry["region"] = REGIONAL_NAMES.get(entry["name"], "GLOBAL")
 

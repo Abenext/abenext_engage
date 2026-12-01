@@ -15,7 +15,8 @@ class CatalogTests(unittest.TestCase):
         self.assertEqual(len(set(PROVIDERS)), len(PROVIDERS))
 
     def test_manual_complete(self):
-        for entry in CATALOG:
+        REGIONAL_NAMES.update({"PTCL":"PK","Nayatel":"PK","Multinet":"PK","Wateen":"PK"})
+for entry in CATALOG:
             self.assertGreaterEqual(len(entry["steps"]), 4)
             if entry["name"] != "Other":
                 self.assertEqual(urlsplit(entry["url"]).scheme, "https")

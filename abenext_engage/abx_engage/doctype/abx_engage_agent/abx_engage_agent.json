@@ -57,7 +57,7 @@
       "fieldname": "voice_provider",
       "label": "Voice Provider (Draft)",
       "fieldtype": "Select",
-      "options": "\nZong\nJazz Business\nGamma\nBT Business\nTwilio\nTelnyx\nVonage\nPlivo\nBandwidth\nSignalWire\nInfobip\nVoxtelesys\nMicrosoft Teams Phone\nCustom SIP / PBX\nOther",
+      "options": "\nZong\nJazz Business\nGamma\nBT Business\nTwilio\nTelnyx\nVonage\nPlivo\nBandwidth\nSignalWire\nInfobip\nVoxtelesys\nMicrosoft Teams Phone\nPTCL\nNayatel\nMultinet\nWateen\nSinch\nBird (MessageBird)\nDIDWW\nExotel\n3CX\nAsterisk\nFreePBX\nFreeSWITCH\nFusionPBX\nGrandstream\nYeastar\nRingCentral\nZoom Phone\nAmazon Connect\nAzure Communication Services\nCustom SIP / PBX\nOther",
       "default": ""
     },
     {
