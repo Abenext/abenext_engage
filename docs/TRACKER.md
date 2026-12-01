@@ -1,11 +1,9 @@
 # Engage milestone tracker
 
-- Frozen scope: Engage handoff v1.1; this repository is the sole source.
-- Master reference: abenext-platform main commit b4ae956e2ff946ca5a145ce2be4edde2efa1bcb8.
-- E1 status: In development. Previous local v0.1.0 ZIP is not an authoritative release. v0.1.1 is the first repository baseline.
-- Standalone Frappe package, protected test configuration, one-attempt reservation, private evidence and minimal branded route implemented. No general customer-facing feature claims.
-- Provider access, live call, human bilingual/date/timezone/interrupt/stop evaluation, actual usage cost, desktop/mobile screenshots, isolated v15 and v16 install and green CI still pending.
-- Current v1 licensing API is not an Engage entitlement contract. No production bypass, shared billing, or guessed endpoints.
-- E2/E3 case + automation, E4 chat + knowledge, E5/E6 commercial completion remain gated.
-- Ownership and distribution terms require owner decision; do not redistribute or reuse legacy voice code without confirmed rights.
-- No changes to any production system or sibling repositories.
+- Frozen scope: Engage handoff v1.1. Master reference: abenext-platform commit b4ae956e2ff946ca5a145ce2be4edde2efa1bcb8.
+- E1: In development, v0.1.2. Private Frappe-only foundation, branded route, protected configuration, durable attempt, media bridge, offline unit tests and committed-source fresh installer added.
+- Offline CI workflow and development ZIP artifact configured; results pending. No commercial release. Current runtime requires Python 3.11+; v15 Python 3.10 compatibility remains to be addressed.
+- Actual isolated v15/v16 install, HTTP permission verification, desktop/mobile screenshots, signed callback/replay integration tests, concurrency proof, installer failure recovery, real call, measured cost, bilingual/date/timezone and interruption/stop acceptance pending.
+- Current licensing v1 is not an Engage entitlement contract. No production bypass or guessed endpoints.
+- E2/E3 case and automation, E4 chat and knowledge, E5/E6 commercial completion gated on E1 approval.
+- Ownership and distribution terms require owner decision. No production changes or sibling repository edits.

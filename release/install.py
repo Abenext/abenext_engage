@@ -1,0 +1,161 @@
+"""Fresh isolated Frappe test installation only. No upgrade or production path."""
+import argparse
+import fcntl
+import hashlib
+import json
+import os
+import re
+import shutil
+import stat
+import subprocess
+import sys
+import tempfile
+import zipfile
+from pathlib import Path, PurePosixPath
+
+APP = "abenext_engage"
+VERSION = "0.1.2"
+NAME = "Abenext_Engage_E1_v" + VERSION + ".zip"
+
+
+def sha(data):
+    return hashlib.sha256(data).hexdigest()
+
+
+def validate_archive(archive, expected_sha, expected_commit):
+    if sha(archive.read_bytes()) != expected_sha.lower():
+        raise ValueError("Archive SHA-256 mismatch")
+    with zipfile.ZipFile(archive) as z:
+        infos = z.infolist()
+        names = [i.filename for i in infos]
+        if len(names) != len(set(names)) or len(names) > 500 or sum(i.file_size for i in infos) > 20 * 1024**2:
+            raise ValueError("Archive limits exceeded")
+        for i in infos:
+            p = PurePosixPath(i.filename)
+            if p.is_absolute() or ".." in p.parts or str(p) != i.filename or "\\" in i.filename or i.is_dir() or stat.S_IFMT(i.external_attr >> 16) not in (0, stat.S_IFREG):
+                raise ValueError("Unsafe archive member")
+        m = json.loads(z.read("MANIFEST.json"))
+        if (m["app"], m["version"], m["commit"]) != (APP, VERSION, expected_commit):
+            raise ValueError("App/version/commit mismatch")
+        if set(names) != set(m["files"]) | {"MANIFEST.json"}:
+            raise ValueError("Manifest mismatch")
+        if any(n != "__main__.py" and not n.startswith(APP + "/") for n in m["files"]):
+            raise ValueError("Unexpected source path")
+        files = {n: z.read(n) for n in m["files"]}
+        if any(sha(v) != m["files"][n] for n, v in files.items()):
+            raise ValueError("Source hash mismatch")
+        return files
+
+
+def main():
+    p = argparse.ArgumentParser()
+    p.add_argument("--bench", required=True)
+    p.add_argument("--site", required=True)
+    p.add_argument("--sha256", required=True)
+    p.add_argument("--commit", required=True)
+    p.add_argument("--check", action="store_true")
+    p.add_argument("--confirm-isolated-test", action="store_true")
+    a = p.parse_args()
+    bench = Path(a.bench).resolve(strict=True)
+    archive = Path(sys.argv[0]).absolute()
+    apps, sites = bench / "apps", bench / "sites"
+    site = sites / a.site
+    python = bench / "env/bin/python"
+    if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9.-]*", a.site) or site.is_symlink() or not (site / "site_config.json").is_file():
+        raise ValueError("Explicit existing test site required")
+    if apps.is_symlink() or sites.is_symlink() or archive.is_symlink() or archive.resolve() != apps / NAME:
+        raise ValueError("Upload the exact archive into bench/apps")
+    if not re.fullmatch(r"[0-9a-f]{40}", a.commit) or not re.fullmatch(r"[0-9a-fA-F]{64}", a.sha256):
+        raise ValueError("Expected commit and SHA-256 required")
+    files = validate_archive(archive, a.sha256, a.commit)
+    if not python.is_file() or not (apps / "frappe").is_dir() or not (sites / "apps.txt").is_file() or not shutil.which("bench"):
+        raise ValueError("Invalid bench")
+    if shutil.disk_usage(bench).free < 2 * 1024**3:
+        raise ValueError("Insufficient disk space")
+    env = {**os.environ, "PYTHONDONTWRITEBYTECODE": "1"}
+    def capture(*args):
+        return subprocess.check_output(list(map(str, args)), cwd=bench, env=env, text=True).strip()
+    def preflight():
+        if (apps / APP).exists() or (apps / APP).is_symlink() or APP in (sites / "apps.txt").read_text().split():
+            raise ValueError("Fresh installation only; existing clone or registered app is never overwritten")
+        if any((site / "private" / n).exists() for n in ("engage-e1-venv", "engage-e1.json")):
+            raise ValueError("Previous proof materials exist")
+        version = capture(python, "-c", "import frappe; print(frappe.__version__)").splitlines()[-1]
+        if version.split(".")[0] not in {"15", "16"}:
+            raise ValueError("Frappe v15/v16 only")
+        installed = json.loads(capture("bench", "--site", a.site, "execute", "frappe.get_installed_apps").splitlines()[-1])
+        if set(installed) != {"frappe"}:
+            raise ValueError("Clean Frappe-only test site required")
+        subprocess.run([str(python), "-c", "import sys,frappe; frappe.init(site=sys.argv[1],sites_path='.'); frappe.connect(); assert not frappe.db.exists('DocType','ABX Engage Call Log'); assert not frappe.db.exists('Module Def','ABX Engage'); frappe.destroy()", a.site], cwd=sites, env=env, check=True)
+        if any((apps / "frappe/frappe/www" / n).exists() for n in ("engage.html", "engage.py", "engage")):
+            raise ValueError("Route collision")
+        return version
+    with os.fdopen(os.open(sites / ".abenext-engage-install.lock", os.O_CREAT | os.O_RDWR | os.O_NOFOLLOW, 0o600), "a") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        version = preflight()
+        if a.check:
+            print("PASS: commit, manifest, checksum, clean site, framework", version)
+            return
+        if not a.confirm_isolated_test:
+            raise ValueError("Explicit isolated test authorization required")
+        private = site / "private"
+        private.mkdir(exist_ok=True)
+        if private.is_symlink():
+            raise ValueError("Unsafe private directory")
+        recovery = Path(tempfile.mkdtemp(prefix="engage-install-", dir=private))
+        tmp = Path(tempfile.mkdtemp(prefix=".engage-extract-", dir=apps))
+        journal = recovery / "journal.txt"
+        def log(message):
+            print(message, flush=True)
+            with journal.open("a") as f:
+                f.write(message + "\n")
+                f.flush()
+                os.fsync(f.fileno())
+        def cmd(*args):
+            log("RUN " + " ".join(map(str, args)))
+            with (recovery / "commands.log").open("a") as f:
+                subprocess.run(list(map(str, args)), cwd=bench, env=env, stdout=f, stderr=subprocess.STDOUT, check=True, timeout=1800)
+        try:
+            (recovery / "begin.json").write_text(json.dumps({"commit": a.commit, "site": a.site, "app_existed": False, "venv_existed": False, "archive_sha256": a.sha256, "tmp": str(tmp)}))
+            shutil.copy2(sites / "apps.txt", recovery / "apps.txt.before")
+            shutil.copy2(site / "site_config.json", recovery / "site_config.json.before")
+            log("BEGIN: " + str(recovery))
+            cmd("bench", "--site", a.site, "backup", "--with-files")
+            for n, value in files.items():
+                if n.startswith(APP + "/"):
+                    target = tmp / n
+                    target.parent.mkdir(parents=True, exist_ok=True)
+                    target.write_bytes(value)
+            venv = private / "engage-e1-venv"
+            cmd(python, "-m", "venv", venv)
+            cmd(venv / "bin/python", "-m", "pip", "install", "-r", tmp / APP / "media/requirements.txt")
+            cmd(venv / "bin/python", "-m", "pip", "check")
+            cmd(venv / "bin/python", "-c", "import starlette,uvicorn,websockets,twilio")
+            (tmp / APP).rename(apps / APP)
+            cmd(python, "-m", "pip", "install", "--no-deps", "-e", apps / APP)
+            with (sites / "apps.txt").open("a+") as f:
+                f.seek(0)
+                content = f.read()
+                f.write(("\n" if content and not content.endswith("\n") else "") + APP + "\n")
+            cmd("bench", "--site", a.site, "install-app", APP)
+            cmd("bench", "build", "--app", APP)
+            cmd("bench", "--site", a.site, "set-config", "abenext_engage_e1_test", "1", "--parse")
+            cmd("bench", "--site", a.site, "clear-cache")
+            cmd("bench", "--site", a.site, "execute", "abenext_engage.proof.verify")
+            cmd(python, "-m", "unittest", "discover", "-s", apps / APP / "tests", "-v")
+            for n, value in files.items():
+                if n.startswith(APP + "/") and sha((apps / n).read_bytes()) != sha(value):
+                    raise RuntimeError("Installed source mismatch")
+            log("VERIFIED: installer checks passed; live UI and call acceptance pending")
+            if archive.is_symlink() or sha(archive.read_bytes()) != a.sha256.lower():
+                raise RuntimeError("Archive changed; cleanup refused")
+            shutil.rmtree(tmp)
+            archive.unlink()
+            log("SUCCESS: exact ZIP and extraction directory removed")
+        except BaseException:
+            log("FAILED: retain archive, source, backup and journal. See docs/RELEASE.md for explicit recovery.")
+            raise
+
+
+if __name__ == "__main__":
+    main()
