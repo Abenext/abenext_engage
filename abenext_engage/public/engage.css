@@ -50,3 +50,6 @@
 .provider-setup-manual>summary>span{flex:1;min-width:0}.provider-setup-manual>summary svg{display:block;width:16px;height:16px;min-width:16px;max-width:16px;min-height:16px;max-height:16px;flex:0 0 16px;color:var(--cta)}.provider-setup-manual>summary>.manual-chevron{margin-left:auto;transition:transform .18s}.provider-setup-manual>summary{min-height:42px;line-height:20px;box-sizing:border-box}
 
 .provider-row-actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.provider-delete{background:#fff;border:1px solid #f0b8c7;border-radius:8px;color:var(--cta);padding:9px 14px;font:650 13px Inter,system-ui,sans-serif;cursor:pointer}.provider-delete:hover:not(:disabled){background:#fff0f4;border-color:var(--cta)}.provider-delete:disabled{opacity:.48;cursor:not-allowed}
+
+/* Persistent, accessible account operation feedback inside the provider dialog. */
+.twilio-feedback:empty{display:none}.twilio-feedback{margin:12px 0;padding:10px 12px;border:1px solid var(--border);border-radius:8px;background:var(--bg);color:var(--navy);font-size:14px;font-weight:600;line-height:1.5;overflow-wrap:anywhere}.twilio-feedback[data-kind="success"]{color:#166534;background:#f0fdf4;border-color:#bbf7d0}.twilio-feedback[data-kind="error"]{color:#991b1b;background:#fef2f2;border-color:#fecaca}

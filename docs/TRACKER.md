@@ -106,3 +106,5 @@
 - v0.1.38: explicit credential-save outcomes, encrypted read-back before success, separate missing/unreadable states, sanitized HTTP error status and no-secret CLI diagnostics. Actual site save and provider access remain unverified.
 
 - v0.1.39: permanent issue register, conservative install-time key bootstrap, installer verification before ZIP cleanup, readiness status, credential prerequisite and sanitized HTTP error class. v0.1.38 CI passed (46724818634). Fresh install/browser delete/account acceptance remain open.
+
+- v0.1.40: persistent accessible account configuration save feedback immediately below Save Credentials; confirmed backend result required for success, failure displayed separately. v0.1.39 CI passed (46727215288). Actual development screenshot confirms saved credentials readable; account access remains unverified.

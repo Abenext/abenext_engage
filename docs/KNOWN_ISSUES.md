@@ -9,10 +9,12 @@ Record sanitized reproduction, root cause, version, regression coverage and actu
 | ENG-003 | Setup manual occupies whole popup | Native collapsed disclosure; oversized SVG fixed using shared icon class and fixed 16px sizing v0.1.34. | Full browser layout regression pending. |
 | ENG-004 | Internal development labels | v0.1.32 professional headings; truthful locked states retained. | Visible update confirmed; no production activation. |
 | ENG-005 | Provider delete fails HTTP 417 | CLI deletion succeeded; guarded row lock and refresh recovery v0.1.37. v0.1.39 adds sanitized exception class. | Backend verified; browser failure root cause still open. Never force delete. |
-| ENG-006 | Twilio credentials remain Pending | Confirmed site encryption key absent, zero encrypted DB passwords. Standard Frappe generator repaired development prerequisite; v0.1.38 read-back; v0.1.39 install-time key initialization. | Key generated successfully; credential save and actual account access unconfirmed. |
+| ENG-006 | Twilio credentials remain Pending | Confirmed site encryption key absent, zero encrypted DB passwords. Standard Frappe generator repaired development prerequisite; v0.1.38 read-back; v0.1.39 install-time key initialization. | Key generated successfully; development screenshot confirms stored credentials readable. Actual account access remains unconfirmed. |
 | ENG-007 | API changes not visible to HTTP workers | CLI and HTTP workers may differ until reload. Cache clear not a process restart. | Coordinate worker reload during maintenance; verify HTTP. No automatic shared bench restart. |
 | ENG-008 | CI asset-version assertion mismatch | Update template assertions with release versions. | v0.1.38 CI passed; track next release independently. |
 | ENG-009 | Shell diagnostic wrong site path | Use bench --site execute, not manual relative path. | Corrected diagnostic succeeded. |
+
+| ENG-010 | Credential save confirmation not prominent | v0.1.40 visible success/error feedback adjacent to Save Credentials; scroll into view after response; only confirmed saved and configured response yields save success. | Browser verification pending. |
 
 ## Release acceptance
 
