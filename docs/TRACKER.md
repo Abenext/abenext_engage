@@ -28,3 +28,6 @@
 
 - v0.1.9 offline CI and package passed (run 46675393698).
 - v0.1.10: owner-requested independent worldwide provider directory with 13 entries, provider-specific preparation manuals, official links (Other uses customer-supplied docs), catalog/schema consistency and offline render/validation tests. No automatic routing, selected default, secret collection or live adapters. Targeted schema reload required. Live verification and CI pending.
+
+- v0.1.10 CI and package passed (run 46678550426).
+- v0.1.11: owner reported directory not visible. Added prominent main-navigation link and independent server-rendered directory before proof acceptance, region/name filters, manuals, select-for-agent actions, Voxtelesys and Teams Phone candidate entries, retired Skype information. No live adapter or credentials; actual server cause not verified. Targeted reload, CI and deployed browser verification pending.

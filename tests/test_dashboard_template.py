@@ -21,7 +21,7 @@ class DashboardTests(unittest.TestCase):
         self.assertEqual(html.count(' disabled title='), 4)
         self.assertEqual(html.count(' disabled title='), 4)
         self.assertNotIn("Test environment</span>", html)
-        self.assertIn("engage.css?v=0.1.10", html)
+        self.assertIn("engage.css?v=0.1.11", html)
 
     def test_isolated_state_and_escaping(self):
         self.assertIn("Not started", self.render(True))
@@ -56,3 +56,14 @@ class DashboardTests(unittest.TestCase):
             self.assertIn('data-provider="' + entry["name"] + '"', html)
             self.assertIn('data-select-provider="' + entry["name"] + '"', html)
         self.assertEqual(html.count('class="provider-manual"'), len(CATALOG))
+
+    def test_directory_visible_before_acceptance_gate(self):
+        html = self.render()
+        self.assertIn('href="#voice-providers"', html)
+        self.assertLess(html.index('id="voice-providers"'), html.index('id="acceptance"'))
+        self.assertIn('id="provider-region-filter"', html)
+        self.assertIn('id="provider-search"', html)
+        self.assertIn('data-directory-name="Voxtelesys"', html)
+        self.assertIn('data-directory-name="Skype retired"', html)
+        self.assertNotIn('value="Skype"', html)
+        self.assertIn("How to configure a provider", html)

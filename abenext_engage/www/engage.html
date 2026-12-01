@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="engage-csrf" content="{{ engage_csrf_token | default('', true) | e }}">
 <title>Abenext Engage | Real voice proof</title>
-<link rel="stylesheet" href="/assets/abenext_engage/engage.css?v=0.1.10">
+<link rel="stylesheet" href="/assets/abenext_engage/engage.css?v=0.1.11">
 </head>
 <body>
 <svg class="symbol-library" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
@@ -31,6 +31,7 @@
 <a class="brand" href="/engage" aria-label="Abenext Engage overview"><img src="/assets/abenext_engage/abenext-logo.png" alt="Abenext"><span class="brand-divider"></span><span class="product-mark"><svg viewBox="0 0 30 28" aria-hidden="true"><path d="M3 12v4M9 7v14M15 3v22M21 7v14M27 12v4" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></svg><strong>Engage</strong></span></a>
 <nav class="nav" aria-label="Engage navigation">
 <a class="nav-item active" href="/engage" aria-current="page">{{ icon('home') }}<span>Engage</span></a>
+<a class="nav-item" href="#voice-providers">{{ icon('phone') }}<span>Voice Providers</span></a>
 <a class="nav-item" href="#voice-studio">{{ icon('mic') }}<span>Voice Studio</span></a>
 <a class="nav-item" href="#agent-drafts">{{ icon('agents') }}<span>Agents</span></a>
 <span class="nav-item unavailable" aria-disabled="true" title="In development">{{ icon('history') }}<span>Call History</span></span>
@@ -55,6 +56,24 @@
 <article class="status-card engine"><div class="card-icon">{{ icon('chip') }}</div><div class="card-copy"><h2>AI engine</h2><p>OpenAI Realtime</p><span class="status-pill"><i></i>Access unverified</span></div><span class="corner-art" aria-hidden="true"></span></article>
 <article class="status-card proof"><div class="card-icon">{{ icon('shield') }}</div><div class="card-copy"><h2>Proof status</h2>{% if not test_enabled %}<p>Disabled on this site</p><span class="status-pill">{{ icon('lock') }}Read-only preview</span>{% elif attempts %}<p>{{ attempts[0].status | e }}</p><span class="status-pill">{{ (attempts[0].carrier_status or 'Unknown') | e }}</span>{% else %}<p>Not started</p><span class="status-pill"><i></i>Test environment</span>{% endif %}</div><span class="corner-art" aria-hidden="true"></span></article>
 </section>
+<section class="studio provider-directory" id="voice-providers" aria-labelledby="voice-directory-title">
+<div class="studio-heading"><div class="card-icon">{{ icon('phone') }}</div><div><div class="section-kicker">PROVIDER DIRECTORY</div><h2 id="voice-directory-title">World-wide Voice Provider</h2><p>Browse by region, read the setup manual and choose a provider for your agent.</p></div><span class="status-pill">Draft configuration</span></div>
+<div class="directory-filter"><div class="studio-field"><label for="provider-region-filter">Country / Region</label><select id="provider-region-filter"><option value="ALL">All countries</option><option value="PK">Pakistan</option><option value="GB">United Kingdom (London)</option><option value="US">United States (USA)</option><option value="GLOBAL">Global / Other</option></select></div><div class="studio-field"><label for="provider-search">Search provider</label><input id="provider-search" type="search" placeholder="Search by name"></div></div>
+<p class="studio-help">Regional categories are browsing suggestions only. Global and manual options remain visible in regional filters; actual service coverage must be confirmed. You can select any provider in the agent form.</p>
+<p class="studio-help" id="provider-count" aria-live="polite"></p>
+<div class="directory-grid">
+{% for provider in voice_catalog | default([]) %}
+<article class="directory-card" data-directory-region="{{ provider.region | e }}" data-directory-name="{{ provider.name | e }}">
+<div class="directory-top"><div><h3>{{ "Manual / Custom Provider" if provider.name == "Other" else provider.name | e }}</h3><p>{{ provider.kind | e }}</p></div><span class="status-pill">Not connected</span></div>
+<details class="directory-guide"><summary>Setup manual &amp; configuration</summary><ol>{% for step in provider.steps %}<li>{{ step | e }}</li>{% endfor %}</ol>{% if provider.url %}<a class="manual-link" href="{{ provider.url | e }}" target="_blank" rel="noopener noreferrer">Official documentation {{ icon('arrow') }}</a>{% endif %}</details>
+<button type="button" class="manual-select directory-choose" data-select-provider="{{ provider.name | e }}" disabled>Choose provider for agent {{ icon('arrow') }}</button></article>
+{% endfor %}
+<article class="directory-card" data-directory-region="GLOBAL" data-directory-name="Skype retired"><div class="directory-top"><div><h3>Skype</h3><p>Legacy consumer calling</p></div><span class="status-pill">Retired</span></div><details class="directory-guide"><summary>Migration manual</summary><p>Skype retired on May 5, 2025. Skype Number subscriptions ended in May 2026. New integration is not supported here. Review Microsoft Teams Phone with your administrator instead.</p><a class="manual-link" href="https://support.microsoft.com/en-us/skype/skype-is-retiring-in-may-2025-what-you-need-to-know" target="_blank" rel="noopener noreferrer">Microsoft retirement notice</a></details><span class="studio-help">Not selectable for new calls.</span></article>
+</div>
+<p id="provider-empty" class="studio-help" hidden>No matching provider. Clear the search or choose All countries.</p>
+<details class="directory-guide directory-config"><summary>How to configure a provider</summary><ol><li>Choose the country filter and open your provider's setup manual.</li><li>Choose provider for agent, enter the agent details and save the draft. For an unlisted carrier, choose Manual / Custom Provider and enter its name.</li><li>Obtain the SIP host, port, transport, approved numbers and authentication requirements, or Voice API account details, as applicable. Do not enter secrets into the draft.</li><li>Secure credential configuration, connection verification and real calling are not enabled until an adapter is approved and E1 passes.</li></ol></details>
+<noscript><p class="studio-help">Provider manuals work without JavaScript. Filtering and draft selection require JavaScript.</p></noscript>
+</section>
 <section class="panel" id="acceptance" aria-labelledby="acceptance-title">
 <div class="panel-illustration" aria-hidden="true"><div class="clipboard-tile">{{ icon('list', 'clipboard-icon') }}</div><div class="mini-clock">{{ icon('clock') }}</div></div>
 <div class="panel-content"><div class="panel-heading"><div><div class="section-kicker">RELEASE READINESS</div><h2 id="acceptance-title">Acceptance gate</h2></div><span class="pending-label">{{ icon('clock') }}Pending verification</span></div>
@@ -64,7 +83,7 @@
 </section>
 <div class="notice">{{ icon('info') }}<div><strong>{% if test_enabled %}Isolated test environment{% else %}Live calling is locked{% endif %}</strong><p>{% if test_enabled %}Run the authorized provider preflight and real test via the administrator CLI. Private evidence remains protected.{% else %}Provider actions and private test evidence are disabled on this site. E1 execution requires an isolated Frappe-only environment.{% endif %}</p></div></div>
 <section class="actions" aria-label="Planned actions">
-<button type="button" class="action primary" disabled title="Configuration is restricted to isolated administrator CLI">{{ icon('settings') }} Configure Provider {{ icon('lock','action-lock') }}</button>
+<button type="button" class="action primary" disabled title="Configuration is restricted to isolated administrator CLI">{{ icon('settings') }} Live Provider Setup {{ icon('lock','action-lock') }}</button>
 <button type="button" class="action secondary" disabled title="Preflight is available through isolated administrator CLI">{{ icon('play') }} Run Preflight {{ icon('lock','action-lock') }}</button>
 <button type="button" class="action secondary" disabled title="Private evidence is not available in this preview">{{ icon('file') }} View Logs {{ icon('lock','action-lock') }}</button>
 <button type="button" class="action primary" disabled title="Live voice requires isolated E1 setup">{{ icon('mic') }} Test Voice {{ icon('lock','action-lock') }}</button>
@@ -93,7 +112,7 @@
 <fieldset class="voice-selection"><legend>{{ icon('phone') }} World-wide Voice Provider</legend><p class="studio-help">Choose any listed provider independently of country. No provider is connected or selected by default.</p>
 <div class="voice-region-grid"><div class="studio-field"><label for="voice-country">Country / region</label><select id="voice-country"><option value="">Not selected</option><option value="Pakistan">🇵🇰 Pakistan</option><option value="United Kingdom">🇬🇧 United Kingdom (London)</option><option value="United States">🇺🇸 United States (USA)</option><option value="Other">🌐 Other country / region</option></select></div>
 <div class="studio-field" id="custom-country-wrap" hidden><label for="custom-country">Other country / region</label><input id="custom-country" maxlength="100" placeholder="Country name"></div>
-<div class="studio-field"><label for="voice-provider">Voice provider</label><select id="voice-provider"><option value="">Not selected</option>{% for provider in voice_catalog | default([]) %}<option value="{{ provider.name | e }}">{{ provider.name | e }}</option>{% endfor %}</select></div>
+<div class="studio-field"><label for="voice-provider">Voice provider</label><select id="voice-provider"><option value="">Not selected</option>{% for provider in voice_catalog | default([]) %}<option value="{{ provider.name | e }}">{{ "Manual / Custom Provider" if provider.name == "Other" else provider.name | e }}</option>{% endfor %}</select></div>
 <div class="studio-field" id="custom-provider-wrap" hidden><label for="custom-provider">Other provider name</label><input id="custom-provider" maxlength="100" placeholder="Provider name only"></div></div>
 <p class="studio-help">Provider choice is independent of country. Options are draft labels, not verified service availability. No automatic routing or fallback.</p>
 <div class="provider-manuals" id="provider-manuals"><div class="manual-heading">{{ icon('file') }} <strong>Provider setup manual</strong></div><p id="manual-empty" class="studio-help">Select a provider to see its setup checklist and documentation.</p>
@@ -116,8 +135,9 @@
 <section class="studio-preview"><h3>Conversation preview</h3><span class="status-pill">Text-only simulation</span><div class="preview-chat"><div class="chat-agent"><span class="chat-avatar">{{ icon('agents') }}</span><div><small id="preview-name">New agent</small><p id="preview-greeting">Your greeting will appear here.</p></div></div><div class="chat-user">Hello, I am reviewing the test agent.</div></div><div class="studio-note">{{ icon('info') }} <span>Preview displays your draft greeting only. No AI response is generated, no microphone is opened and no call is placed.</span></div><div class="studio-provider"><span>Country / region</span><strong id="preview-country">Not selected</strong><span>Voice provider preference</span><strong id="preview-provider">Not selected</strong><span>AI engine</span><strong>Not selected</strong></div></section>
 </div>
 </section>
-<script src="/assets/abenext_engage/studio.js?v=0.1.10" defer></script>
-<footer class="page-footer"><span>Abenext Engage · v0.1.10</span><span>Planned controls are locked until the applicable milestone is approved.</span></footer>
+<script src="/assets/abenext_engage/provider_directory.js?v=0.1.11" defer></script>
+<script src="/assets/abenext_engage/studio.js?v=0.1.11" defer></script>
+<footer class="page-footer"><span>Abenext Engage · v0.1.11</span><span>Planned controls are locked until the applicable milestone is approved.</span></footer>
 </main>
 </body>
 </html>

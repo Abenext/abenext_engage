@@ -72,7 +72,14 @@
   select.addEventListener("change", () => choose(select.value));
   byId("agent-new").addEventListener("click", () => choose(""));
   fields.voice_country.addEventListener("change", () => { syncVoice(); preview(); });
-  manualButtons.forEach(button => button.addEventListener("click", () => { syncVoice(button.dataset.selectProvider); preview(); }));
+  manualButtons.forEach(button => button.addEventListener("click", () => {
+    if (busy || !loaded) return;
+    syncVoice(button.dataset.selectProvider); preview();
+    if (button.classList.contains("directory-choose")) {
+      document.getElementById("agent-drafts").scrollIntoView({block:"start"});
+      fields.voice_provider.focus({preventScroll:true});
+    }
+  }));
   fields.voice_provider.addEventListener("change", () => { syncVoice(); preview(); });
   form.addEventListener("input", preview);
   form.addEventListener("submit", async e => {

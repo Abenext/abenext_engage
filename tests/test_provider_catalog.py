@@ -21,3 +21,13 @@ class CatalogTests(unittest.TestCase):
                 self.assertEqual(urlsplit(entry["url"]).scheme, "https")
             else:
                 self.assertEqual(entry["url"], "")
+
+    def test_requested_providers_and_region_categories(self):
+        self.assertIn("Voxtelesys", PROVIDERS)
+        self.assertIn("Microsoft Teams Phone", PROVIDERS)
+        self.assertNotIn("Skype", PROVIDERS)
+        by_name = {entry["name"]: entry for entry in CATALOG}
+        self.assertEqual(by_name["Voxtelesys"]["region"], "US")
+        self.assertEqual(by_name["Zong"]["region"], "PK")
+        self.assertEqual(by_name["Gamma"]["region"], "GB")
+        self.assertEqual(by_name["Other"]["region"], "GLOBAL")

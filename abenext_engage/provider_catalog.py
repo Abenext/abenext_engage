@@ -146,4 +146,35 @@ CATALOG = [
     }
 ]
 
+CATALOG[-2:-2] = [
+    {
+    "name": "Voxtelesys",
+    "kind": "Voice API / SIP",
+    "url": "https://developer.voxtelesys.com/apis/voice/",
+    "steps": [
+        "Open a Voxtelesys business account or contact support to enable Voice API or obtain SIP trunk service.",
+        "For SIP, obtain assigned host, transport, approved caller IDs and authentication requirements; for Voice API, obtain access credentials and review VoXML and webhook documentation.",
+        "Confirm number availability, supported destinations, media integration, permission for automated calling and written charges.",
+        "Select Voxtelesys in the agent draft and save. Actual credentials, connection test and live calls require an approved adapter."
+    ]
+},
+    {
+    "name": "Microsoft Teams Phone",
+    "kind": "Enterprise phone system",
+    "url": "https://learn.microsoft.com/en-us/microsoftteams/direct-routing-migrating",
+    "steps": [
+        "Ask your Microsoft 365 administrator to confirm Teams Phone licensing and the applicable PSTN connectivity model.",
+        "For Direct Routing, work with a supported SBC and authorized carrier; obtain assigned numbers, routing policies and authentication requirements.",
+        "Confirm an approved integration path for automated voice, consent and costs. Teams Phone is not a generic voice API.",
+        "Save the provider preference only. No Teams credentials or live routing are accepted in this preview."
+    ]
+}
+]
+
+# Directory categories are browsing aids, not verified country coverage.
+REGIONAL_NAMES = {"Zong": "PK", "Jazz Business": "PK", "Gamma": "GB", "BT Business": "GB",
+                  "Bandwidth": "US", "Voxtelesys": "US"}
+for entry in CATALOG:
+    entry["region"] = REGIONAL_NAMES.get(entry["name"], "GLOBAL")
+
 PROVIDERS = ("",) + tuple(item["name"] for item in CATALOG)
