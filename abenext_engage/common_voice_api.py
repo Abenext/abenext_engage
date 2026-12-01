@@ -1,4 +1,4 @@
-"""Isolated one-shot selected-agent synthetic voice playback. No telephone actions."""
+"""Site-authorized one-shot selected-agent synthetic voice playback. No telephone actions."""
 import json
 import subprocess
 from pathlib import Path
@@ -6,11 +6,32 @@ import frappe
 from abenext_engage.agent_api import require_admin, DT
 from abenext_engage.agent_policy import valid_id
 from abenext_engage.agent_ai import resolve
-from abenext_engage.provider_credentials import private_dir, enabled
+from abenext_engage.provider_credentials import private_dir
+from abenext_engage.gemini_setup import protected_post
+import time
 from abenext_engage.e1_policy import attempt_lock
-from abenext_engage.voice_preview_api import audio_enabled, is_armed, arm_path
+from abenext_engage.provider_credentials import read_cipher, store_cipher
 from abenext_engage.voice_preview_policy import check_output
 from abenext_engage.ai_policy import validate_settings
+
+def site_enabled():
+    flag=frappe.conf.get("abenext_engage_site_voice_preview")
+    return type(flag) is int and flag==1 and frappe.session.user=="Administrator"
+
+def runtime():
+    return private_dir()/"engage-e1-venv/bin/python"
+
+def cooldown_path():
+    return private_dir()/"engage-site-voice-preview.last"
+
+def cooldown_ready():
+    try:
+        last=float(read_cipher(cooldown_path()))
+        return 60<=time.time()-last
+    except FileNotFoundError:
+        return True
+    except (ValueError,OSError):
+        return False
 
 def selected(agent):
     require_admin()
@@ -33,20 +54,20 @@ def capability(agent):
     provider=settings["ai_provider"]
     if provider not in ("Google Gemini","OpenAI"):
         return {"ready":False,"reason":provider+" audio adapter not implemented."}
-    if not enabled() or not audio_enabled():
-        return {"ready":False,"reason":"Audio testing requires an authorized isolated Frappe-only site."}
+    if not site_enabled():
+        return {"ready":False,"reason":"Site Administrator voice preview is not enabled."}
     python=private_dir()/"engage-e1-venv/bin/python"
     if not python.is_file():
         return {"ready":False,"reason":"Private audio runtime unavailable."}
-    if not is_armed():
-        return {"ready":False,"reason":"Operator must authorize one audio test."}
-    return {"ready":True,"reason":provider+" — one fictional audio test authorized."}
+    if not cooldown_ready():
+        return {"ready":False,"reason":"Voice preview cooldown active. Refresh after 60 seconds."}
+    return {"ready":True,"reason":provider+" — ready for consent-based fictional voice playback."}
 
 @frappe.whitelist(methods=["POST"])
 def run(agent,confirmation=None):
     require_admin()
-    if confirmation!="AUTHORIZE_AGENT_VOICE_TEST" or not enabled() or not audio_enabled():
-        frappe.throw("Isolated audio authorization required",frappe.PermissionError)
+    if confirmation!="AUTHORIZE_AGENT_VOICE_TEST" or not site_enabled() or not protected_post():
+        frappe.throw("Protected site audio authorization required",frappe.PermissionError)
     try:
         doc,settings=selected(agent)
         provider=settings["ai_provider"]
@@ -57,8 +78,8 @@ def run(agent,confirmation=None):
         root=Path(frappe.get_app_path("abenext_engage")).parent/"media"
         language="Urdu" if doc.language=="Urdu" else "English"
         with attempt_lock(private):
-            if not is_armed():
-                return {"verified":False,"reason":"Operator authorization required"}
+            if not cooldown_ready():
+                return {"verified":False,"reason":"Voice preview cooldown active."}
             if provider=="Google Gemini":
                 from abenext_engage.gemini_setup import load
                 key=load()
@@ -71,9 +92,9 @@ def run(agent,confirmation=None):
                 script=root/"voice_preview.py"
             if not python.is_file() or not script.is_file():
                 return {"verified":False,"reason":"Private audio runtime unavailable"}
-            arm_path().unlink()
+            store_cipher(cooldown_path(),str(time.time()))
             result=subprocess.run([str(python),str(script)],input=json.dumps(payload),text=True,stdout=subprocess.PIPE,stderr=subprocess.DEVNULL,timeout=40,check=True)
             turns=check_output(json.loads(result.stdout))
         return {"verified":True,"audio":turns[0],"provider":provider}
     except Exception:
-        return {"verified":False,"reason":"Voice test not confirmed. Check model access, runtime and provider charges before rearming."}
+        return {"verified":False,"reason":"Voice test not confirmed. Check model access, runtime and provider charges before retrying."}

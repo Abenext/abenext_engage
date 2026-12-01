@@ -135,4 +135,6 @@
 
 - v0.1.53: Voice Studio displays saved agent AI provider/model/voice snapshot; non-OpenAI selection returns an explicit unsupported isolated preview capability rather than a generic error. No Gemini audio transport, microphone upload, transcript or live calling implemented. Existing isolation gates retained. CI and browser acceptance pending.
 
-- v0.1.54: common selected-agent voice capability and bounded Gemini/OpenAI scripted playback test, isolated Frappe-only site and single-use operator authorization. No microphone transmission, full-duplex conversation, live transcript, billing meter or additional provider audio adapters. Browser/CI/real provider acceptance pending. Existing credentials untouched.
+- v0.1.55: common selected-agent voice capability and bounded Gemini/OpenAI scripted playback test, isolated Frappe-only site and single-use operator authorization. No microphone transmission, full-duplex conversation, live transcript, billing meter or additional provider audio adapters. Browser/CI/real provider acceptance pending. Existing credentials untouched.
+
+- v0.1.55: site-wise opt-in Administrator synthetic audio preview with protected HTTPS POST, explicit consent, private runtime, site-local lock and 60-second cooldown. Legacy isolated telephone/speech gates unchanged. Duplicate playback panel removed. No live microphone streaming, other six adapters or commercial entitlement. Deployment/provider acceptance pending.

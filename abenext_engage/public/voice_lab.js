@@ -50,39 +50,5 @@
     finally{starting=false;start.disabled=Boolean(stream)||!window.isSecureContext||!navigator.mediaDevices?.getUserMedia||!window.MediaRecorder;}
   });
   stop.addEventListener("click",stopRecord);clear.addEventListener("click",()=>{discard();status.textContent="Local audio discarded.";});
-  const csrf=document.querySelector('meta[name="engage-csrf"]')?.content;
-  const test=id("voice-test"),consent=id("voice-consent"),result=id("voice-result"),cap=id("voice-capability"),discardAI=id("voice-discard");
-  let ready=false,busy=false,aiUrls=[];
-  function clearAI(){for(const n of [1,2]){const audio=id("voice-turn-"+n);audio.pause();audio.removeAttribute("src");audio.load();}aiUrls.forEach(u=>URL.revokeObjectURL(u));aiUrls=[];id("voice-turns").hidden=true;discardAI.disabled=true;}
-  function sync(){test.disabled=!ready||busy||!csrf||!consent.checked;}
-  async function api(method,payload){
-    const opts={credentials:"same-origin",cache:"no-store",headers:{"Accept":"application/json"}};
-    if(payload){opts.method="POST";opts.headers["Content-Type"]="application/json";opts.headers["X-Frappe-CSRF-Token"]=csrf;opts.body=JSON.stringify(payload);}
-    const response=await fetch("/api/method/abenext_engage.voice_preview_api."+method,opts),data=await response.json();
-    if(!response.ok||data.exc||data.exception||!("message" in data))throw Error("Unavailable");
-    return data.message;
-  }
-  api("capability").then(data=>{
-    ready=data.enabled===true&&data.configured===true&&data.armed===true;
-    cap.textContent=(data.settings?.realtime_model||"Unknown model")+" · "+(data.settings?.voice||"Unknown voice")+" · "+(ready?"One request authorized":!data.enabled?"Locked on this site":!data.configured?"Provider key not configured":"Operator authorization required");
-    if(data.reason)cap.textContent=data.reason;
-    id("voice-consent-wrap").hidden=!ready;
-  }).catch(()=>{cap.textContent="AI connection capability unavailable.";}).finally(sync);
-  consent.addEventListener("change",sync);
-  discardAI.addEventListener("click",()=>{clearAI();result.textContent="Audio discarded from this page.";});
-  test.addEventListener("click",async()=>{
-    if(test.disabled)return;busy=true;ready=false;sync();clearAI();result.textContent="Running authorized scripted voice check…";
-    try{
-      const data=await api("run_preview",{language:id("voice-test-language").value,confirmation:"AUTHORIZED_SYNTHETIC_AUDIO_TEST"});
-      if(!data.verified||!Array.isArray(data.turns)||data.turns.length!==2){result.textContent=data.reason||"Voice response not confirmed.";return;}
-      data.turns.forEach((encoded,i)=>{
-        const bytes=Uint8Array.from(atob(encoded),c=>c.charCodeAt(0));
-        const objectUrl=URL.createObjectURL(new Blob([bytes],{type:"audio/wav"}));aiUrls.push(objectUrl);id("voice-turn-"+(i+1)).src=objectUrl;
-      });
-      id("voice-turns").hidden=false;discardAI.disabled=false;
-      result.textContent="Two responses received. Play both and verify quality. Reload only after an operator authorizes another request.";
-    }catch(_){clearAI();result.textContent="Response not confirmed. Check provider charges before rearming.";}
-    finally{busy=false;consent.checked=false;id("voice-consent-wrap").hidden=true;sync();}
-  });
-  window.addEventListener("pagehide",()=>{generation++;stopRecord();discard();clearAI();});
+  window.addEventListener("pagehide",()=>{generation++;stopRecord();discard();});
 })();
