@@ -3,7 +3,7 @@ import frappe
 from abenext_engage.agent_policy import validate_draft, valid_id
 
 DT = "ABX Engage Agent"
-FIELDS = ["name", "agent_name", "language", "greeting", "instructions", "status"]
+FIELDS = ["name", "agent_name", "language", "greeting", "instructions", "status", "voice_country", "custom_country", "voice_provider", "custom_provider"]
 
 
 def require_admin():
@@ -26,16 +26,22 @@ def list_agents():
 
 
 @frappe.whitelist(methods=["POST"])
-def save_agent(agent_name, language, greeting, instructions, name=None):
+def save_agent(agent_name, language, greeting, instructions, name=None, voice_country=None,
+               custom_country=None, voice_provider=None, custom_provider=None):
     require_admin()
     try:
-        values = validate_draft(agent_name, language, greeting, instructions)
+        # Older clients cannot silently erase existing preferences.
         if name and not valid_id(name):
             raise ValueError("Invalid draft ID")
+        existing = frappe.get_doc(DT, name) if name else None
+        if existing and voice_country is None and voice_provider is None and custom_country is None and custom_provider is None:
+            voice_country, custom_country, voice_provider, custom_provider = (existing.get(k) for k in FIELDS[-4:])
+        values = validate_draft(agent_name, language, greeting, instructions,
+                                voice_country, custom_country, voice_provider, custom_provider)
     except ValueError as exc:
         frappe.throw(str(exc))
     if name:
-        doc = frappe.get_doc(DT, name)
+        doc = existing
         doc.update(values)
         doc.save(ignore_permissions=True)
     else:

@@ -20,7 +20,7 @@ class DashboardTests(unittest.TestCase):
         self.assertEqual(html.count(' disabled title='), 4)
         self.assertEqual(html.count(' disabled title='), 4)
         self.assertNotIn("Test environment</span>", html)
-        self.assertIn("engage.css?v=0.1.8", html)
+        self.assertIn("engage.css?v=0.1.9", html)
 
     def test_isolated_state_and_escaping(self):
         self.assertIn("Not started", self.render(True))
@@ -41,3 +41,10 @@ class DashboardTests(unittest.TestCase):
         self.assertNotIn("<form", guide)
         self.assertNotIn("<script", guide)
         self.assertIn('id="agent-form"', html)
+
+    def test_country_selection_options(self):
+        html = self.render()
+        for label in ("Pakistan", "United Kingdom (London)", "United States (USA)", "Other country / region"):
+            self.assertIn(label, html)
+        self.assertIn('id="voice-provider"', html)
+        self.assertIn("No automatic routing or fallback", html)

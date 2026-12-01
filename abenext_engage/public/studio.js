@@ -4,11 +4,27 @@
   if (!form) return;
   const byId = id => document.getElementById(id);
   const select = byId("agent-select"), message = byId("agent-message");
-  const fields = {agent_name:byId("agent-name"), language:byId("agent-language"), greeting:byId("agent-greeting"), instructions:byId("agent-instructions")};
+  const fields = {agent_name:byId("agent-name"), language:byId("agent-language"), greeting:byId("agent-greeting"), instructions:byId("agent-instructions"), voice_country:byId("voice-country"), custom_country:byId("custom-country"), voice_provider:byId("voice-provider"), custom_provider:byId("custom-provider")};
   const save = form.querySelector('button[type="submit"]');
   const csrf = document.querySelector('meta[name="engage-csrf"]').content;
   let drafts = [], busy = false, loaded = false;
+  const providers = {"":[""], Pakistan:["","Zong","Custom SIP / PBX","Other"], "United Kingdom":["","Twilio","Custom SIP / PBX","Other"], "United States":["","Twilio","Custom SIP / PBX","Other"], Other:["","Twilio","Custom SIP / PBX","Other"]};
+  function syncVoice(preferred=fields.voice_provider.value) {
+    const country = fields.voice_country.value;
+    const options = providers[country] || [""];
+    fields.voice_provider.replaceChildren(...options.map(p => new Option(p || "Not selected", p)));
+    fields.voice_provider.value = options.includes(preferred) ? preferred : "";
+    const customCountry = country === "Other", customProvider = fields.voice_provider.value === "Other";
+    byId("custom-country-wrap").hidden = !customCountry;
+    byId("custom-provider-wrap").hidden = !customProvider;
+    fields.custom_country.required = customCountry;
+    fields.custom_provider.required = customProvider;
+    if (!customCountry) fields.custom_country.value = "";
+    if (!customProvider) fields.custom_provider.value = "";
+  }
   function preview() {
+    byId("preview-country").textContent = (fields.voice_country.value === "Other" ? fields.custom_country.value : fields.voice_country.value) || "Not selected";
+    byId("preview-provider").textContent = (fields.voice_provider.value === "Other" ? fields.custom_provider.value : fields.voice_provider.value) || "Not selected";
     byId("preview-name").textContent = fields.agent_name.value || "New agent";
     byId("preview-greeting").textContent = fields.greeting.value || "Your greeting will appear here.";
   }
@@ -16,7 +32,8 @@
     const item = drafts.find(d => d.name === name);
     form.reset();
     select.value = item ? item.name : "";
-    if (item) Object.keys(fields).forEach(k => { fields[k].value = item[k] || ""; });
+    if (item) Object.keys(fields).filter(k => k !== "voice_provider").forEach(k => { fields[k].value = item[k] || ""; });
+    syncVoice(item ? item.voice_provider || "" : "");
     preview();
   }
   function setBusy(value) {
@@ -51,6 +68,8 @@
   }
   select.addEventListener("change", () => choose(select.value));
   byId("agent-new").addEventListener("click", () => choose(""));
+  fields.voice_country.addEventListener("change", () => { fields.custom_provider.value = ""; syncVoice(""); preview(); });
+  fields.voice_provider.addEventListener("change", () => { syncVoice(); preview(); });
   form.addEventListener("input", preview);
   form.addEventListener("submit", async e => {
     e.preventDefault();

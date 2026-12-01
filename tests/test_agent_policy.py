@@ -19,3 +19,31 @@ class AgentPolicyTests(unittest.TestCase):
         self.assertTrue(valid_id("abcdef0123"))
         for x in (None, "../test", "a", "x"*33):
             self.assertFalse(valid_id(x))
+
+
+    def test_optional_voice_preferences(self):
+        args = ("Agent", "English", "Hi", "Test")
+        self.assertEqual(validate_draft(*args)["voice_country"], "")
+        for country, provider in (("Pakistan", "Zong"), ("United Kingdom", "Twilio"), ("United States", "Twilio")):
+            draft = validate_draft(*args, voice_country=country, voice_provider=provider)
+            self.assertEqual(draft["voice_provider"], provider)
+            self.assertEqual(draft["status"], "Draft")
+
+    def test_other_country_and_provider(self):
+        d = validate_draft("Agent", "English", "Hi", "Test", "Other", "Canada", "Other", "Example SIP")
+        self.assertEqual(d["custom_country"], "Canada")
+        self.assertEqual(d["custom_provider"], "Example SIP")
+
+    def test_voice_mismatch_and_missing_custom_label(self):
+        args = ("Agent", "English", "Hi", "Test")
+        for kw in ({"voice_country":"United States","voice_provider":"Zong"},
+                   {"voice_provider":"Twilio"}, {"voice_country":"Other"},
+                   {"voice_country":"Pakistan","voice_provider":"Other"},
+                   {"voice_country":["Pakistan"]}):
+            with self.subTest(kw=kw), self.assertRaises(ValueError):
+                validate_draft(*args, **kw)
+
+    def test_unused_custom_values_cleared(self):
+        d = validate_draft("Agent", "Urdu", "Hi", "Test", "Pakistan", "Canada", "Zong", "Old")
+        self.assertEqual(d["custom_country"], "")
+        self.assertEqual(d["custom_provider"], "")

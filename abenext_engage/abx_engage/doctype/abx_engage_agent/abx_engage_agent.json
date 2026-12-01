@@ -7,6 +7,10 @@
   "field_order": [
     "agent_name",
     "language",
+    "voice_country",
+    "custom_country",
+    "voice_provider",
+    "custom_provider",
     "greeting",
     "instructions",
     "status"
@@ -25,6 +29,32 @@
       "options": "English\nUrdu\nEnglish + Urdu",
       "reqd": 1,
       "default": "English + Urdu"
+    },
+    {
+      "fieldname": "voice_country",
+      "label": "Voice Country / Region",
+      "fieldtype": "Select",
+      "options": "\nPakistan\nUnited Kingdom\nUnited States\nOther",
+      "default": ""
+    },
+    {
+      "fieldname": "custom_country",
+      "label": "Other Country / Region",
+      "fieldtype": "Data",
+      "depends_on": "eval:doc.voice_country=='Other'"
+    },
+    {
+      "fieldname": "voice_provider",
+      "label": "Voice Provider (Draft)",
+      "fieldtype": "Select",
+      "options": "\nZong\nTwilio\nCustom SIP / PBX\nOther",
+      "default": ""
+    },
+    {
+      "fieldname": "custom_provider",
+      "label": "Other Voice Provider",
+      "fieldtype": "Data",
+      "depends_on": "eval:doc.voice_provider=='Other'"
     },
     {
       "fieldname": "greeting",
