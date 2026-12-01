@@ -19,7 +19,7 @@ class E6Tests(unittest.TestCase):
         self.assertEqual(set(DOCTYPES),{s["name"] for s in schemas})
         for schema in schemas:
             self.assertEqual(schema["permissions"],[])
-        self.assertEqual(len(DOCTYPES),13)
+        self.assertEqual(len(DOCTYPES),14)
 
     def test_route_inventory_and_gate_reuse(self):
         routes={p.stem for p in (ROOT/"www").glob("engage*.html")}
@@ -27,4 +27,4 @@ class E6Tests(unittest.TestCase):
         for route,_ in ROUTES:
             if route not in ("engage","engage_history"):
                 self.assertIn("from abenext_engage.www.engage import get_context",(ROOT/"www"/(route+".py")).read_text())
-        self.assertEqual(len(ROUTES),21)
+        self.assertEqual(len(ROUTES),22)

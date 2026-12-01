@@ -78,3 +78,6 @@
 
 - v0.1.26 offline CI and package passed (run 46701719224).
 - v0.1.27: Phase 6 isolated E1 telephone proof hardening, separately opted-in bounded private audio tracks, raw transcript private-only for new logs, sanitized metadata in Call History, CLI artifact inventory and retention review. No actual call or recording, production routing, automatic deletion or public playback. Existing data untouched. Unit and live verification pending.
+
+- v0.1.27 offline CI and package passed (run 46703247806).
+- v0.1.28: persisted isolated simulation execution queue, deterministic follow-up/rule identity, due batch, manual outcomes, bounded retries/cancel, source revision guard, disabled-by-default scheduler hook, execution monitor. No actual dispatch, scheduler enablement or server execution. New schema and route; DB/worker/HTTP tests pending.

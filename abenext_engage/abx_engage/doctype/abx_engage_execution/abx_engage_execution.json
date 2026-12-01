@@ -1,0 +1,107 @@
+{
+  "doctype": "DocType",
+  "name": "ABX Engage Execution",
+  "module": "ABX Engage",
+  "engine": "InnoDB",
+  "autoname": "hash",
+  "field_order": [
+    "follow_up",
+    "rule",
+    "action_type",
+    "scheduled_utc",
+    "state",
+    "attempts",
+    "last_outcome",
+    "reason",
+    "rule_revision",
+    "follow_revision",
+    "mode"
+  ],
+  "fields": [
+    {
+      "fieldname": "follow_up",
+      "label": "Follow-up",
+      "fieldtype": "Link",
+      "options": "ABX Engage Follow Up",
+      "reqd": 1,
+      "read_only": 1
+    },
+    {
+      "fieldname": "rule",
+      "label": "Automation Rule",
+      "fieldtype": "Link",
+      "options": "ABX Engage Automation Rule",
+      "reqd": 1,
+      "read_only": 1
+    },
+    {
+      "fieldname": "action_type",
+      "label": "Action",
+      "fieldtype": "Select",
+      "options": "Callback\nReminder",
+      "reqd": 1,
+      "read_only": 1
+    },
+    {
+      "fieldname": "scheduled_utc",
+      "label": "Scheduled UTC (ISO)",
+      "fieldtype": "Data",
+      "reqd": 1,
+      "read_only": 1
+    },
+    {
+      "fieldname": "state",
+      "label": "State",
+      "fieldtype": "Select",
+      "options": "Scheduled\nAwaiting outcome\nRetry scheduled\nCompleted\nBlocked\nCancelled",
+      "reqd": 1,
+      "read_only": 1
+    },
+    {
+      "fieldname": "attempts",
+      "label": "Simulated Attempts",
+      "fieldtype": "Int",
+      "default": "0",
+      "read_only": 1
+    },
+    {
+      "fieldname": "last_outcome",
+      "label": "Last simulated outcome",
+      "fieldtype": "Select",
+      "options": "Not attempted\nCompleted\nNo answer\nBusy\nFailed\nUncertain\nDeclined\nCancelled",
+      "default": "Not attempted",
+      "read_only": 1
+    },
+    {
+      "fieldname": "reason",
+      "label": "State reason",
+      "fieldtype": "Data",
+      "read_only": 1
+    },
+    {
+      "fieldname": "rule_revision",
+      "label": "Rule Revision",
+      "fieldtype": "Data",
+      "reqd": 1,
+      "read_only": 1
+    },
+    {
+      "fieldname": "follow_revision",
+      "label": "Follow-up Revision",
+      "fieldtype": "Data",
+      "reqd": 1,
+      "read_only": 1
+    },
+    {
+      "fieldname": "mode",
+      "label": "Mode",
+      "fieldtype": "Select",
+      "options": "Simulation only",
+      "default": "Simulation only",
+      "reqd": 1,
+      "read_only": 1
+    }
+  ],
+  "permissions": [],
+  "track_changes": 0
+}

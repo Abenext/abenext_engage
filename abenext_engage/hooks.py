@@ -4,3 +4,6 @@ app_publisher = "Abenext"
 app_description = "Intelligent voice and chat agents - internal E1 proof"
 app_license = "Internal development only; final license terms pending owner decision"
 app_email = "hello@abenext.com"
+
+# Simulation only; the gate returns without work on mixed or non-enabled sites.
+scheduler_events = {"cron": {"* * * * *": ["abenext_engage.execution_scheduler.tick"]}}

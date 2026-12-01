@@ -17,7 +17,8 @@ DOCTYPES = [
   "ABX Engage Conversation",
   "ABX Engage Plan Draft",
   "ABX Engage Settings",
-  "ABX Engage AI Settings"
+  "ABX Engage AI Settings",
+  "ABX Engage Execution"
 ]
 ROUTES = [
   [
@@ -100,7 +101,8 @@ ROUTES = [
     "engage_onboarding",
     "id=\"e6-readiness\""
   ],
-  ["engage_ai_settings", "id=\"ai-settings\""]
+  ["engage_ai_settings", "id=\"ai-settings\""],
+  ["engage_execution", "id=\"execution-monitor\""]
 ]
 
 
