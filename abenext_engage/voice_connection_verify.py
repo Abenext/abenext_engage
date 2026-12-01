@@ -50,7 +50,7 @@ def request_for(connection,values):
         url="https://api.bandwidth.com/api/accounts/"+account+"/applications/"+app
         auth="Bearer "+secret
     elif provider=="SignalWire":
-        if not re.fullmatch(r"https://[a-z0-9][a-z0-9-]{0,62}\\.signalwire\\.com",endpoint) or not re.fullmatch(UUID,account):
+        if not re.fullmatch(r"https://[a-z0-9][a-z0-9-]{0,62}\.signalwire\.com",endpoint) or not re.fullmatch(UUID,account):
             raise ValueError("SignalWire space origin and project ID required")
         url=endpoint+"/api/laml/2010-04-01/Accounts/"+account
         auth=basic(account,secret)
