@@ -14,13 +14,13 @@ This is an incremental development commit, not acceptance of all 17 items. Maint
 | 8 Commitments/followups | Existing internal workflow plus create-follow-up action from pending commitment; verified live linkage pending. |
 | 9 Scheduled calls | Simulation only; no real automatic dialing. |
 | 10 Knowledge | Existing offline retrieval plus optional reviewed knowledge excerpt in selected-agent microphone preview. Real grounding acceptance pending. |
-| 11 AI chat | Existing isolated test; site-local provider routing pending. |
-| 12 Usage/cost | Reconciliation pending; no fabricated charges or commercial meter. |
+| 11 AI chat | Existing isolated test plus selected-agent fictional chat for OpenAI, Claude, Ollama and Custom AI; actual provider and broader text adapter acceptance pending. |
+| 12 Usage/cost | Selected-agent test chat token evidence included in authorized usage report; reconciliation and commercial meter pending. |
 | 13 Reports | Existing previews; verified live sources pending. |
 | 14 Onboarding | Existing preview; permissions and clean-install acceptance pending. |
 | 15 Install/upgrade | Fresh test ZIP provisions runtime; existing-site CLI provisioning added; production upgrade/rollback acceptance pending. |
 | 16 Continuous voice | Optional bounded prior-two-turn text context in browser; full-duplex continuous streaming and interruption acceptance remain pending. |
-| 17 Complete acceptance | v0.1.69 offline CI passed; v0.1.69 CI, v15/v16 installs, browser/provider and sandbox tests pending. |
+| 17 Complete acceptance | v0.1.70 offline CI passed; v0.1.70 CI, v15/v16 installs, browser/provider and sandbox tests pending. |
 
 Existing installed sites, during authorized maintenance after backup, may provision/check the pinned runtime with one command:
 

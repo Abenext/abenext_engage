@@ -11,11 +11,17 @@ ARM="ARM_ONE_FICTIONAL_AI_CHAT"
 
 
 def prepare(session_label,language,question,source,history,model):
+    if model not in MODELS:
+        raise ValueError("Unsupported model")
+    return prepare_selected(session_label,language,question,source,history,model)
+
+
+def prepare_selected(session_label,language,question,source,history,model):
     session_label,language,question=validate_query(session_label,language,question)
     if not re.fullmatch(r"TEST-AI-[a-f0-9]{32}",session_label):
         raise ValueError("Invalid AI session label")
-    if model not in MODELS:
-        raise ValueError("Unsupported model")
+    if not isinstance(model,str) or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_./:-]{0,119}",model):
+        raise ValueError("Unsupported model identifier")
     clean=validate_knowledge({k:source.get(k) for k in ("title","source_type","language","question","content","status")})
     if clean["status"]!="Ready for Preview" or (language!="English + Urdu" and clean["language"] not in (language,"English + Urdu")):
         raise ValueError("Review source or select matching language")

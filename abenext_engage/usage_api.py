@@ -15,8 +15,10 @@ def review_allowed():
 @frappe.whitelist(methods=["GET"])
 def report(start=None,end=None):
     require_admin()
-    if not review_allowed():
-        return {"available":False,"reason":"Isolated usage review is locked on this site","commercial_enabled":False}
+    isolated=review_allowed()
+    from abenext_engage.chat_test_api import site_chat_enabled
+    if not isolated and not site_chat_enabled():
+        return {"available":False,"reason":"Authorized preview usage review is locked on this site","commercial_enabled":False}
     from frappe.utils import nowdate,get_system_timezone
     if start is None and end is None:
         end=nowdate()
@@ -32,11 +34,11 @@ def report(start=None,end=None):
         return {"available":False,"reason":"Conversation schema requires targeted update","commercial_enabled":False}
     filters=[["creation",">=",lower],["creation","<",upper]]
     calls=frappe.get_all("ABX Engage Call Log",fields=["metrics_json"],filters=filters,
-                         order_by="creation asc, name asc",limit_page_length=MAX_RECORDS+1)
+                         order_by="creation asc, name asc",limit_page_length=MAX_RECORDS+1) if isolated else []
     chats=frappe.get_all("ABX Engage Conversation",fields=["usage_json"],filters=filters+[["mode","=","AI test"]],
                          order_by="creation asc, name asc",limit_page_length=MAX_RECORDS+1)
     return {**aggregate(calls,chats),"start":start,"end":end,"timezone":get_system_timezone(),
-            "mode":"Observed test records only","actual_charges":None,"commercial_enabled":False}
+            "mode":"Observed test records only" if isolated else "Site-authorized fictional chat usage only","voice_scope":isolated,"actual_charges":None,"commercial_enabled":False}
 
 
 @frappe.whitelist(methods=["POST"])

@@ -23,12 +23,12 @@
       if(!data.available){status.textContent=data.reason;return;}
       status.textContent=data.start+" to "+data.end+" · "+data.timezone+" · Partial usage evidence, not billing totals";
       for(const [label,value] of [
-        ["Recorded voice minutes",data.voice_minutes],["Calls with duration",data.duration_records+" / "+data.call_records],
+        ...(data.voice_scope===false?[]:[["Recorded voice minutes",data.voice_minutes],["Calls with duration",data.duration_records+" / "+data.call_records],
         ["Telephone AI input tokens",data.call_input_tokens],["Telephone AI output tokens",data.call_output_tokens],
         ["Telephone logs with token evidence",data.call_usage_records+" / "+data.call_records],
         ["Observed telephone AI responses",data.call_reported_responses],
         ["Responses missing usage (known)",data.call_missing_response_counts],
-        ["Call logs with unknown response count",data.call_unknown_response_records],
+        ["Call logs with unknown response count",data.call_unknown_response_records]]),
         ["Chat input tokens",data.chat_input_tokens],["Chat output tokens",data.chat_output_tokens],
         ["AI chats with token evidence",data.chat_usage_records+" / "+data.chat_records]])metric(root,label,value);
     }catch(_){if(token===request)status.textContent="Observed usage unavailable.";}

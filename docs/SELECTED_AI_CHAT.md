@@ -1,0 +1,5 @@
+# Selected AI Chat preview v0.1.70
+
+Existing /engage_chat AI Chat Connection form supports saved OpenAI, Anthropic Claude, Ollama and Custom AI text agents, with reviewed knowledge and at most three persisted fictional exchanges. Site operator must explicitly authorize integer site flags abenext_engage_site_voice_preview and abenext_engage_site_chat_preview; actual provider charges and retention apply. Local gateway restrictions remain unchanged. No customer data. Same protected POST, Administrator, shared runtime and 60-second cooldown; no automatic retries or tools. Existing isolated operator-armed mode remains available.
+
+Conversation labels are bound server-side to agent identity, revision, provider and model. Changing agent settings creates a separate history namespace. Reviewed source revision changes require a new conversation. Only local test token evidence is counted; unknown usage remains unknown. On a site with selected chat enabled but no isolated usage permission, the existing usage report omits telephone metrics. No live billing, customer onboarding or telephone activation. Browser, provider and grounding acceptance still required.

@@ -64,11 +64,13 @@ def disarm(confirmation=None):
 @frappe.whitelist(methods=["GET"])
 def capability():
     require_schema()
-    if not permitted():
-        return {"enabled":False,"ready":False,"sources":[]}
+    isolated=permitted()
+    agents=selected_agents() if site_chat_enabled() else []
+    if not isolated and not agents:
+        return {"enabled":False,"ready":False,"sources":[],"agents":[]}
     sources=frappe.get_all(KNOW,filters={"status":"Ready for Preview"},fields=["name","title","language"],
                            order_by="modified desc, name asc",limit_page_length=101)
-    return {"enabled":True,"ready":armed() and key_status()["configured"],"sources":[dict(r) for r in sources[:100]],
+    return {"enabled":True,"ready":isolated and armed() and key_status()["configured"],"isolated":isolated,"agents":agents,"sources":[dict(r) for r in sources[:100]],
             "truncated":len(sources)>100}
 
 
@@ -120,3 +122,79 @@ def ask(session_label,language,question,source_id,confirmation=None):
             frappe.db.rollback()
             return {"verified":False,"reason":"Result not confirmed; inspect history and provider charges before rearming"}
     return {"verified":True,"exchange":row(doc,CF+EXTRA),"grounding_verified":False}
+
+
+SELECTED_PROVIDERS=("OpenAI","Anthropic Claude","Ollama","Custom AI Provider")
+
+def site_chat_enabled():
+    from abenext_engage.common_voice_api import site_enabled
+    flag=frappe.conf.get("abenext_engage_site_chat_preview")
+    return site_enabled() and type(flag) is int and flag==1
+
+def selected_profile(agent):
+    from abenext_engage.common_voice_api import selected
+    from abenext_engage.ai_profile_api import load,gate as profile_gate
+    from abenext_engage.selected_chat_policy import profile_payload
+    doc,settings=selected(agent)
+    provider=settings["ai_provider"]
+    if provider not in SELECTED_PROVIDERS:
+        raise ValueError("Selected provider text adapter unavailable")
+    profile_gate()
+    profile=load(provider)
+    return doc,profile_payload(provider,profile,frappe.conf.get("abenext_engage_local_ai_gateways") or {})
+
+def selected_agents():
+    from abenext_engage.agent_api import DT
+    rows=frappe.get_all(DT,filters={"status":"Draft","ai_provider":["in",SELECTED_PROVIDERS]},fields=["name","agent_name","ai_provider","language"],order_by="modified desc",limit_page_length=100)
+    result=[]
+    for item in rows:
+        try:
+            doc,config=selected_profile(item.name)
+            result.append(dict(item))
+        except Exception:
+            continue
+    return result
+
+@frappe.whitelist(methods=["POST"])
+def ask_selected(agent,session_label,language,question,source_id,confirmation=None):
+    require_schema()
+    from abenext_engage.gemini_setup import protected_post
+    from abenext_engage.common_voice_api import runtime,cooldown_ready,cooldown_path
+    from abenext_engage.provider_credentials import store_cipher
+    from abenext_engage.chat_test_policy import prepare_selected
+    from abenext_engage.selected_chat_policy import bound_session
+    if not site_chat_enabled() or not protected_post() or confirmation!="AUTHORIZE_SELECTED_AGENT_CHAT":
+        frappe.throw("Protected fictional chat authorization required",frappe.PermissionError)
+    if not valid_id(source_id) or not valid_id(agent):
+        frappe.throw("Select a saved agent and reviewed source")
+    with attempt_lock(private_dir()):
+        if not cooldown_ready():
+            return {"verified":False,"reason":"Site preview cooldown active; wait 60 seconds before another request."}
+        try:
+            doc,config=selected_profile(agent)
+            if language!=doc.language:
+                raise ValueError("Use selected agent language")
+            source=frappe.db.get_value(KNOW,source_id,KF,as_dict=True)
+            if not source:raise ValueError("Source unavailable")
+            label=bound_session(session_label,agent,config["provider"],config["model"],str(doc.modified))
+            history=frappe.get_all(CONV,filters={"session_label":label,"mode":MODE},fields=CF+EXTRA,order_by="turn_number asc, name asc",limit_page_length=MAX_TURNS)
+            payload=prepare_selected(label,language,question,source,history,config["model"])
+            script=Path(frappe.get_app_path("abenext_engage")).parent/"media/selected_chat.py"
+            if not runtime().is_file() or not script.is_file():
+                raise ValueError("Private runtime unavailable")
+        except Exception:
+            return {"verified":False,"reason":"Agent, source, session or runtime validation failed. Start a new conversation if settings changed."}
+        store_cipher(cooldown_path(),str(time.time()))
+        try:
+            result=subprocess.run([str(runtime()),str(script)],input=json.dumps({"config":config,"payload":payload,"instructions":str(doc.instructions or "")[:4000]},ensure_ascii=False),text=True,stdout=subprocess.PIPE,stderr=subprocess.DEVNULL,timeout=35,check=True)
+            data=json.loads(result.stdout)
+            if data.get("verified") is not True:raise ValueError("Unconfirmed response")
+            answer=answer_text(data["answer"])
+            record=frappe.get_doc({"doctype":CONV,"session_label":label,"language":language,"question":payload["question"],"answer":answer,"match_status":"AI assisted","knowledge_source":source_id,"source_title":source.title,"source_modified":str(source.modified),"mode":MODE,"ai_model":config["model"],"turn_number":len(history)+1,"usage_json":json.dumps(token_pair(data.get("usage")))})
+            record.flags.engage_ai_exchange=True
+            record.insert(ignore_permissions=True)
+            frappe.db.commit()
+        except Exception:
+            frappe.db.rollback()
+            return {"verified":False,"reason":"Result not confirmed. Inspect Conversation History and provider charges before retrying."}
+    return {"verified":True,"exchange":row(record,CF+EXTRA),"grounding_verified":False}
