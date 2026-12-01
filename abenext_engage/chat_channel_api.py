@@ -47,7 +47,7 @@ def links(data):
 @frappe.whitelist(methods=["GET"])
 def capability():
     require_schema()
-    state={"enabled":enabled(),"channels":[{"id":key,"label":label} for key,label in CHANNELS.items()],"live_enabled":False,"agents":[],"sources":[]}
+    state={"enabled":enabled(),"channels":[{"id":key,"label":label} for key,label in CHANNELS.items()],"live_enabled":False,"parallel_ai_preview":parallel_enabled(),"agents":[],"sources":[]}
     if state["enabled"]:
         state["agents"]=[dict(r) for r in frappe.get_all(AGENT,filters={"status":"Draft","ai_provider":["!=",""]},fields=["name","agent_name","ai_provider","language"],order_by="modified desc, name asc",limit_page_length=100)]
         state["sources"]=[dict(r) for r in frappe.get_all(KNOW,filters={"status":"Ready for Preview"},fields=["name","title","language"],order_by="modified desc, name asc",limit_page_length=100)]
@@ -161,3 +161,70 @@ def preview_exchange(channel,peer,event,question,expected_revision,confirmation=
     except Exception:
         frappe.db.rollback()
         return {"saved":False,"reason":"Exchange not confirmed. Check the saved channel, fictional IDs and Conversation History before retrying."}
+
+
+def parallel_enabled():
+    flag=frappe.conf.get("abenext_engage_parallel_chat_preview")
+    return enabled() and type(flag) is int and flag==1
+
+@frappe.whitelist(methods=["POST"])
+def preview_ai(channel,peer,event,question,expected_revision,confirmation=None):
+    """Explicitly authorized fictional AI exchanges; no external messaging dispatch."""
+    gate()
+    if not parallel_enabled() or not protected_post() or confirmation!="AUTHORIZE_FICTIONAL_CHANNEL_AI":
+        frappe.throw("Protected parallel AI preview authorization required",frappe.PermissionError)
+    import subprocess
+    from pathlib import Path
+    from abenext_engage.channel_intake import fictional_event,exchange_identity,exchange_lock
+    from abenext_engage.channel_budget import provider_slot,reserve
+    from abenext_engage.chat_test_api import selected_profile,EXTRA
+    from abenext_engage.common_voice_api import runtime
+    from abenext_engage.chat_test_policy import prepare_selected,answer_text,MODE,MAX_TURNS
+    from abenext_engage.e4_api import CONV,CF,row
+    from abenext_engage.usage_policy import token_pair
+    try:
+        incoming=fictional_event(peer,event,question)
+        data,revision=load(channel)
+        if revision!=expected_revision:
+            raise ValueError("Configuration changed")
+        secret=hashlib.sha256(("engage-channel-preview:"+frappe.conf.get("encryption_key")).encode()).digest()
+        namespace,name=exchange_identity(secret,channel,data["account"] or "website",incoming,revision)
+        private=private_dir()
+        with exchange_lock(private,namespace):
+            current,current_revision=load(channel)
+            if current_revision!=revision:
+                raise ValueError("Configuration changed")
+            agent,source=links(current)
+            doc,config=selected_profile(current["agent"])
+            label="TEST-AI-"+hashlib.sha256(json.dumps([namespace,str(doc.modified),config["provider"],config["model"]],separators=(",",":")).encode()).hexdigest()[:32]
+            existing=frappe.db.get_value(CONV,name,CF+EXTRA,as_dict=True)
+            if existing:
+                if existing.session_label!=label or existing.question!=incoming["text"] or existing.mode!=MODE:
+                    raise ValueError("Event identity conflict")
+                return {"saved":True,"duplicate":True,"exchange":row(existing,CF+EXTRA),"external_dispatches":0,"ai_generated":True}
+            history=frappe.get_all(CONV,filters={"session_label":label,"mode":MODE},fields=CF+EXTRA,order_by="turn_number asc, name asc",limit_page_length=MAX_TURNS)
+            payload=prepare_selected(label,agent.language,incoming["text"],source,history,config["model"])
+            script=Path(frappe.get_app_path("abenext_engage")).parent/"media/selected_chat.py"
+            if not runtime().is_file() or not script.is_file():
+                raise ValueError("Private runtime unavailable")
+            with provider_slot(private):
+                # Persist the reservation before the external request. Uncertain attempts are never retried.
+                from abenext_engage.provider_credentials import read_cipher,store_cipher
+                reserve(private,name,read_cipher,store_cipher)
+                completed=subprocess.run([str(runtime()),str(script)],input=json.dumps({"config":config,"payload":payload,"instructions":str(doc.instructions or "")[:4000]},ensure_ascii=False),text=True,stdout=subprocess.PIPE,stderr=subprocess.DEVNULL,timeout=35,check=True)
+                result=json.loads(completed.stdout)
+                if result.get("verified") is not True:
+                    raise ValueError("Provider result unconfirmed")
+                answer=answer_text(result["answer"])
+                if load(channel)[1]!=revision:
+                    raise ValueError("Configuration changed during request")
+                record=frappe.get_doc({"doctype":CONV,"session_label":label,"language":agent.language,"question":payload["question"],"answer":answer,"match_status":"AI assisted","knowledge_source":source["name"],"source_title":source["title"],"source_modified":str(source["modified"]),"mode":MODE,"ai_model":config["model"],"turn_number":len(history)+1,"usage_json":json.dumps(token_pair(result.get("usage")))})
+                record.flags.engage_ai_exchange=True
+                record.insert(ignore_permissions=True,set_name=name)
+                if record.name!=name:
+                    raise RuntimeError("Exchange identity mismatch")
+                frappe.db.commit()
+                return {"saved":True,"duplicate":False,"exchange":row(record,CF+EXTRA),"external_dispatches":0,"ai_generated":True,"grounding_verified":False}
+    except Exception:
+        frappe.db.rollback()
+        return {"saved":False,"reason":"AI exchange not confirmed. Check route, session limit, preview budget and charges. Do not reuse an uncertain event or automatically retry."}

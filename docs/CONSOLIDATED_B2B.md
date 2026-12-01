@@ -31,3 +31,5 @@ Existing runtime is verified, not replaced. If a new install fails, inspect the 
 Owner-requested messaging extension: v0.1.71 adds five channel configuration drafts and offline routing in existing AI Chat. Actual external channel adapters, signatures, replay persistence, concurrent queues, delivery acceptance and public widget remain pending. Existing commercial gates unchanged.
 
 v0.1.72: signed Meta/Telegram message normalization implemented as pure policy, plus durable administrator-only fictional channel exchanges and idempotent event identities. HTTP ingress, actual provider AI dispatch/outbox, public widget and acceptance remain pending.
+
+v0.1.73: bounded parallel fictional AI replies across channel routes (two slots, three turns per conversation, at most eight attempted requests per UTC day and 24 total before operator review). No external dispatch, real customer sessions or commercial meter. Actual concurrency and provider acceptance pending.
