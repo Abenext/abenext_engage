@@ -81,3 +81,6 @@
 
 - v0.1.27 offline CI and package passed (run 46703247806).
 - v0.1.28: persisted isolated simulation execution queue, deterministic follow-up/rule identity, due batch, manual outcomes, bounded retries/cancel, source revision guard, disabled-by-default scheduler hook, execution monitor. No actual dispatch, scheduler enablement or server execution. New schema and route; DB/worker/HTTP tests pending.
+
+- v0.1.28 offline CI and package passed (run 46704275161).
+- v0.1.29: browser TXT import, isolated private bounded PDF/DOCX/TXT draft extraction, reviewed source selection and isolated one-arm-per-request Realtime text generation, same-session bounded history, existing Conversation schema extension. No actual provider request or binary upload, commercial chat or OCR. Real parser/runtime/DB/HTTP tests pending.

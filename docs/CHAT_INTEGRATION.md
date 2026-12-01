@@ -1,0 +1,14 @@
+# Phase 8 — document preparation and isolated AI chat (v0.1.29)
+
+Existing Knowledge Base remains plain text; TXT file import into a new Draft occurs locally in the browser, no binary upload. Review and save, explicitly mark Ready for Preview. PDF/DOCX/TXT private operator extraction on separate isolated Frappe-only test site, E1 disabled. Files limited to 2 MiB, output 12,000 characters, PDF maximum 30 text pages; no scanned PDFs, OCR, encrypted PDFs, DOCX media or external relationships. Parser subprocess CPU/address-space/time limits; not an untrusted-file sandbox. Only operator-created fictional files. No raw file storage in DB. Extraction does not guarantee layout/order or exact Urdu extraction; human review required. Install parser only into existing private test runtime using media/document-requirements.txt after reviewing dependency. Never install on shared site. Place TEST-example.pdf in site private/engage-document-import (0700 directory, 0600 file). CLI:
+
+    bench --site "$SITE" execute abenext_engage.document_import.import_draft --kwargs '{"filename":"TEST-example.pdf","title":"Fictional source","language":"English","confirmation":"ISOLATED_EMPTY_TEST_SITE"}'
+
+Confirmation is the existing isolated-site guard phrase; importer does not require empty existing records. Original stays private; operator reviews/removes it under approved retention. No automatic OCR or file deletion.
+
+AI Chat Test uses saved Realtime model, explicit selected Ready source (not vector search), same label/source revision/language/model previous turns, at most three total exchanges, one authorization per request. Each new provider session replays bounded prior Q/A as untrusted context. No external tools or channels. Output may hallucinate; citation is selected source provenance, not verified factual grounding. Existing offline chat unchanged. Requires isolated site, provider test flag, E1 disabled, dedicated private key/venv as AI_TEST.md, integer chat test flag 1 and operator budget approval.
+
+    bench --site "$SITE" set-config abenext_engage_chat_test 1 --parse
+    bench --site "$SITE" execute abenext_engage.chat_test_api.arm --kwargs '{"confirmation":"ARM_ONE_FICTIONAL_AI_CHAT"}'
+
+Open Chat, choose reviewed fictional source and language, consent, send. Copy generated test label for continuing after rearming and reloading. Use same source/revision/language/model. No automatic retry; reconcile charges and inspect history after uncertainty. AI exchanges stored in existing immutable Conversation DocType with AI test mode/model/turn metadata. No new schema; reload changed conversation DocType. Disable flag and disarm when done. Commercial chat, autonomous document ingestion, vector index, OCR, customer memory and production use not implemented. Actual PDF parser, Frappe, HTTP and live provider testing pending. No external AI calls made during development.

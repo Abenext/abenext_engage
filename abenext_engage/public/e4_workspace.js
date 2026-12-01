@@ -35,6 +35,7 @@
     const fields={title:id("e4-title"),source_type:id("e4-type"),language:id("e4-language"),question:id("e4-question"),content:id("e4-content"),status:id("e4-source-status")};
     function sync(){
       const faq=fields.source_type.value==="FAQ";
+      id("e4-import-wrap").hidden=faq||Boolean(selected);id("e4-import").disabled=faq||Boolean(selected)||busy;
       id("e4-question-wrap").hidden=!faq;fields.question.disabled=!faq;fields.question.required=faq;
       fields.content.maxLength=faq?2000:12000;
       id("e4-content-label").textContent=faq?"FAQ answer *":"Document text *";
@@ -51,11 +52,23 @@
     }
     function open(record=null){
       if(!loaded||!csrf||busy)return;
-      selected=record;form.reset();
+      selected=record;form.reset();id("e4-import-status").textContent="";
       if(record)Object.keys(fields).forEach(k=>{fields[k].value=record[k]??"";});
       id("e4-form-title").textContent=record?"Edit knowledge":"New knowledge";id("e4-message").textContent="";sync();dialog.showModal();
     }
     fields.source_type.addEventListener("change",sync);
+    id("e4-import").addEventListener("change",async()=>{
+      const file=id("e4-import").files[0],message=id("e4-import-status");
+      if(!file||selected||busy||fields.source_type.value!=="Document Text")return;
+      if(!/\.txt$/i.test(file.name)||file.size>48000){message.textContent="Select a UTF-8 TXT file up to 48 KB.";return;}
+      try{
+        const value=new TextDecoder("utf-8",{fatal:true}).decode(await file.arrayBuffer()).trim();
+        if(!value||value.length>12000||/[<>\u0000]/.test(value))throw Error("Invalid text");
+        if(!dialog.open||selected||busy||fields.source_type.value!=="Document Text")return;
+        fields.content.value=value;fields.status.value="Draft";message.textContent="Text loaded locally. Review before saving the draft.";
+      }catch(_){message.textContent="File is not accepted plain text. Review or split it.";}
+      finally{id("e4-import").value="";}
+    });
     id("e4-new").addEventListener("click",()=>open());
     id("e4-search").addEventListener("input",render);id("e4-type-filter").addEventListener("change",render);
     dialog.addEventListener("cancel",e=>{if(busy)e.preventDefault();});
@@ -99,7 +112,7 @@
     const matches=rows.filter(r=>[r.session_label,r.question,r.source_title,r.match_status].some(v=>String(v||"").toLowerCase().includes(query)));
     id("e4-rows").replaceChildren();
     matches.forEach(r=>appendRow([r.session_label,r.question,r.match_status,r.source_title,r.creation],"View",()=>{
-      id("e4-history-meta").textContent=r.session_label+" · "+r.language+" · "+r.match_status+" · "+r.creation;
+      id("e4-history-meta").textContent=r.session_label+" · "+r.language+" · "+r.mode+" · "+r.match_status+" · "+r.creation;
       id("e4-question-view").textContent=r.question;id("e4-answer-view").textContent=r.answer;id("e4-source-view").textContent=sourceLabel(r);dialog.showModal();
     }));
     if(!matches.length)empty(6,loaded?"No matching exchanges.":"History unavailable.");

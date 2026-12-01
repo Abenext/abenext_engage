@@ -16,7 +16,7 @@ REPORTS = (
     ("followups", "ABX Engage Follow Up", "status", ("Pending", "Completed", "Cancelled")),
     ("rules", "ABX Engage Automation Rule", "status", ("Draft", "Paused")),
     ("knowledge", "ABX Engage Knowledge", "status", ("Draft", "Ready for Preview", "Archived")),
-    ("chat", "ABX Engage Conversation", "match_status", ("FAQ match", "Document excerpt", "No match", "Ambiguous FAQ")),
+    ("chat", "ABX Engage Conversation", "match_status", ("FAQ match", "Document excerpt", "No match", "Ambiguous FAQ", "AI assisted")),
 )
 
 

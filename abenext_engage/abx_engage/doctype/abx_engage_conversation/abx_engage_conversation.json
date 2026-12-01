@@ -14,7 +14,9 @@
     "knowledge_source",
     "source_title",
     "source_modified",
-    "mode"
+    "mode",
+    "ai_model",
+    "turn_number"
   ],
   "fields": [
     {
@@ -42,7 +44,7 @@
     },
     {
       "fieldname": "answer",
-      "label": "Offline Response",
+      "label": "Response",
       "fieldtype": "Long Text",
       "reqd": 1,
       "read_only": 1
@@ -51,7 +53,7 @@
       "fieldname": "match_status",
       "label": "Match Status",
       "fieldtype": "Select",
-      "options": "FAQ match\nDocument excerpt\nNo match\nAmbiguous FAQ",
+      "options": "FAQ match\nDocument excerpt\nNo match\nAmbiguous FAQ\nAI assisted",
       "read_only": 1,
       "in_list_view": 1
     },
@@ -78,8 +80,20 @@
       "fieldname": "mode",
       "label": "Mode",
       "fieldtype": "Select",
-      "options": "Offline retrieval",
+      "options": "Offline retrieval\nAI test",
       "default": "Offline retrieval",
+      "read_only": 1
+    },
+    {
+      "fieldname": "ai_model",
+      "label": "AI Model",
+      "fieldtype": "Data",
+      "read_only": 1
+    },
+    {
+      "fieldname": "turn_number",
+      "label": "AI Test Turn",
+      "fieldtype": "Int",
       "read_only": 1
     }
   ],
