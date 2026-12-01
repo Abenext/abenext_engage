@@ -7,14 +7,14 @@ from unittest.mock import Mock, patch
 
 
 class PreviewTests(unittest.TestCase):
-    def load_route(self, user="Administrator", apps=None, flag=1):
+    def load_route(self, user="Administrator", apps=None, flag=1, site="engage-test.local"):
         frappe = types.ModuleType("frappe")
         frappe.session = types.SimpleNamespace(user=user)
         frappe.sessions = types.SimpleNamespace(get_csrf_token=Mock(return_value="test-csrf"))
         frappe.conf = {"abenext_engage_e1_test": flag}
         frappe.get_installed_apps = Mock(return_value=apps or ["frappe", "abenext_engage", "erpnext"])
         frappe.get_all = Mock(return_value=[{"status": "Completed"}])
-        frappe.local = types.SimpleNamespace(flags=types.SimpleNamespace())
+        frappe.local = types.SimpleNamespace(site=site, flags=types.SimpleNamespace())
         frappe.Redirect = type("Redirect", (Exception,), {})
         frappe.PermissionError = PermissionError
         frappe.throw = Mock(side_effect=PermissionError)
@@ -58,3 +58,10 @@ class PreviewTests(unittest.TestCase):
                 self.assertEqual(module.no_cache, 1)
                 with self.assertRaises(frappe.Redirect):
                     module.get_context(types.SimpleNamespace())
+
+    def test_named_production_site_never_exposes_test_evidence(self):
+        route, frappe = self.load_route(apps=["frappe", "abenext_engage"], site="abenext.com")
+        ctx = route.get_context(types.SimpleNamespace())
+        self.assertFalse(ctx.test_enabled)
+        self.assertEqual(ctx.attempts, [])
+        frappe.get_all.assert_not_called()
