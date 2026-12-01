@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Abenext Engage | Real voice proof</title>
-<link rel="stylesheet" href="/assets/abenext_engage/engage.css?v=0.1.5">
+<link rel="stylesheet" href="/assets/abenext_engage/engage.css?v=0.1.7">
 </head>
 <body>
 <svg class="symbol-library" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
@@ -68,7 +68,19 @@
 <button type="button" class="action secondary" disabled title="Private evidence is not available in this preview">{{ icon('file') }} View Logs {{ icon('lock','action-lock') }}</button>
 <button type="button" class="action primary" disabled title="Live voice requires isolated E1 setup">{{ icon('mic') }} Test Voice {{ icon('lock','action-lock') }}</button>
 </section>
-<footer class="page-footer"><span>Abenext Engage · v0.1.5</span><span>Planned controls are locked until the applicable milestone is approved.</span></footer>
+<details class="setup-guide" id="setup-guide">
+<summary><span class="guide-icon">{{ icon('list') }}</span><span class="guide-title"><strong>E1 setup &amp; testing guide</strong><small>See the exact next steps and acceptance requirements</small></span>{{ icon('arrow','guide-arrow') }}</summary>
+<div class="guide-body">
+<ol class="guide-steps">
+<li><strong>Prepare an isolated Frappe-only test site</strong><p>Keep this dashboard at abenext.com/engage. Use a separate isolated environment for the authorized live proof.</p></li>
+<li><strong>Configure authorized providers</strong><p>Use the private configuration described in the E1 operator guide. Confirm carrier account, AI access, both numbers, consent, expiry and spend limits. Never paste credentials in this dashboard.</p></li>
+<li><strong>Run a no-dial connection check</strong><code>bench --site "$SITE" execute abenext_engage.proof.preflight</code><p>Run only on the isolated test site after configuration. This negotiates provider access without placing a call.</p></li>
+<li><strong>Perform the authorized single voice test</strong><p>After HTTPS media routing and provider checks, test English, Urdu, a fictional commitment with exact date/time/timezone, interruption and stop handling. Record observed quality and actual provider charges.</p></li>
+<li><strong>Review sanitized technical evidence</strong><code>bench --site "$SITE" execute abenext_engage.proof.review</code><p>Technical metrics do not certify language quality or cost. Obtain owner acceptance before starting Voice Studio or automation.</p></li>
+</ol>
+<p class="guide-note">{{ icon('lock') }} Setup instructions only. No provider calls, credential collection or acceptance changes occur from this panel.</p>
+</div></details>
+<footer class="page-footer"><span>Abenext Engage · v0.1.7</span><span>Planned controls are locked until the applicable milestone is approved.</span></footer>
 </main>
 </body>
 </html>

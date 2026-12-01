@@ -70,3 +70,16 @@ def preflight():
             text=True, timeout=60,
         )
         return json.loads(output)
+
+
+def review():
+    """Read technical metrics from the isolated proof record, never transcript or secrets."""
+    test_gate()
+    from abenext_engage.e1_review import summarize
+
+    rows = frappe.get_all(DT, fields=["status", "metrics_json"], limit=2)
+    if len(rows) > 1:
+        raise RuntimeError("Unexpected multiple attempts; reconcile before proceeding")
+    if not rows:
+        return {"evidence_available": False, "owner_acceptance": "pending"}
+    return summarize(rows[0].metrics_json)

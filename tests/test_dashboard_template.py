@@ -20,7 +20,7 @@ class DashboardTests(unittest.TestCase):
         self.assertEqual(html.count('type="button"'), 4)
         self.assertEqual(html.count(' disabled title='), 4)
         self.assertNotIn("Test environment</span>", html)
-        self.assertIn("engage.css?v=0.1.5", html)
+        self.assertIn("engage.css?v=0.1.7", html)
 
     def test_isolated_state_and_escaping(self):
         self.assertIn("Not started", self.render(True))
@@ -31,3 +31,11 @@ class DashboardTests(unittest.TestCase):
 
     def test_no_private_attempt_exposure_in_preview(self):
         self.assertNotIn("SECRET_MARKER", self.render(False, [{"status": "SECRET_MARKER"}]))
+
+    def test_setup_guide_is_read_only(self):
+        html = self.render()
+        self.assertIn('<details class="setup-guide"', html)
+        self.assertIn("abenext_engage.proof.review", html)
+        self.assertIn("Setup instructions only", html)
+        self.assertNotIn("<form", html)
+        self.assertNotIn("<script", html)

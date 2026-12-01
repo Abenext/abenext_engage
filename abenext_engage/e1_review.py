@@ -1,0 +1,47 @@
+"""Allowlisted technical evidence summary; never export provider IDs or transcripts."""
+import json
+import math
+import statistics
+
+from abenext_engage.e1_policy import TERMINAL
+
+
+def number(value, upper):
+    if type(value) not in (int, float) or not 0 <= value <= upper or not math.isfinite(value):
+        return None
+    return value
+
+
+def summarize(raw):
+    if not isinstance(raw, str) or len(raw) > 2_000_000:
+        return {"evidence_available": False, "owner_acceptance": "pending"}
+    try:
+        data = json.loads(raw)
+    except (ValueError, TypeError):
+        data = None
+    if not isinstance(data, dict):
+        return {"evidence_available": False, "owner_acceptance": "pending"}
+    status = data.get("carrier_status")
+    status = status if isinstance(status, str) and status in TERMINAL else "unknown"
+    latency = data.get("latency_ms")
+    samples = []
+    if isinstance(latency, list):
+        samples = [v for v in latency[:1000] if number(v, 300000) is not None]
+    duration = data.get("duration_seconds")
+    if isinstance(duration, str) and duration.isascii() and duration.isdecimal() and len(duration) <= 5:
+        duration = int(duration)
+    return {
+        "evidence_available": True,
+        "carrier_status": status,
+        "duration_seconds": number(duration, 3600),
+        "audio_frames": number(data.get("audio_frames"), 1_000_000),
+        "interruptions": number(data.get("interruptions"), 10000),
+        "latency_samples": len(samples),
+        "median_server_turn_ms": statistics.median(samples) if samples else None,
+        "stop_requested": data.get("stop_requested") is True,
+        "runtime_error_reported": bool(data.get("error")),
+        "cost_validation": "manual_reconciliation_required",
+        "bilingual_quality": "manual_review_required",
+        "commitment_accuracy": "manual_review_required",
+        "owner_acceptance": "pending",
+    }
