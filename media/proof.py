@@ -14,7 +14,7 @@ from urllib.parse import urlencode, urlsplit
 from xml.etree.ElementTree import Element, SubElement, tostring
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from abenext_engage.e1_policy import TERMINAL, load_config
+from abenext_engage.e1_policy import TERMINAL, load_config, validate_config
 
 STOP = re.compile(r"\s*(stop|please stop|end call|hang up|stop the call|بس|بند کریں|کال بند کریں)[.!؟۔\s]*", re.I)
 
@@ -41,13 +41,43 @@ def session(c):
 
 
 def authorized_start(start, c, sid, nonce):
-    return bool(start and sid and start.get("callSid") == sid
+    if not isinstance(start, dict):
+        return False
+    params = start.get("customParameters")
+    fmt = start.get("mediaFormat")
+    return bool(sid and nonce and isinstance(params, dict) and isinstance(fmt, dict)
+                and start.get("callSid") == sid
                 and start.get("accountSid") == c["account_sid"]
-                and start.get("customParameters", {}).get("proof") == nonce
-                and start.get("mediaFormat", {}).get("encoding") == "audio/x-mulaw"
-                and start.get("mediaFormat", {}).get("sampleRate") == 8000
-                and start.get("mediaFormat", {}).get("channels") == 1
-                and start.get("streamSid"))
+                and params.get("proof") == nonce
+                and fmt.get("encoding") == "audio/x-mulaw"
+                and fmt.get("sampleRate") == 8000
+                and fmt.get("channels") == 1
+                and isinstance(start.get("streamSid"), str) and start["streamSid"])
+
+
+class StreamGate:
+    """Single-use stream claim. All calls occur on the same event loop."""
+    def __init__(self, c, nonce, validator):
+        self.config = c
+        self.nonce = nonce
+        self.validator = validator
+        self.claimed = False
+
+    def handshake(self, signature):
+        if self.claimed or not signature:
+            return False
+        external = self.config["public_base"] + "/engage-e1/media"
+        try:
+            return any(self.validator.validate(url, {}, signature)
+                       for url in (external, external.replace("https://", "wss://", 1)))
+        except Exception:
+            return False
+
+    def claim(self, start, sid):
+        if self.claimed or not authorized_start(start, self.config, sid, self.nonce):
+            return False
+        self.claimed = True
+        return True
 
 
 def write_evidence(path, data):
@@ -119,7 +149,7 @@ async def run(c, result):
             "interruptions": 0, "usage": [], "transcript": [], "recording": False,
             "model": c["model"], "cost_reconciled": False}
     sid_ready, finished = asyncio.Event(), asyncio.Event()
-    used = False
+    gate = StreamGate(c, nonce, validator)
 
     def save():
         write_evidence(result, data)
@@ -128,11 +158,7 @@ async def run(c, result):
         return PlainTextResponse("engage-e1-ready")
 
     async def handler(ws):
-        nonlocal used
-        external = c["public_base"] + "/engage-e1/media"
-        sig = ws.headers.get("x-twilio-signature", "")
-        urls = (external, external.replace("https://", "wss://", 1))
-        if used or not sig or not any(validator.validate(url, {}, sig) for url in urls):
+        if not gate.handshake(ws.headers.get("x-twilio-signature", "")):
             await ws.close(code=1008)
             return
         await ws.accept()
@@ -145,10 +171,10 @@ async def run(c, result):
                     start = msg["start"]
                     break
             await asyncio.wait_for(sid_ready.wait(), 15)
-            if used or not authorized_start(start, c, data.get("call_sid"), nonce):
+            if not gate.claim(start, data.get("call_sid")):
                 await ws.close(code=1008)
                 return
-            used = claimed = True
+            claimed = True
             stream = start["streamSid"]
             speech_end = None
             playing = None
@@ -282,6 +308,7 @@ async def run(c, result):
             raise RuntimeError("Carrier account inactive")
         async with ai_connection(c) as ai:
             await configure(ai, c)
+        validate_config(c)  # Authorization may have expired during provider preflight.
         data["dial_requested"] = True
         save()
         call = await asyncio.to_thread(client.calls.create, to=c["to_number"], from_=c["from_number"],

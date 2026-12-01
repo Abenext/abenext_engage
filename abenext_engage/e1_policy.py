@@ -2,6 +2,9 @@
 import datetime as dt
 import json
 import os
+import stat
+import fcntl
+from contextlib import contextmanager
 import re
 from pathlib import Path
 from urllib.parse import urlsplit
@@ -45,9 +48,25 @@ def validate_config(c, now=None):
 
 def load_config(path):
     p = Path(path)
-    fd = os.open(p, os.O_RDONLY | os.O_NOFOLLOW)
+    fd = os.open(p, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
     with os.fdopen(fd, "r") as f:
         st = os.fstat(f.fileno())
-        if st.st_mode & 0o077 or st.st_uid != os.getuid():
+        if not stat.S_ISREG(st.st_mode) or st.st_mode & 0o077 or st.st_uid != os.getuid() or st.st_size > 65536:
             raise ValueError("Protected config required (0600)")
         return validate_config(json.load(f))
+
+
+@contextmanager
+def attempt_lock(private):
+    """One process per test site; never unlink a live lock file."""
+    fd = os.open(Path(private) / "engage-e1.lock",
+                 os.O_CREAT | os.O_RDWR | os.O_NOFOLLOW | os.O_NONBLOCK, 0o600)
+    with os.fdopen(fd, "a") as lock:
+        st = os.fstat(lock.fileno())
+        if not stat.S_ISREG(st.st_mode) or st.st_uid != os.getuid() or st.st_mode & 0o077:
+            raise RuntimeError("Unsafe E1 lock")
+        try:
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            raise RuntimeError("Another E1 operation is active") from None
+        yield

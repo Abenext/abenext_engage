@@ -1,7 +1,7 @@
 # Engage milestone tracker
 
 - Frozen scope: Engage handoff v1.1. Master reference: abenext-platform commit b4ae956e2ff946ca5a145ce2be4edde2efa1bcb8.
-- E1: In development, v0.1.5. Private Frappe-only foundation, branded route, protected configuration, durable attempt, media bridge, offline unit tests and committed-source fresh installer added.
+- E1: In development, v0.1.6. Private Frappe-only foundation, branded route, protected configuration, durable attempt, media bridge, offline unit tests and committed-source fresh installer added.
 - Offline CI workflow and development ZIP artifact configured; results pending. No commercial release. Current runtime requires Python 3.11+; v15 Python 3.10 compatibility remains to be addressed.
 - Actual isolated v15/v16 install, HTTP permission verification, desktop/mobile screenshots, signed callback/replay integration tests, concurrency proof, installer failure recovery, real call, measured cost, bilingual/date/timezone and interruption/stop acceptance pending.
 - Current licensing v1 is not an Engage entitlement contract. No production bypass or guessed endpoints.
@@ -14,3 +14,6 @@
 - v0.1.4: add no-dial provider preflight and three offline tests covering non-generation, inactive account and rejected AI session. Provider credentials, real call, actual cost, isolated site and owner approval remain pending. E2/E3 not started.
 
 - v0.1.5: owner-selected design 3, responsive top navigation, original logo, local SVG icons, voice hero, compact provider cards, acceptance checklist and explicitly disabled future actions. Uses approved pink/navy palette instead of the mockup's blue primary. No change to E1 gate, provider actions, permissions or database. Render tests added; live desktop/mobile verification pending.
+
+- v0.1.5 GitHub Actions offline tests and development package build succeeded (run 46670013272). Live UI verification pending.
+- v0.1.6: single-use stream gate, fail-closed malformed/signature checks, shared process lock, private file-type validation and authorization expiry recheck before dialing. Seven additional offline tests using synthetic validator and local filesystem; actual Twilio signature/proxy integration and live call remain pending. No changes to mixed-site UI permissions or E1 acceptance gate.

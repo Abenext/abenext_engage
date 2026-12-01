@@ -1,13 +1,11 @@
 """Internal E1 only. CLI, not whitelisted."""
-import fcntl
 import json
-import os
 import subprocess
 from pathlib import Path
 
 import frappe
 
-from abenext_engage.e1_policy import evidence_status, test_allowed
+from abenext_engage.e1_policy import attempt_lock, evidence_status, test_allowed
 
 DT = "ABX Engage Call Log"
 
@@ -32,11 +30,9 @@ def run():
     test_gate()
     private = Path(frappe.get_site_path("private")).resolve()
     config = private / "engage-e1.json"
-    bench = Path(frappe.get_site_path()).resolve().parent.parent
-    media = bench / "apps/abenext_engage/media/proof.py"
+    media = Path(frappe.get_app_path("abenext_engage")).parent / "media/proof.py"
     python = private / "engage-e1-venv/bin/python"
-    with os.fdopen(os.open(private / "engage-e1.lock", os.O_CREAT | os.O_RDWR | os.O_NOFOLLOW, 0o600), "a") as lock:
-        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    with attempt_lock(private):
         if frappe.db.count(DT):
             raise RuntimeError("E1 attempt already exists; reconcile carrier outcome; no redial")
         subprocess.run([str(python), str(media), "--check", str(config)], check=True, timeout=15)
@@ -68,8 +64,7 @@ def preflight():
     private = Path(frappe.get_site_path("private")).resolve()
     media = Path(frappe.get_app_path("abenext_engage")).parent / "media/proof.py"
     python = private / "engage-e1-venv/bin/python"
-    with os.fdopen(os.open(private / "engage-e1.lock", os.O_CREAT | os.O_RDWR | os.O_NOFOLLOW, 0o600), "a") as lock:
-        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    with attempt_lock(private):
         output = subprocess.check_output(
             [str(python), str(media), "--preflight", str(private / "engage-e1.json")],
             text=True, timeout=60,
