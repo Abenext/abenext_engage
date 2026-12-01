@@ -66,7 +66,7 @@
     }
     const response = await fetch("/api/method/abenext_engage.provider_api."+method,opts);
     const result = await response.json();
-    if (!response.ok || result.exc || result.exception || !("message" in result)) throw Error("Request failed");
+    if (!response.ok || result.exc || result.exception || !("message" in result)) { const error=Error("Request failed"); error.httpStatus=response.status; throw error; }
     return result.message;
   }
   async function testApi(method,params={},post=false) {
@@ -137,7 +137,7 @@
     if (!matches.length) {
       const tr=document.createElement("tr"),td=document.createElement("td");td.colSpan=6;td.textContent=loaded?"No matching saved connections.":"Saved connections unavailable.";tr.append(td);list.append(tr);
     }
-    id("provider-list-status").textContent = loaded ? matches.length+" of "+rows.length+" saved drafts"+(truncated?" (latest 100 only)":"") : "Draft storage unavailable. Complete the targeted schema upgrade.";
+    id("provider-list-status").textContent = loaded ? matches.length+" of "+rows.length+" saved drafts"+(truncated?" (latest 100 only)":"") : "Saved connections could not be refreshed. Reload the page.";
   }
   async function deleteProvider(row) {
     if(busy||testing||!loaded||!csrf||row.status!=="Draft")return;
@@ -151,7 +151,13 @@
       rows=rows.filter(item=>item.name!==row.name);
       feedback.textContent="Provider connection deleted.";
       try{await refresh();}catch(_){loaded=false;feedback.textContent="Connection deleted. Reload to refresh the list.";}
-    }catch(_){loaded=false;feedback.textContent="Deletion not confirmed. Reload and check the list before retrying.";}
+    }catch(error){
+      const code=Number.isInteger(error.httpStatus)?" (HTTP "+error.httpStatus+")":"";
+      try{
+        await refresh();
+        feedback.textContent=rows.some(item=>item.name===row.name)?"Delete request failed"+code+". Connection remains saved.":"Delete request not confirmed"+code+". Connection is not in the refreshed list; verify before retrying.";
+      }catch(_){loaded=false;feedback.textContent="Delete request failed"+code+". Refresh unavailable; reload before retrying.";}
+    }
     finally{busy=false;render();updateFields();}
   }
   async function refresh() {

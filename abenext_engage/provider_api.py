@@ -61,7 +61,11 @@ def delete_provider(name, expected_modified, confirmation=None):
     from abenext_engage.provider_delete_policy import credentials_present
     private = private_dir()
     with attempt_lock(private):
-        doc = frappe.get_doc(DT, name, for_update=True)
+        # Lock the actual database row using the v15/v16 database API.
+        row = frappe.db.get_value(DT, name, ["status", "modified"], as_dict=True, for_update=True)
+        if not row:
+            return {"deleted": False, "reason": "Connection no longer exists. Refresh the list."}
+        doc = row
         if doc.status != "Draft" or str(doc.modified) != str(expected_modified):
             return {"deleted": False, "reason": "Connection changed or is not a draft. Refresh before deleting."}
         if credentials_present(private, name):
@@ -73,5 +77,28 @@ def delete_provider(name, expected_modified, confirmation=None):
         except frappe.LinkExistsError:
             frappe.db.rollback()
             return {"deleted": False, "reason": "Connection is linked to another record. Remove the link first."}
+        except frappe.ValidationError:
+            frappe.db.rollback()
+            return {"deleted": False, "reason": "Deletion blocked by document validation. Check linked records and stored credentials."}
         frappe.db.commit()
         return {"deleted": True, "name": name}
+
+
+@frappe.whitelist(methods=["GET"])
+def deletion_status(name):
+    """Read-only diagnostic; does not delete or grant additional permissions."""
+    require_admin()
+    if not valid_id(name):
+        frappe.throw("Invalid provider ID")
+    from abenext_engage.provider_credentials import private_dir
+    from abenext_engage.provider_delete_policy import credentials_present
+    row = frappe.db.get_value(DT, name, ["status", "modified"], as_dict=True)
+    if not row:
+        return {"eligible": False, "reason": "Connection not found"}
+    if row.status != "Draft":
+        return {"eligible": False, "reason": "Only draft connections may be deleted"}
+    if credentials_present(private_dir(), name):
+        return {"eligible": False, "reason": "Remove stored credentials first"}
+    if frappe.db.exists("DocType", "ABX Engage Agent") and frappe.db.exists("ABX Engage Agent", {"provider_connection": name}):
+        return {"eligible": False, "reason": "Unlink the AI agent first"}
+    return {"eligible": True, "reason": "Local checks passed; final framework link checks apply"}
