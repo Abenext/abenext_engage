@@ -65,6 +65,7 @@
   api("capability").then(data=>{
     ready=data.enabled===true&&data.configured===true&&data.armed===true;
     cap.textContent=(data.settings?.realtime_model||"Unknown model")+" · "+(data.settings?.voice||"Unknown voice")+" · "+(ready?"One request authorized":!data.enabled?"Locked on this site":!data.configured?"Provider key not configured":"Operator authorization required");
+    if(data.reason)cap.textContent=data.reason;
     id("voice-consent-wrap").hidden=!ready;
   }).catch(()=>{cap.textContent="AI connection capability unavailable.";}).finally(sync);
   consent.addEventListener("change",sync);

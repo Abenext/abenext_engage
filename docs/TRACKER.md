@@ -132,3 +132,5 @@
 - v0.1.51: explicit administrator draft deletion with confirmation, modified-time guard, normal Frappe dependency checks, and list refresh. No cascading provider deletion requested. CI and server testing pending.
 
 - v0.1.52: use database row lock for agent deletion, normalized revision comparison, safe specific dependency/validation outcomes and HTTP diagnostics. No force deletion or provider changes. Actual server failure cause and CI/browser acceptance pending.
+
+- v0.1.53: Voice Studio displays saved agent AI provider/model/voice snapshot; non-OpenAI selection returns an explicit unsupported isolated preview capability rather than a generic error. No Gemini audio transport, microphone upload, transcript or live calling implemented. Existing isolation gates retained. CI and browser acceptance pending.

@@ -9,6 +9,9 @@
     byId("studio-name").textContent = item?.agent_name || "No agent selected";
     byId("studio-greeting").textContent = item?.greeting || "Choose an agent to review its greeting.";
     byId("studio-language").textContent = item?.language || "—";
+    byId("studio-ai-provider").textContent=item?.ai_provider||"Not selected";
+    byId("studio-ai-model").textContent=item?.ai_model||"Not configured";
+    byId("studio-ai-voice").textContent=item?.ai_voice||"Not configured";
     byId("studio-provider").textContent = (item?.voice_provider === "Other" ? item.custom_provider : item?.voice_provider) || "Not selected";
   }
   select.addEventListener("change", preview);

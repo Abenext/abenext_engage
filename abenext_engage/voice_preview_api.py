@@ -62,6 +62,10 @@ def disarm(confirmation=None):
 @frappe.whitelist(methods=["GET"])
 def capability():
     require_schema()
+    from abenext_engage.ai_api import public_preference
+    preference=public_preference(frappe.get_single(DT))
+    if preference["ai_provider"]!="OpenAI":
+        return {"settings":preference,"enabled":False,"configured":False,"armed":False,"call_enabled":False,"reason":"Selected provider does not support this isolated OpenAI audio test."}
     settings=public_settings(frappe.get_single(DT))
     permitted=audio_enabled()
     return {"settings":settings,"enabled":permitted,
