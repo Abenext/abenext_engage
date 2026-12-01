@@ -48,13 +48,16 @@ def configure(api_key,confirmation=None):
     from frappe.utils.password import encrypt
     try:
         key=validate_key(api_key)
+    except ValueError:
+        return {"saved":False,"reason":"Invalid Gemini API key format. Copy the complete key including AQ. prefix if present."}
+    try:
         with attempt_lock(private_dir()):
             store_cipher(path(),encrypt(key))
             if load()!=key:
                 return {"saved":False,"reason":"Encrypted key read-back not confirmed"}
         return {"saved":True,"configured":True}
     except Exception:
-        return {"saved":False,"reason":"API key format or protected storage could not be confirmed"}
+        return {"saved":False,"reason":"Encrypted key storage could not be confirmed. Check private directory and site encryption key."}
 
 @frappe.whitelist(methods=["POST"])
 def verify(confirmation=None):

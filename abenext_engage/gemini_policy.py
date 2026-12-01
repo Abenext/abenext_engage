@@ -11,7 +11,9 @@ SAVE_CONFIRM="AUTHORIZE_GEMINI_KEY_STORAGE"
 VERIFY_CONFIRM="AUTHORIZE_GEMINI_MODEL_READ"
 
 def validate_key(key):
-    if not isinstance(key,str) or not re.fullmatch(r"[A-Za-z0-9_-]{20,512}",key):
+    if isinstance(key,str):
+        key=key.strip()
+    if not isinstance(key,str) or not re.fullmatch(r"(?:AQ\.[A-Za-z0-9_-]{16,2048}|[A-Za-z0-9_-]{20,512})",key):
         raise ValueError("Invalid API key format")
     return key
 

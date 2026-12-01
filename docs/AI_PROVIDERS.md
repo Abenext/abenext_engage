@@ -10,3 +10,6 @@ Upgrade the existing singleton schema (backup first) using bench --site SITE rel
 
 ## Gemini account configuration v0.1.44
 Google model metadata GET only: https://ai.google.dev/api/models. Model choices are allowlisted, not a guarantee of account availability. Before enabling, confirm trusted HTTPS proxy, CSRF and no request-body logging (including APM); enable administrator site flag abenext_engage_gemini_setup=1. API key stored separately encrypted in site private directory. Save configuration then explicitly Verify AI Connection; no generation, live voice session or billing check. No key in URL or logs. Old unconfigured preference remains readable. Schema reload required. No automatic calls or OpenAI fallback.
+
+## v0.1.46 account profiles
+Opt-in flag abenext_engage_ai_profiles=1 after trusted HTTPS/CSRF and no request-body logging checks. Each non-Gemini provider has its own encrypted profile; Gemini retains existing storage. Additional model/voice identifiers manually entered, not validated by runtime. OpenAI, Claude, Deepgram and ElevenLabs fixed-origin metadata reads only. Azure, Ollama and Custom endpoint metadata never contacted. Browser save uses two requests; partial results possible. Existing isolated runtime uses separate credentials, not these profiles. No live routing or commercial entitlement.

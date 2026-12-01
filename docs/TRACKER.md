@@ -118,3 +118,5 @@
 - v0.1.44: Gemini model/voice selection, opt-in protected frontend API key storage and read-back, explicit fixed-origin Google model metadata read, no generation. Existing OpenAI validator and Twilio unchanged. Fresh HTTP/key save and real account verification pending; audio relay not implemented. v0.1.43 CI passed (46732790423).
 
 - v0.1.45: reject incompatible AI configuration responses before enabling inputs; explicit stale-worker message instead of misleading pending adapter status. v0.1.44 CI passed (46734513738); actual HTTP verification pending.
+
+- v0.1.46: Gemini AQ. key validation and separate format/storage errors; encrypted account profiles for all other providers, fixed metadata checks for OpenAI, Anthropic, Deepgram and ElevenLabs. Azure, Ollama and Custom endpoint metadata only. No live routing. Browser and real account verification pending.

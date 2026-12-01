@@ -22,6 +22,8 @@ Record sanitized reproduction, root cause, version, regression coverage and actu
 
 | ENG-013 | Gemini fields disabled after frontend update | Screenshot shows new key section with old provider metadata, consistent with stale HTTP workers. v0.1.45 checks configuration API revision and displays explicit update requirement. | CLI and HTTP version alignment still to be verified; do not bypass credential authorization. |
 
+| ENG-014 | Gemini key storage rejected | Previous regex rejected AQ. keys; v0.1.46 accepts new format and separates validation from storage errors. Actual submitted key format unknown. | Retest with authorized key. |
+
 ## Release acceptance
 
 Fresh v15/v16 isolated install, existing site backup/recovery, protected storage, Administrator-only HTTP/CSRF, provider create/edit/delete, masked credential persistence and explicit account verification must pass on actual framework/browser. Keep unresolved issues open. No automatic live calls, customer onboarding or billing.
