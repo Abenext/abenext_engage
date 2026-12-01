@@ -18,6 +18,8 @@ Record sanitized reproduction, root cause, version, regression coverage and actu
 
 | ENG-011 | Save/delete requires page reload; Twilio fields hidden after update | v0.1.41 redraws list after busy state clears; adds in-page refresh; opens account fields for new Twilio Voice API draft, retains popup after save; distinguishes missing capability fields from invalid key. | Browser verification pending; HTTP 417 root cause still unconfirmed. |
 
+| ENG-012 | Two separate saves required for provider and account configuration | v0.1.42 combines them in one UI action, keeps saved credentials when blank and reports partial save without creating another record on retry. | Browser verification pending. |
+
 ## Release acceptance
 
 Fresh v15/v16 isolated install, existing site backup/recovery, protected storage, Administrator-only HTTP/CSRF, provider create/edit/delete, masked credential persistence and explicit account verification must pass on actual framework/browser. Keep unresolved issues open. No automatic live calls, customer onboarding or billing.

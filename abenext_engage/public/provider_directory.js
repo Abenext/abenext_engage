@@ -23,7 +23,9 @@
     id("connection-api").hidden = !api;
     [fields.sip_host,fields.sip_port,fields.sip_transport].forEach(f => { f.disabled = !sip || busy; });
     fields.api_base_url.disabled = !api || busy;
+    id("provider-save-actions").hidden=!selectedName||selectedName==="Skype";
     save.disabled = busy || testing || !loaded || !csrf || !selectedName || selectedName === "Skype";
+    save.textContent=busy?"Saving…":"Save Configuration";
     testButton.disabled=busy||testing||!csrf||!credentialReady||!authorize.checked||!editing||selectedName!=="Twilio"||fields.connection_type.value!=="Voice API";
   }
   function filter() {
@@ -190,7 +192,16 @@
     const payload=Object.fromEntries(Object.entries(fields).map(([k,v])=>[k,v.value]));
     payload.voice_provider=selectedName;
     if(editing){payload.name=editing.name;payload.expected_modified=editing.modified;}
-    busy=true;updateFields();id("connection-message").textContent="Saving draft…";
+    const account=selectedName==="Twilio"&&fields.connection_type.value==="Voice API";
+    const intent={plan:null};
+    if(account){
+      dialog.dispatchEvent(new CustomEvent("engage-account-save-plan",{detail:intent}));
+      if(!intent.plan){
+        if(!intent.handled)id("connection-message").textContent="Account configuration is unavailable. Refresh the application before saving.";
+        return;
+      }
+    }
+    busy=true;render();updateFields();id("connection-message").textContent="Saving configuration…";
     try {
       const result=await api("save_provider",payload);
       if(!result||!result.name)throw Error("Save unconfirmed");
@@ -198,19 +209,22 @@
       rows=[result,...rows.filter(item=>item.name!==result.name)].slice(0,100);
       id("provider-form-title").textContent="Edit connection";
       const keepOpen=result.voice_provider==="Twilio"&&result.connection_type==="Voice API";
-      id("provider-delete-feedback").textContent="Provider connection saved successfully.";
-      id("connection-message").textContent="Provider connection saved successfully.";
-      try{await refresh();}catch(_){loaded=false;id("connection-message").textContent="Provider saved. Use Refresh List to verify the list.";}
+      // Retain the confirmed identity before any credential write.
+      let complete=true;
+      if(account)complete=await intent.plan.apply(result);
+      id("provider-delete-feedback").textContent=complete?"Provider configuration saved successfully.":"Provider details saved; credential save not confirmed.";
+      id("connection-message").textContent=complete?"Provider configuration saved successfully.":"Provider details saved; see account configuration message.";
+      try{await refresh();}catch(_){loaded=false;id("connection-message").textContent="Provider details saved. Use Refresh List to verify the list.";}
       id("provider-new-section").hidden=true;
-      if(keepOpen){publishAccount(true);}
-      else{dialog.close();region.value="";filter();}
+      if(!keepOpen){dialog.close();region.value="";filter();}
     }catch(error){
+      if(intent.plan)intent.plan.fail();
       try{await refresh();}catch(_){loaded=false;}
       // An unconfirmed create must not be blindly retried. Close and inspect the refreshed list.
       if(!editing){dialog.close();id("provider-delete-feedback").textContent="Provider save not confirmed. Check the refreshed list before creating again.";}
       else{id("connection-message").textContent="Provider save not confirmed. Close and reopen the saved connection before retrying.";loaded=false;}
     }
-    finally{busy=false;render();updateFields();}
+    finally{if(intent.plan)intent.plan.finish();busy=false;render();updateFields();}
   });
   filter();
   refresh().catch(()=>{loaded=false;}).finally(()=>{render();updateFields();});

@@ -53,3 +53,5 @@
 
 /* Persistent, accessible account operation feedback inside the provider dialog. */
 .twilio-feedback:empty{display:none}.twilio-feedback{margin:12px 0;padding:10px 12px;border:1px solid var(--border);border-radius:8px;background:var(--bg);color:var(--navy);font-size:14px;font-weight:600;line-height:1.5;overflow-wrap:anywhere}.twilio-feedback[data-kind="success"]{color:#166534;background:#f0fdf4;border-color:#bbf7d0}.twilio-feedback[data-kind="error"]{color:#991b1b;background:#fef2f2;border-color:#fecaca}
+
+#provider-save-actions{margin-top:20px}#provider-save-actions[hidden],#connection-test[hidden]{display:none!important}

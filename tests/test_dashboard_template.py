@@ -18,7 +18,7 @@ class DashboardTests(unittest.TestCase):
         for text in ("Engage", "Dashboard", "Disabled on this site", "Access unverified", "Pending verification"):
             self.assertIn(text, html)
         self.assertEqual(html.count(' disabled title='), 4)
-        self.assertIn("engage.css?v=0.1.41", html)
+        self.assertIn("engage.css?v=0.1.42", html)
         self.assertNotIn('id="agent-form"', html)
         self.assertNotIn('id="provider-dialog"', html)
         self.assertIn("No simulated call counts", html)
@@ -48,7 +48,7 @@ class DashboardTests(unittest.TestCase):
         self.assertIn('id="provider-form" hidden', html)
         self.assertIn('id="provider-list-body"', html)
         self.assertIn('id="provider-new-section" hidden', html)
-        self.assertIn('Save Provider Draft', html)
+        self.assertIn('Save Configuration', html)
         self.assertEqual(html.count('data-directory-region='), len(CATALOG) + 1)
         self.assertNotIn('id="agent-form"', html)
         self.assertNotIn('id="acceptance"', html)
@@ -109,7 +109,7 @@ class DashboardTests(unittest.TestCase):
         for page,kind in (("automation","rules"),("queue","queue")):
             html=self.render("engage_"+page)
             self.assertIn('data-e3-page="'+kind+'"',html)
-            self.assertIn("e3_workspace.js?v=0.1.41",html)
+            self.assertIn("e3_workspace.js?v=0.1.42",html)
             self.assertNotIn('id="e2-form"',html)
             self.assertEqual(html.count('aria-current="page"'),1)
 
@@ -117,7 +117,7 @@ class DashboardTests(unittest.TestCase):
         for page,kind in (("knowledge","knowledge"),("chat","chat"),("conversations","history")):
             html=self.render("engage_"+page)
             self.assertIn('data-e4-page="'+kind+'"',html)
-            self.assertIn("e4_workspace.js?v=0.1.41",html)
+            self.assertIn("e4_workspace.js?v=0.1.42",html)
             self.assertEqual(html.count('aria-current="page"'),1)
             self.assertNotIn('id="provider-dialog"',html)
         self.assertIn("Offline retrieval · Not AI",self.render("engage_chat"))
@@ -130,7 +130,7 @@ class DashboardTests(unittest.TestCase):
             self.assertNotIn('id="provider-dialog"',html)
             if page!="licensing":
                 self.assertIn('data-e5-page="'+page+'"',html)
-                self.assertIn("e5_workspace.js?v=0.1.41",html)
+                self.assertIn("e5_workspace.js?v=0.1.42",html)
         self.assertIn("Not verified for Engage",self.render("engage_licensing"))
         self.assertIn("Not reconciled",self.render("engage_billing"))
         self.assertIn("Illustrative scenarios only",self.render("engage_plans"))
@@ -216,7 +216,8 @@ class DashboardTests(unittest.TestCase):
     def test_twilio_account_form_locked_default(self):
         html=self.render('engage_providers')
         self.assertIn('id="twilio-account-panel" class="workspace-summary" hidden',html)
-        self.assertIn('id="twilio-save" type="submit" class="studio-save" disabled',html)
+        self.assertIn('id="connection-save" type="submit" form="provider-form" disabled',html)
+        self.assertNotIn('id="twilio-save"',html)
 
     def test_provider_delete_feedback(self):
         self.assertIn('id="provider-delete-feedback"',self.render('engage_providers'))
@@ -228,8 +229,8 @@ class DashboardTests(unittest.TestCase):
         html=self.render('engage_providers')
         self.assertEqual(html.count('id="twilio-result"'),1)
         self.assertIn('id="twilio-result" role="status" aria-live="polite" aria-atomic="true"',html)
-        self.assertLess(html.index('id="twilio-save"'),html.index('id="twilio-result"'))
-        self.assertLess(html.index('id="twilio-result"'),html.index('id="twilio-verify"'))
+        self.assertLess(html.index('id="twilio-account-form"'),html.index('id="connection-save"'))
+        self.assertLess(html.index('id="connection-save"'),html.index('id="twilio-result"'))
         js=(ROOT/"abenext_engage/public/twilio_account.js").read_text()
         self.assertIn('data.saved===true&&data.configured===true',js)
         self.assertIn('Account configuration saved successfully.',js)
@@ -240,8 +241,11 @@ class DashboardTests(unittest.TestCase):
         directory=(ROOT/"abenext_engage/public/provider_directory.js").read_text()
         account=(ROOT/"abenext_engage/public/twilio_account.js").read_text()
         self.assertIn('finally{busy=false;render();updateFields();}',directory)
-        self.assertIn('publishAccount(true)',directory)
+        self.assertIn('engage-account-save-plan',directory)
+        self.assertIn('await intent.plan.apply(result)',directory)
+        self.assertIn('if(intent.plan)intent.plan.finish()',directory)
+        self.assertIn('const preserve=configured&&Object.values(values).every',account)
         self.assertIn('fields.api_base_url.value="https://api.twilio.com"',directory)
         self.assertIn('detail.provider==="Twilio"&&detail.connectionType==="Voice API"',account)
         self.assertIn('typeof capability.encryption_key_format_valid!=="boolean"',account)
-        self.assertIn('!enabled||!row||busy',account)
+        self.assertIn('panel.hidden||busy||!enabled||!csrf',account)

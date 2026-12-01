@@ -110,3 +110,5 @@
 - v0.1.40: persistent accessible account configuration save feedback immediately below Save Credentials; confirmed backend result required for success, failure displayed separately. v0.1.39 CI passed (46727215288). Actual development screenshot confirms saved credentials readable; account access remains unverified.
 
 - v0.1.41: fix busy-state list redraw after provider save, add in-page Refresh List, keep Twilio popup open after draft save, show account fields on initial Voice API selection, masked saved placeholders, distinguish older backend capability from missing encryption, and hide redundant isolated controls when unavailable. No secret prefill or schema changes. v0.1.40 CI passed (46727965462); browser verification pending.
+
+- v0.1.42: single Save Configuration action for provider details and Twilio credentials. Existing credentials preserved with all fields blank. Metadata saved first, credential write second; partial result explicitly reported and provider identity retained for retry. No atomic cross-store transaction or auto verification/calling. Browser acceptance pending. v0.1.41 CI passed (46729254832).
