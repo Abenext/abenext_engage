@@ -17,7 +17,7 @@ def render_block():
 
 
 def main():
-    path = ROOT / "abenext_engage/www/engage.html"
+    path = ROOT / "abenext_engage/templates/engage/workspace.html"
     original = path.read_text()
     updated, count = re.subn(re.escape(START) + r"[\s\S]*?" + re.escape(END),
                              lambda _: render_block(), original)

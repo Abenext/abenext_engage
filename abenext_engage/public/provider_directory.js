@@ -34,7 +34,13 @@
   openButton.addEventListener("click", openSetup);
   dialog.addEventListener("click", e => {
     if (e.target === dialog) dialog.close();
-    if (e.target.closest(".directory-choose:not(:disabled)")) dialog.close();
+    const choose = e.target.closest(".directory-choose:not(:disabled)");
+    if (choose) {
+      const params = new URLSearchParams({provider:choose.dataset.selectProvider});
+      if (choose.dataset.directoryCountry) params.set("country", choose.dataset.directoryCountry);
+      dialog.close();
+      window.location.assign("/engage_agents?" + params.toString());
+    }
   });
   filter();
 })();

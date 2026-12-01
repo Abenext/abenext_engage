@@ -100,7 +100,17 @@
     finally { setBusy(false); }
   });
   setBusy(true);
-  refresh().then(() => { message.textContent = csrf ? "Ready for offline draft configuration." : "Session token unavailable. Reload the page."; })
+  refresh().then(() => {
+    const params = new URLSearchParams(window.location.search);
+    const requested = params.get("provider"), country = params.get("country");
+    if (csrf && requested && providerOptions.includes(requested)) {
+      if (Array.from(fields.voice_country.options).some(option => option.value === country)) fields.voice_country.value = country;
+      syncVoice(requested);
+      preview();
+      window.history.replaceState(null, "", "/engage_agents");
+    }
+    message.textContent = csrf ? "Ready for offline draft configuration." : "Session token unavailable. Reload the page.";
+  })
     .catch(() => { message.textContent = "Agent module unavailable. Complete the targeted schema upgrade and reload."; })
     .finally(() => setBusy(false));
 })();

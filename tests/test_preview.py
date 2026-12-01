@@ -46,3 +46,15 @@ class PreviewTests(unittest.TestCase):
         with self.assertRaises(PermissionError):
             route.get_context(types.SimpleNamespace())
         frappe.get_all.assert_not_called()
+
+
+    def test_separate_route_controllers_reuse_gate(self):
+        import importlib
+        route, frappe = self.load_route(user="Guest")
+        with patch.dict(sys.modules, {"frappe": frappe, "abenext_engage.www.engage": route}):
+            for name in ("engage_providers", "engage_agents", "engage_studio"):
+                module = importlib.import_module("abenext_engage.www." + name)
+                self.assertIs(module.get_context, route.get_context)
+                self.assertEqual(module.no_cache, 1)
+                with self.assertRaises(frappe.Redirect):
+                    module.get_context(types.SimpleNamespace())
