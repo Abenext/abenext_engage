@@ -17,13 +17,23 @@ def test_gate():
 
 def verify():
     test_gate()
-    assert frappe.db.exists("DocType", DT)
-    assert not frappe.get_meta(DT).permissions
+    for doctype in (DT, "ABX Engage Agent", "ABX Engage Voice Provider"):
+        if not frappe.db.exists("DocType", doctype) or frappe.get_meta(doctype).permissions:
+            raise RuntimeError("Missing or unexpected permissions: " + doctype)
+    if not frappe.get_meta("ABX Engage Agent").has_field("provider_connection"):
+        raise RuntimeError("Agent connection link schema missing")
     from abenext_engage.www.engage import get_context
     context = get_context(frappe._dict())
-    rendered = frappe.render_template(Path(frappe.get_app_path("abenext_engage", "www", "engage.html")).read_text(), context)
-    assert "Real voice proof" in rendered and "/assets/abenext_engage/engage.css" in rendered
-    return "E1 schema, gate and template verified; HTTP and live call acceptance pending"
+    for route, marker in (("engage", "Engage <span>Dashboard"),
+                          ("engage_providers", 'id="provider-form"'),
+                          ("engage_agents", 'id="agent-connection"'),
+                          ("engage_studio", 'id="studio-agent"'),
+                          ("engage_history", 'id="call-history"')):
+        template = Path(frappe.get_app_path("abenext_engage", "www", route + ".html")).read_text()
+        rendered = frappe.render_template(template, context)
+        if marker not in rendered or "/assets/abenext_engage/engage.css" not in rendered:
+            raise RuntimeError("Workspace render failed: " + route)
+    return "E1 schema, gate and five templates verified; HTTP and live call acceptance pending"
 
 
 def run():

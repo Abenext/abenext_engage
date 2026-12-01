@@ -2,8 +2,10 @@
 import frappe
 from abenext_engage.agent_policy import validate_draft, valid_id
 
+from abenext_engage.agent_connection import resolve_connection
+
 DT = "ABX Engage Agent"
-FIELDS = ["name", "agent_name", "language", "greeting", "instructions", "status", "voice_country", "custom_country", "voice_provider", "custom_provider"]
+FIELDS = ["name", "agent_name", "language", "greeting", "instructions", "status", "voice_country", "custom_country", "voice_provider", "custom_provider", "provider_connection"]
 
 
 def require_admin():
@@ -27,7 +29,7 @@ def list_agents():
 
 @frappe.whitelist(methods=["POST"])
 def save_agent(agent_name, language, greeting, instructions, name=None, voice_country=None,
-               custom_country=None, voice_provider=None, custom_provider=None):
+               custom_country=None, voice_provider=None, custom_provider=None, provider_connection=None):
     require_admin()
     try:
         # Older clients cannot silently erase existing preferences.
@@ -35,9 +37,12 @@ def save_agent(agent_name, language, greeting, instructions, name=None, voice_co
             raise ValueError("Invalid draft ID")
         existing = frappe.get_doc(DT, name) if name else None
         if existing and voice_country is None and voice_provider is None and custom_country is None and custom_provider is None:
-            voice_country, custom_country, voice_provider, custom_provider = (existing.get(k) for k in FIELDS[-4:])
+            voice_country, custom_country, voice_provider, custom_provider = (existing.get(k) for k in ("voice_country", "custom_country", "voice_provider", "custom_provider"))
+        if provider_connection is None and existing:
+            provider_connection = existing.get("provider_connection")
         values = validate_draft(agent_name, language, greeting, instructions,
                                 voice_country, custom_country, voice_provider, custom_provider)
+        values = resolve_connection(provider_connection, values)
     except ValueError as exc:
         frappe.throw(str(exc))
     if name:

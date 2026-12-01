@@ -18,7 +18,7 @@ class DashboardTests(unittest.TestCase):
         for text in ("Engage", "Dashboard", "Disabled on this site", "Access unverified", "Pending verification"):
             self.assertIn(text, html)
         self.assertEqual(html.count(' disabled title='), 4)
-        self.assertIn("engage.css?v=0.1.15", html)
+        self.assertIn("engage.css?v=0.1.16", html)
         self.assertNotIn('id="agent-form"', html)
         self.assertNotIn('id="provider-dialog"', html)
         self.assertIn("No simulated call counts", html)
@@ -85,3 +85,12 @@ class DashboardTests(unittest.TestCase):
                 self.assertIn('href="' + url + '"', html)
             self.assertEqual(html.count('aria-current="page"'), 1)
             self.assertIn("Call History", html)
+
+    def test_e1_history_never_shows_evidence_on_mixed_site(self):
+        html = self.render("engage_history", e1_summary={"evidence_available":True,"carrier_status":"SECRET_MARKER"})
+        self.assertIn("E1 evidence is not accessible on this site.", html)
+        self.assertNotIn("SECRET_MARKER", html)
+        self.assertIn('id="call-history"', html)
+
+    def test_agent_connection_selector(self):
+        self.assertIn('id="agent-connection" disabled', self.render("engage_agents"))

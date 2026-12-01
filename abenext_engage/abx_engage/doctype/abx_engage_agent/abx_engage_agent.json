@@ -7,6 +7,7 @@
   "field_order": [
     "agent_name",
     "language",
+    "provider_connection",
     "voice_country",
     "custom_country",
     "voice_provider",
@@ -29,6 +30,12 @@
       "options": "English\nUrdu\nEnglish + Urdu",
       "reqd": 1,
       "default": "English + Urdu"
+    },
+    {
+      "fieldname": "provider_connection",
+      "label": "Saved Voice Provider (Draft)",
+      "fieldtype": "Link",
+      "options": "ABX Engage Voice Provider"
     },
     {
       "fieldname": "voice_country",

@@ -14,7 +14,7 @@ import zipfile
 from pathlib import Path, PurePosixPath
 
 APP = "abenext_engage"
-VERSION = "0.1.15"
+VERSION = "0.1.16"
 NAME = "Abenext_Engage_E1_v" + VERSION + ".zip"
 
 
@@ -87,7 +87,7 @@ def main():
         if set(installed) != {"frappe"}:
             raise ValueError("Clean Frappe-only test site required")
         subprocess.run([str(python), "-c", "import sys,frappe; frappe.init(site=sys.argv[1],sites_path='.'); frappe.connect(); assert not frappe.db.exists('DocType','ABX Engage Call Log'); assert not frappe.db.exists('DocType','ABX Engage Agent'); assert not frappe.db.exists('DocType','ABX Engage Voice Provider'); assert not frappe.db.exists('Module Def','ABX Engage'); frappe.destroy()", a.site], cwd=sites, env=env, check=True)
-        if any((apps / "frappe/frappe/www" / n).exists() for n in ("engage.html", "engage.py", "engage", "engage_providers.html", "engage_providers.py", "engage_agents.html", "engage_agents.py", "engage_studio.html", "engage_studio.py")):
+        if any((apps / "frappe/frappe/www" / n).exists() for n in ("engage.html", "engage.py", "engage", "engage_providers.html", "engage_providers.py", "engage_agents.html", "engage_agents.py", "engage_studio.html", "engage_studio.py", "engage_history.html", "engage_history.py")):
             raise ValueError("Route collision")
         return version
     with os.fdopen(os.open(sites / ".abenext-engage-install.lock", os.O_CREAT | os.O_RDWR | os.O_NOFOLLOW, 0o600), "a") as lock:

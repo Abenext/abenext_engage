@@ -5,6 +5,8 @@
   const byId = id => document.getElementById(id);
   const select = byId("agent-select"), message = byId("agent-message");
   const fields = {agent_name:byId("agent-name"), language:byId("agent-language"), greeting:byId("agent-greeting"), instructions:byId("agent-instructions"), voice_country:byId("voice-country"), custom_country:byId("custom-country"), voice_provider:byId("voice-provider"), custom_provider:byId("custom-provider")};
+  const connection = byId("agent-connection");
+  let connections = [], connectionsLoaded = false;
   const save = form.querySelector('button[type="submit"]');
   const csrf = document.querySelector('meta[name="engage-csrf"]').content;
   let drafts = [], busy = false, loaded = false;
@@ -33,9 +35,23 @@
   function choose(name) {
     const item = drafts.find(d => d.name === name);
     form.reset();
+    const linked = item?.provider_connection || "";
+    if (linked && !Array.from(connection.options).some(o => o.value === linked)) connection.add(new Option("Linked draft (not in loaded list)", linked));
+    connection.value = linked;
     select.value = item ? item.name : "";
     if (item) Object.keys(fields).filter(k => k !== "voice_provider").forEach(k => { fields[k].value = item[k] || ""; });
     syncVoice(item ? item.voice_provider || "" : "");
+    if (linked) applyConnection();
+    preview();
+  }
+  function applyConnection() {
+    const record = connections.find(row => row.name === connection.value);
+    if (record) {
+      fields.voice_country.value = record.voice_country || "";
+      fields.custom_country.value = record.custom_country || "";
+      fields.custom_provider.value = record.custom_provider || "";
+      syncVoice(record.voice_provider || "");
+    }
     preview();
   }
   function setBusy(value) {
@@ -44,6 +60,7 @@
     select.disabled = value || !loaded;
     byId("agent-new").disabled = value || !loaded;
     Object.values(fields).forEach(field => { field.disabled = value || !loaded; });
+    connection.disabled = value || !loaded || !connectionsLoaded;
     manualButtons.forEach(button => { button.disabled = value || !loaded || !csrf; });
   }
   async function api(method, data) {
@@ -69,11 +86,27 @@
     choose(name);
     loaded = true;
   }
+  async function loadConnections() {
+    try {
+      const response = await fetch("/api/method/abenext_engage.provider_api.list_providers", {credentials:"same-origin",cache:"no-store",headers:{"Accept":"application/json"}});
+      const result = await response.json();
+      if (!response.ok || !Array.isArray(result.message?.rows) || result.exc || result.exception) throw Error("Unavailable");
+      connections = result.message.rows;
+      connection.replaceChildren(new Option("No linked connection", ""));
+      connections.forEach(row => connection.add(new Option(row.connection_name + " — " + (row.custom_provider || row.voice_provider), row.name)));
+      connectionsLoaded = true;
+      byId("agent-connection-status").textContent = "Draft linking only. No live routing." + (result.message.truncated ? " Showing latest 100 connections." : "");
+    } catch (_) {
+      byId("agent-connection-status").textContent = "Provider list unavailable. Existing links will be preserved.";
+    }
+  }
+  connection.addEventListener("change", applyConnection);
   select.addEventListener("change", () => choose(select.value));
   byId("agent-new").addEventListener("click", () => choose(""));
-  fields.voice_country.addEventListener("change", () => { syncVoice(); preview(); });
+  fields.voice_country.addEventListener("change", () => { if (connectionsLoaded) connection.value = ""; syncVoice(); preview(); });
   manualButtons.forEach(button => button.addEventListener("click", () => {
     if (busy || !loaded) return;
+    if (connectionsLoaded) connection.value = "";
     if (button.dataset.directoryCountry) fields.voice_country.value = button.dataset.directoryCountry;
     syncVoice(button.dataset.selectProvider); preview();
     if (button.classList.contains("directory-choose")) {
@@ -81,12 +114,14 @@
       fields.voice_provider.focus({preventScroll:true});
     }
   }));
-  fields.voice_provider.addEventListener("change", () => { syncVoice(); preview(); });
+  fields.voice_provider.addEventListener("change", () => { if (connectionsLoaded) connection.value = ""; syncVoice(); preview(); });
+  [fields.custom_country, fields.custom_provider].forEach(field => field.addEventListener("input", () => { if (connectionsLoaded) connection.value = ""; }));
   form.addEventListener("input", preview);
   form.addEventListener("submit", async e => {
     e.preventDefault();
     if (busy || !loaded || !csrf || !form.reportValidity()) return;
     const payload = Object.fromEntries(Object.entries(fields).map(([k,v]) => [k,v.value]));
+    if (connectionsLoaded) payload.provider_connection = connection.value;
     if (select.value) payload.name = select.value;
     setBusy(true);
     message.textContent = "Saving draft…";
@@ -100,11 +135,12 @@
     finally { setBusy(false); }
   });
   setBusy(true);
-  refresh().then(() => {
+  loadConnections().then(() => refresh()).then(() => {
     const params = new URLSearchParams(window.location.search);
     const requested = params.get("provider"), country = params.get("country");
     if (csrf && requested && providerOptions.includes(requested)) {
       if (Array.from(fields.voice_country.options).some(option => option.value === country)) fields.voice_country.value = country;
+      connection.value = "";
       syncVoice(requested);
       preview();
       window.history.replaceState(null, "", "/engage_agents");

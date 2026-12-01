@@ -42,3 +42,6 @@
 
 - v0.1.14 offline CI and package passed (run 46687788329).
 - v0.1.15: dedicated provider draft DocType, CRUD create/read/update (no deletion), list/search, country-first new/edit modal, provider-specific manuals and validated non-secret SIP/API connection metadata. Administrator-only, optimistic edit check, no credentials, no outbound requests or live calling. Existing agent linkage and commercial access pending. Four validation tests and template assertions added; live schema/CI checks pending.
+
+- v0.1.15 offline CI and package passed (run 46688937504).
+- v0.1.16: consolidate E1 offline development; optional provider draft linkage, gated sanitized proof history, correct stale installer verification for five pages and three DocTypes, regression tests. No customer contact/recording expansion or live adapter changes. Actual v15/v16 install, HTTP and real call acceptance still pending; no proof completion claimed.
