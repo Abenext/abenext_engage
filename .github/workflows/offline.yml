@@ -13,6 +13,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: ${{ matrix.python-version }}
+      - run: python -m pip install Jinja2==3.1.6
       - run: python -m compileall -q abenext_engage media tests release
       - run: python -m unittest discover -s tests -v
   package:
@@ -25,8 +26,8 @@ jobs:
         with:
           python-version: "3.11"
       - run: python release/build.py --ref HEAD --output dist
-      - run: python -m zipfile -t dist/Abenext_Engage_E1_v0.1.4.zip
+      - run: python -m zipfile -t dist/Abenext_Engage_E1_v0.1.5.zip
       - uses: actions/upload-artifact@v4
         with:
-          name: Engage-E1-v0.1.4
+          name: Engage-E1-v0.1.5
           path: dist/*

@@ -1,0 +1,33 @@
+import unittest
+from pathlib import Path
+from jinja2 import Environment, select_autoescape
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+class DashboardTests(unittest.TestCase):
+    def render(self, enabled=False, attempts=None):
+        template = Environment(autoescape=select_autoescape(default=True)).from_string(
+            (ROOT / "abenext_engage/www/engage.html").read_text()
+        )
+        return template.render(test_enabled=enabled, attempts=attempts or [])
+
+    def test_locked_preview(self):
+        html = self.render()
+        self.assertIn("Disabled on this site", html)
+        self.assertIn("Access unverified", html)
+        self.assertIn("Pending verification", html)
+        self.assertEqual(html.count('type="button"'), 4)
+        self.assertEqual(html.count(' disabled title='), 4)
+        self.assertNotIn("Test environment</span>", html)
+        self.assertIn("engage.css?v=0.1.5", html)
+
+    def test_isolated_state_and_escaping(self):
+        self.assertIn("Not started", self.render(True))
+        html = self.render(True, [{"status": "<script>", "carrier_status": "completed"}])
+        self.assertIn("&lt;script&gt;", html)
+        self.assertNotIn("<script>", html)
+        self.assertIn("completed", html)
+
+    def test_no_private_attempt_exposure_in_preview(self):
+        self.assertNotIn("SECRET_MARKER", self.render(False, [{"status": "SECRET_MARKER"}]))

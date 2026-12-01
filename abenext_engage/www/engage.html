@@ -1,6 +1,74 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Abenext Engage | E1</title><link rel="stylesheet" href="/assets/abenext_engage/engage.css"></head>
-<body><header><img src="/assets/abenext_engage/abenext-logo.png" alt="Abenext"><strong>Engage</strong><span>{% if test_enabled %}Internal test{% else %}Development preview{% endif %}</span></header>
-<main><div class="eyebrow">MILESTONE E1</div><h1>Real voice proof</h1><p>Intelligent voice and chat agents. This development preview is not available to customers.</p>
-<section class="cards"><article><h2>Carrier</h2><p>Twilio Voice</p></article><article><h2>AI engine</h2><p>OpenAI Realtime</p></article><article><h2>Proof status</h2>{% if not test_enabled %}<p>Disabled on this site</p><small>Read-only preview</small>{% elif attempts %}<p>{{ attempts[0].status | e }}</p><small>{{ (attempts[0].carrier_status or 'Unknown') | e }}</small>{% else %}<p>Not started</p>{% endif %}</article></section>
-<section class="panel"><h2>Acceptance gate</h2><p>Authorized test numbers, consent, English and Urdu, confirmed date and timezone, interruption, latency and actual cost. Voice Studio unlocks only after owner acceptance.</p>{% if test_enabled %}<p>No audio recordings. Private evidence is not displayed here. Run the test through the authorized administrator CLI only.</p>{% else %}<p>Voice testing, provider actions and private test evidence are disabled here. A separate isolated Frappe-only test environment is required for E1 execution.</p>{% endif %}</section></main></body></html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Abenext Engage | Real voice proof</title>
+<link rel="stylesheet" href="/assets/abenext_engage/engage.css?v=0.1.5">
+</head>
+<body>
+<svg class="symbol-library" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+<symbol id="i-home" viewBox="0 0 24 24"><path d="m3 10 9-7 9 7v10H3z M9 20v-7h6v7"/></symbol>
+<symbol id="i-mic" viewBox="0 0 24 24"><rect x="9" y="2" width="6" height="13" rx="3"/><path d="M5 10v2a7 7 0 0 0 14 0v-2M12 19v3m-4 0h8"/></symbol>
+<symbol id="i-agents" viewBox="0 0 24 24"><rect x="4" y="7" width="16" height="13" rx="3"/><path d="M12 3v4M2 12v4m20-4v4M9 16h6"/><circle cx="9" cy="12" r=".6"/><circle cx="15" cy="12" r=".6"/></symbol>
+<symbol id="i-history" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7L3 8m0-5v5h5m4-1v6l4 2"/></symbol>
+<symbol id="i-settings" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="m10 2 4 0 .6 3 2 .9 2.6-1.6 2.5 2.5-1.6 2.6.9 2 3 .6v3l-3 .6-.9 2 1.6 2.6-2.5 2.5-2.6-1.6-2 .9-.6 3h-4l-.6-3-2-.9-2.6 1.6L2 19.2l1.6-2.6-.9-2L0 14v-4l2.7-.6.9-2L2 4.8l2.8-2.5 2.6 1.6 2-.9z" transform="translate(2 2) scale(.83)"/></symbol>
+<symbol id="i-phone" viewBox="0 0 24 24"><path d="M7 3H4a2 2 0 0 0-2 2c0 9 8 17 17 17a2 2 0 0 0 2-2v-3l-6-2-2 3a14 14 0 0 1-7-7l3-2zM15 3a6 6 0 0 1 6 6M15 7a2 2 0 0 1 2 2"/></symbol>
+<symbol id="i-chip" viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14" rx="2"/><rect x="9" y="9" width="6" height="6" rx="1"/><path d="M9 2v3m6-3v3M9 19v3m6-3v3M2 9h3m-3 6h3m14-6h3m-3 6h3"/></symbol>
+<symbol id="i-shield" viewBox="0 0 24 24"><path d="m12 2 9 4v6c0 5-4 8-9 10-5-2-9-5-9-10V6z"/><path d="M9 12h6m-3-3v6"/></symbol>
+<symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3m-4 5v2"/></symbol>
+<symbol id="i-list" viewBox="0 0 24 24"><rect x="5" y="4" width="14" height="18" rx="2"/><rect x="9" y="2" width="6" height="4" rx="1"/><path d="m8 11 1 1 2-2m2 1h3m-8 6 1 1 2-2m2 1h3"/></symbol>
+<symbol id="i-play" viewBox="0 0 24 24"><path d="m7 4 14 8-14 8z"/></symbol>
+<symbol id="i-file" viewBox="0 0 24 24"><path d="M5 2h9l5 5v15H5zM14 2v6h5M8 13h8m-8 4h8"/></symbol>
+<symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+<symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-8h.01"/></symbol>
+<symbol id="i-arrow" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></symbol>
+</svg>
+{% macro icon(name, cls='icon') %}<svg class="{{ cls }}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#i-{{ name }}"/></svg>{% endmacro %}
+<header class="topbar">
+<div class="topbar-inner">
+<a class="brand" href="/engage" aria-label="Abenext Engage overview"><img src="/assets/abenext_engage/abenext-logo.png" alt="Abenext"><span class="brand-divider"></span><span class="product-mark"><svg viewBox="0 0 30 28" aria-hidden="true"><path d="M3 12v4M9 7v14M15 3v22M21 7v14M27 12v4" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></svg><strong>Engage</strong></span></a>
+<nav class="nav" aria-label="Engage navigation">
+<a class="nav-item active" href="/engage" aria-current="page">{{ icon('home') }}<span>Engage</span></a>
+<span class="nav-item unavailable" aria-disabled="true" title="Available after E1 acceptance">{{ icon('mic') }}<span>Voice Studio</span></span>
+<span class="nav-item unavailable" aria-disabled="true" title="In development">{{ icon('agents') }}<span>Agents</span></span>
+<span class="nav-item unavailable" aria-disabled="true" title="In development">{{ icon('history') }}<span>Call History</span></span>
+<span class="nav-item unavailable" aria-disabled="true" title="In development">{{ icon('settings') }}<span>Settings</span></span>
+</nav>
+<span class="preview-badge">{{ icon('lock') }}{% if test_enabled %}Internal test{% else %}Development preview{% endif %}</span>
+</div>
+</header>
+<main class="shell">
+<section class="hero" aria-labelledby="hero-title">
+<div class="hero-copy"><div class="eyebrow"><span class="eyebrow-dot"></span>MILESTONE E1 <span class="eyebrow-sep"></span> VOICE INTELLIGENCE</div>
+<h1 id="hero-title">Real <span>voice proof</span></h1>
+<p>Intelligent voice and chat agents. Prepare, validate and prove the first bilingual voice experience.</p>
+<div class="hero-meta">{{ icon('lock') }}<span>Private development preview · Administrator only</span></div></div>
+<div class="hero-art" aria-hidden="true">
+<svg class="wave-art" viewBox="0 0 600 220" preserveAspectRatio="xMidYMid slice"><path d="M0 162C110 162 145 48 245 48S400 176 600 76V220H0Z" fill="#FDE7EF"/><path d="M0 187C120 160 155 104 255 104S445 205 600 105V220H0Z" fill="#f5d8e6" opacity=".65"/><path d="M0 199C115 176 170 154 280 154S435 217 600 149" fill="none" stroke="#e7a8c0" stroke-width="2"/></svg>
+<div class="voice-orbit"><div class="wave-bars"><i></i><i></i><i></i><i></i><i></i></div><div class="mic-tile">{{ icon('mic', 'mic-icon') }}</div><div class="wave-bars right"><i></i><i></i><i></i><i></i><i></i></div></div>
+</div>
+</section>
+<section class="cards" aria-label="Provider and proof status">
+<article class="status-card carrier"><div class="card-icon">{{ icon('phone') }}</div><div class="card-copy"><h2>Carrier</h2><p>Twilio Voice</p><span class="status-pill"><i></i>Access unverified</span></div><span class="corner-art" aria-hidden="true"></span></article>
+<article class="status-card engine"><div class="card-icon">{{ icon('chip') }}</div><div class="card-copy"><h2>AI engine</h2><p>OpenAI Realtime</p><span class="status-pill"><i></i>Access unverified</span></div><span class="corner-art" aria-hidden="true"></span></article>
+<article class="status-card proof"><div class="card-icon">{{ icon('shield') }}</div><div class="card-copy"><h2>Proof status</h2>{% if not test_enabled %}<p>Disabled on this site</p><span class="status-pill">{{ icon('lock') }}Read-only preview</span>{% elif attempts %}<p>{{ attempts[0].status | e }}</p><span class="status-pill">{{ (attempts[0].carrier_status or 'Unknown') | e }}</span>{% else %}<p>Not started</p><span class="status-pill"><i></i>Test environment</span>{% endif %}</div><span class="corner-art" aria-hidden="true"></span></article>
+</section>
+<section class="panel" id="acceptance" aria-labelledby="acceptance-title">
+<div class="panel-illustration" aria-hidden="true"><div class="clipboard-tile">{{ icon('list', 'clipboard-icon') }}</div><div class="mini-clock">{{ icon('clock') }}</div></div>
+<div class="panel-content"><div class="panel-heading"><div><div class="section-kicker">RELEASE READINESS</div><h2 id="acceptance-title">Acceptance gate</h2></div><span class="pending-label">{{ icon('clock') }}Pending verification</span></div>
+<p class="panel-description">Complete the real voice proof before enabling Voice Studio.</p>
+<ul class="checklist">{% for item in ['Authorized test numbers','Consent and AI disclosure','English and Urdu conversation','Confirmed date and timezone','Interruption and stop handling','Latency and actual cost'] %}<li><span class="check-icon">{{ icon('clock') }}</span><span>{{ item }}</span></li>{% endfor %}</ul>
+</div>
+</section>
+<div class="notice">{{ icon('info') }}<div><strong>{% if test_enabled %}Isolated test environment{% else %}Live calling is locked{% endif %}</strong><p>{% if test_enabled %}Run the authorized provider preflight and real test via the administrator CLI. Private evidence remains protected.{% else %}Provider actions and private test evidence are disabled on this site. E1 execution requires an isolated Frappe-only environment.{% endif %}</p></div></div>
+<section class="actions" aria-label="Planned actions">
+<button type="button" class="action primary" disabled title="Configuration is restricted to isolated administrator CLI">{{ icon('settings') }} Configure Provider {{ icon('lock','action-lock') }}</button>
+<button type="button" class="action secondary" disabled title="Preflight is available through isolated administrator CLI">{{ icon('play') }} Run Preflight {{ icon('lock','action-lock') }}</button>
+<button type="button" class="action secondary" disabled title="Private evidence is not available in this preview">{{ icon('file') }} View Logs {{ icon('lock','action-lock') }}</button>
+<button type="button" class="action primary" disabled title="Live voice requires isolated E1 setup">{{ icon('mic') }} Test Voice {{ icon('lock','action-lock') }}</button>
+</section>
+<footer class="page-footer"><span>Abenext Engage · v0.1.5</span><span>Planned controls are locked until the applicable milestone is approved.</span></footer>
+</main>
+</body>
+</html>
