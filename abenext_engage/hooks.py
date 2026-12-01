@@ -7,3 +7,6 @@ app_email = "hello@abenext.com"
 
 # Simulation only; the gate returns without work on mixed or non-enabled sites.
 scheduler_events = {"cron": {"* * * * *": ["abenext_engage.execution_scheduler.tick"]}}
+
+# Initialize missing site encryption only during authorized installation.
+before_install = "abenext_engage.install_setup.before_install"

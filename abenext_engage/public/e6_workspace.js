@@ -31,6 +31,7 @@
     try{
       const data=await api("readiness");
       if(!Array.isArray(data?.schemas))throw Error("Invalid result");
+      id("e6-encryption-state").textContent=data.installation?.encryption_key_format_valid===true?"Encryption configuration: available (key format valid).":"Encryption configuration: administrator attention required. Credentials cannot be saved until secure setup is complete.";
       let passed=0;
       data.schemas.forEach(item=>{
         const tr=document.createElement("tr");

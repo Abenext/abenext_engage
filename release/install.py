@@ -14,7 +14,7 @@ import zipfile
 from pathlib import Path, PurePosixPath
 
 APP = "abenext_engage"
-VERSION = "0.1.38"
+VERSION = "0.1.39"
 NAME = "Abenext_Engage_Dev_v" + VERSION + ".zip"
 
 
@@ -138,6 +138,7 @@ def main():
                 content = f.read()
                 f.write(("\n" if content and not content.endswith("\n") else "") + APP + "\n")
             cmd("bench", "--site", a.site, "install-app", APP)
+            cmd("bench", "--site", a.site, "execute", "abenext_engage.install_setup.ensure_ready", "--kwargs", '{"confirmation":"AUTHORIZED_ENGAGE_INSTALL_MAINTENANCE"}')
             cmd("bench", "build", "--app", APP)
             cmd("bench", "--site", a.site, "set-config", "abenext_engage_e1_test", "0", "--parse")
             cmd("bench", "--site", a.site, "clear-cache")

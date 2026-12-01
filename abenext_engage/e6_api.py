@@ -48,6 +48,7 @@ def readiness():
         exists=bool(frappe.db.exists("DocType",doctype))
         restricted=not bool(frappe.get_meta(doctype).permissions) if exists else False
         checks.append({"doctype":doctype,"installed":exists,"empty_permissions":restricted})
-    return {"version":__version__,"schemas":checks,"route_count":len(ROUTES),
+    from abenext_engage.install_setup import status as encryption_status
+    return {"version":__version__,"installation":encryption_status(),"schemas":checks,"route_count":len(ROUTES),
             "commercial_enabled":False,"live_call_accepted":False,
             "customer_onboarding_enabled":False,"phase_checks":phases(),"mode":"Administrator development preview"}

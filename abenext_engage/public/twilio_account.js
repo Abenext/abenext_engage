@@ -36,6 +36,7 @@
       const capability=await api("capability");if(g!==generation)return;
       enabled=capability.enabled===true&&window.isSecureContext;
       if(!enabled){status.textContent="Account setup requires administrator site authorization and HTTPS.";return;}
+      if(capability.encryption_key_format_valid!==true){enabled=false;status.textContent="Secure installation setup is incomplete. Open Setup & Readiness or contact the administrator.";return;}
       const data=await api("status",{name:row.name});if(g===generation)show(data);
     }catch(_){if(g===generation){enabled=false;status.textContent="Account setup unavailable. Verify application workers.";}}
     finally{if(g===generation)sync();}

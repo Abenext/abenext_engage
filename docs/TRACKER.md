@@ -104,3 +104,5 @@
 - v0.1.37: provider delete row lock through database API, read-only deletion eligibility diagnostic, safe validation feedback and list recovery after failed HTTP deletion. No force delete or automatic credential removal; live root cause not verified.
 
 - v0.1.38: explicit credential-save outcomes, encrypted read-back before success, separate missing/unreadable states, sanitized HTTP error status and no-secret CLI diagnostics. Actual site save and provider access remain unverified.
+
+- v0.1.39: permanent issue register, conservative install-time key bootstrap, installer verification before ZIP cleanup, readiness status, credential prerequisite and sanitized HTTP error class. v0.1.38 CI passed (46724818634). Fresh install/browser delete/account acceptance remain open.

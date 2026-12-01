@@ -66,7 +66,7 @@
     }
     const response = await fetch("/api/method/abenext_engage.provider_api."+method,opts);
     const result = await response.json();
-    if (!response.ok || result.exc || result.exception || !("message" in result)) { const error=Error("Request failed"); error.httpStatus=response.status; throw error; }
+    if (!response.ok || result.exc || result.exception || !("message" in result)) { const error=Error("Request failed"); error.httpStatus=response.status; const allowed=["ValidationError","PermissionError","CSRFTokenError","DoesNotExistError","LinkExistsError","TimestampMismatchError","MandatoryError","AuthenticationError"]; const type=String(result.exc_type||""); if(allowed.includes(type))error.safeType=type; throw error; }
     return result.message;
   }
   async function testApi(method,params={},post=false) {
@@ -152,7 +152,7 @@
       feedback.textContent="Provider connection deleted.";
       try{await refresh();}catch(_){loaded=false;feedback.textContent="Connection deleted. Reload to refresh the list.";}
     }catch(error){
-      const code=Number.isInteger(error.httpStatus)?" (HTTP "+error.httpStatus+")":"";
+      const code=(Number.isInteger(error.httpStatus)?" (HTTP "+error.httpStatus+")":"")+(error.safeType?" · "+error.safeType:"");
       try{
         await refresh();
         feedback.textContent=rows.some(item=>item.name===row.name)?"Delete request failed"+code+". Connection remains saved.":"Delete request not confirmed"+code+". Connection is not in the refreshed list; verify before retrying.";

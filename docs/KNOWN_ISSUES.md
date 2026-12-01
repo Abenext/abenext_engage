@@ -1,0 +1,21 @@
+# Installation and configuration issue register
+
+Record sanitized reproduction, root cause, version, regression coverage and actual site verification separately. Never record real credentials, phone numbers, encryption keys, request bodies or customer data.
+
+| ID | Observed symptom | Root cause / fix | Acceptance status |
+| --- | --- | --- | --- |
+| ENG-001 | Repository access rejected (403) | Repository permission/authentication required; authorized SSH or token; never embed credentials in ZIP. | Environment prerequisite, not app-code fix. |
+| ENG-002 | Provider save disabled / storage unavailable | CLI list worked; browser later saved after cache/worker troubleshooting. Exact HTTP cause not captured. | Saved provider confirmed on development site; cold install HTTP acceptance pending. |
+| ENG-003 | Setup manual occupies whole popup | Native collapsed disclosure; oversized SVG fixed using shared icon class and fixed 16px sizing v0.1.34. | Full browser layout regression pending. |
+| ENG-004 | Internal development labels | v0.1.32 professional headings; truthful locked states retained. | Visible update confirmed; no production activation. |
+| ENG-005 | Provider delete fails HTTP 417 | CLI deletion succeeded; guarded row lock and refresh recovery v0.1.37. v0.1.39 adds sanitized exception class. | Backend verified; browser failure root cause still open. Never force delete. |
+| ENG-006 | Twilio credentials remain Pending | Confirmed site encryption key absent, zero encrypted DB passwords. Standard Frappe generator repaired development prerequisite; v0.1.38 read-back; v0.1.39 install-time key initialization. | Key generated successfully; credential save and actual account access unconfirmed. |
+| ENG-007 | API changes not visible to HTTP workers | CLI and HTTP workers may differ until reload. Cache clear not a process restart. | Coordinate worker reload during maintenance; verify HTTP. No automatic shared bench restart. |
+| ENG-008 | CI asset-version assertion mismatch | Update template assertions with release versions. | v0.1.38 CI passed; track next release independently. |
+| ENG-009 | Shell diagnostic wrong site path | Use bench --site execute, not manual relative path. | Corrected diagnostic succeeded. |
+
+## Release acceptance
+
+Fresh v15/v16 isolated install, existing site backup/recovery, protected storage, Administrator-only HTTP/CSRF, provider create/edit/delete, masked credential persistence and explicit account verification must pass on actual framework/browser. Keep unresolved issues open. No automatic live calls, customer onboarding or billing.
+
+Existing valid key is preserved. Missing key initialized at install or authorized maintenance only, after checking encrypted DB records and Engage protected files. If key blank/invalid, encrypted data exists, or checks fail, recover original key. Quiesce other application writes; secure site config and DB backup required. Unknown third-party file encryption cannot be inferred from database checks. Never rotate site key automatically.
