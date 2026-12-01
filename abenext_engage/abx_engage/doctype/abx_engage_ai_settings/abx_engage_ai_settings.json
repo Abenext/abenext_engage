@@ -22,7 +22,7 @@
       "fieldname": "realtime_model",
       "label": "Realtime Model",
       "fieldtype": "Select",
-      "options": "gpt-realtime\ngpt-realtime-2.1\ngpt-realtime-2.1-mini\nNot configured",
+      "options": "gpt-realtime\ngpt-realtime-2.1\ngpt-realtime-2.1-mini\nNot configured\ngemini-3.8-live\ngemini-live-2.5-flash-native-audio\ngemini-3.1-flash-live-preview",
       "default": "gpt-realtime",
       "reqd": 1
     },
@@ -30,7 +30,7 @@
       "fieldname": "voice",
       "label": "Voice",
       "fieldtype": "Select",
-      "options": "marin\ncedar\nalloy\ncoral\nsage\nverse\nNot configured",
+      "options": "marin\ncedar\nalloy\ncoral\nsage\nverse\nNot configured\nKore\nPuck\nAoede\nCharon\nZephyr",
       "default": "marin",
       "reqd": 1
     }

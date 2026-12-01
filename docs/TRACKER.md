@@ -114,3 +114,5 @@
 - v0.1.42: single Save Configuration action for provider details and Twilio credentials. Existing credentials preserved with all fields blank. Metadata saved first, credential write second; partial result explicitly reported and provider identity retained for retry. No atomic cross-store transaction or auto verification/calling. Browser acceptance pending. v0.1.41 CI passed (46729254832).
 
 - v0.1.43: eight selectable AI providers, persisted preference in existing singleton, adapter readiness and strict separation from OpenAI runtime. Non-OpenAI models/voices pending. No new live adapters, keys or automatic routing. Targeted schema reload required. v0.1.42 CI passed (46731281258).
+
+- v0.1.44: Gemini model/voice selection, opt-in protected frontend API key storage and read-back, explicit fixed-origin Google model metadata read, no generation. Existing OpenAI validator and Twilio unchanged. Fresh HTTP/key save and real account verification pending; audio relay not implemented. v0.1.43 CI passed (46732790423).
