@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="engage-csrf" content="{{ engage_csrf_token | default('', true) | e }}">
 <title>Abenext Engage | Real voice proof</title>
-<link rel="stylesheet" href="/assets/abenext_engage/engage.css?v=0.1.9">
+<link rel="stylesheet" href="/assets/abenext_engage/engage.css?v=0.1.10">
 </head>
 <body>
 <svg class="symbol-library" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
@@ -90,12 +90,23 @@
 <form id="agent-form">
 <div class="studio-field"><label for="agent-name">Agent name</label><input id="agent-name" maxlength="100" required placeholder="Document Follow-up Agent"></div>
 <div class="studio-field"><label for="agent-language">Language</label><select id="agent-language"><option>English + Urdu</option><option>English</option><option>Urdu</option></select></div>
-<fieldset class="voice-selection"><legend>{{ icon('phone') }} World-wide Voice Provider</legend><p class="studio-help">Optional country-specific preference. No provider is connected or selected by default.</p>
+<fieldset class="voice-selection"><legend>{{ icon('phone') }} World-wide Voice Provider</legend><p class="studio-help">Choose any listed provider independently of country. No provider is connected or selected by default.</p>
 <div class="voice-region-grid"><div class="studio-field"><label for="voice-country">Country / region</label><select id="voice-country"><option value="">Not selected</option><option value="Pakistan">🇵🇰 Pakistan</option><option value="United Kingdom">🇬🇧 United Kingdom (London)</option><option value="United States">🇺🇸 United States (USA)</option><option value="Other">🌐 Other country / region</option></select></div>
 <div class="studio-field" id="custom-country-wrap" hidden><label for="custom-country">Other country / region</label><input id="custom-country" maxlength="100" placeholder="Country name"></div>
-<div class="studio-field"><label for="voice-provider">Voice provider</label><select id="voice-provider"><option value="">Not selected</option></select></div>
+<div class="studio-field"><label for="voice-provider">Voice provider</label><select id="voice-provider"><option value="">Not selected</option>{% for provider in voice_catalog | default([]) %}<option value="{{ provider.name | e }}">{{ provider.name | e }}</option>{% endfor %}</select></div>
 <div class="studio-field" id="custom-provider-wrap" hidden><label for="custom-provider">Other provider name</label><input id="custom-provider" maxlength="100" placeholder="Provider name only"></div></div>
-<p class="studio-help">Options are draft labels, not verified service availability. No automatic routing or fallback.</p></fieldset>
+<p class="studio-help">Provider choice is independent of country. Options are draft labels, not verified service availability. No automatic routing or fallback.</p>
+<div class="provider-manuals" id="provider-manuals"><div class="manual-heading">{{ icon('file') }} <strong>Provider setup manual</strong></div><p id="manual-empty" class="studio-help">Select a provider to see its setup checklist and documentation.</p>
+{% for provider in voice_catalog | default([]) %}
+<article class="provider-manual" data-provider="{{ provider.name | e }}" hidden>
+<h4>{{ provider.name | e }} <span class="status-pill">{{ provider.kind | e }}</span></h4>
+<ol>{% for step in provider.steps %}<li>{{ step | e }}</li>{% endfor %}</ol>
+{% if provider.url %}<a class="manual-link" href="{{ provider.url | e }}" target="_blank" rel="noopener noreferrer">Official provider documentation {{ icon('arrow') }}</a>{% else %}<p class="studio-help">Use the official documentation supplied by your chosen provider.</p>{% endif %}
+<p class="studio-help">Preparation guide only. Integration and live calling remain locked.</p>
+</article>
+{% endfor %}
+<details class="manual-directory"><summary>Browse all provider manuals</summary><ul>{% for provider in voice_catalog | default([]) %}<li><button type="button" class="manual-select" data-select-provider="{{ provider.name | e }}">{{ provider.name | e }} {{ icon('arrow') }}</button></li>{% endfor %}</ul></details>
+</div></fieldset>
 <div class="studio-field"><label for="agent-greeting">Greeting</label><textarea id="agent-greeting" maxlength="500" rows="3" required placeholder="Hello, this is an Abenext test agent."></textarea></div>
 <div class="studio-field"><label for="agent-instructions">Agent instructions</label><textarea id="agent-instructions" maxlength="4000" rows="5" required placeholder="Use fictional information only. Confirm the exact follow-up date, time and timezone."></textarea></div>
 <div class="studio-buttons"><button class="studio-save" type="submit">{{ icon('file') }} Save draft</button><button class="studio-reset" type="button" id="agent-new">New draft</button></div>
@@ -105,8 +116,8 @@
 <section class="studio-preview"><h3>Conversation preview</h3><span class="status-pill">Text-only simulation</span><div class="preview-chat"><div class="chat-agent"><span class="chat-avatar">{{ icon('agents') }}</span><div><small id="preview-name">New agent</small><p id="preview-greeting">Your greeting will appear here.</p></div></div><div class="chat-user">Hello, I am reviewing the test agent.</div></div><div class="studio-note">{{ icon('info') }} <span>Preview displays your draft greeting only. No AI response is generated, no microphone is opened and no call is placed.</span></div><div class="studio-provider"><span>Country / region</span><strong id="preview-country">Not selected</strong><span>Voice provider preference</span><strong id="preview-provider">Not selected</strong><span>AI engine</span><strong>Not selected</strong></div></section>
 </div>
 </section>
-<script src="/assets/abenext_engage/studio.js?v=0.1.9" defer></script>
-<footer class="page-footer"><span>Abenext Engage · v0.1.9</span><span>Planned controls are locked until the applicable milestone is approved.</span></footer>
+<script src="/assets/abenext_engage/studio.js?v=0.1.10" defer></script>
+<footer class="page-footer"><span>Abenext Engage · v0.1.10</span><span>Planned controls are locked until the applicable milestone is approved.</span></footer>
 </main>
 </body>
 </html>

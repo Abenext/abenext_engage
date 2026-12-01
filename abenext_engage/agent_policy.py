@@ -1,5 +1,6 @@
 """Provider-neutral draft validation. No AI or telephony integration."""
 import re
+from abenext_engage.provider_catalog import PROVIDERS
 
 LANGUAGES = ("English", "Urdu", "English + Urdu")
 
@@ -28,13 +29,7 @@ def valid_id(name):
 
 
 COUNTRIES = ("", "Pakistan", "United Kingdom", "United States", "Other")
-PROVIDERS = {
-    "": ("",),
-    "Pakistan": ("", "Zong", "Custom SIP / PBX", "Other"),
-    "United Kingdom": ("", "Twilio", "Custom SIP / PBX", "Other"),
-    "United States": ("", "Twilio", "Custom SIP / PBX", "Other"),
-    "Other": ("", "Twilio", "Custom SIP / PBX", "Other"),
-}
+
 
 
 def selection_label(value, field):
@@ -51,8 +46,8 @@ def validate_voice_selection(country, other_country, provider, other_provider):
     provider = "" if provider is None else provider
     if not isinstance(country, str) or country not in COUNTRIES:
         raise ValueError("Invalid voice country")
-    if not isinstance(provider, str) or provider not in PROVIDERS[country]:
-        raise ValueError("Invalid voice provider for country")
+    if not isinstance(provider, str) or provider not in PROVIDERS:
+        raise ValueError("Invalid voice provider")
     return {
         "voice_country": country,
         "custom_country": selection_label(other_country, "custom country") if country == "Other" else "",

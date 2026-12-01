@@ -25,3 +25,6 @@
 
 - v0.1.8 offline CI and package passed (run 46675022897).
 - v0.1.9: owner-requested worldwide voice-provider preference in agent drafts, with Pakistan, UK/London, USA, and other countries. Optional country-filtered Zong/Twilio/SIP/other labels; no actual carrier selection finalized, no live routing or provider credentials. Five offline tests added. Existing draft schema requires targeted reload; deployment/CI pending.
+
+- v0.1.9 offline CI and package passed (run 46675393698).
+- v0.1.10: owner-requested independent worldwide provider directory with 13 entries, provider-specific preparation manuals, official links (Other uses customer-supplied docs), catalog/schema consistency and offline render/validation tests. No automatic routing, selected default, secret collection or live adapters. Targeted schema reload required. Live verification and CI pending.

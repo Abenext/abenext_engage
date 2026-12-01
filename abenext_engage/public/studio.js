@@ -8,12 +8,14 @@
   const save = form.querySelector('button[type="submit"]');
   const csrf = document.querySelector('meta[name="engage-csrf"]').content;
   let drafts = [], busy = false, loaded = false;
-  const providers = {"":[""], Pakistan:["","Zong","Custom SIP / PBX","Other"], "United Kingdom":["","Twilio","Custom SIP / PBX","Other"], "United States":["","Twilio","Custom SIP / PBX","Other"], Other:["","Twilio","Custom SIP / PBX","Other"]};
+  const providerOptions = Array.from(fields.voice_provider.options, option => option.value);
+  const manualButtons = Array.from(document.querySelectorAll("[data-select-provider]"));
   function syncVoice(preferred=fields.voice_provider.value) {
     const country = fields.voice_country.value;
-    const options = providers[country] || [""];
-    fields.voice_provider.replaceChildren(...options.map(p => new Option(p || "Not selected", p)));
-    fields.voice_provider.value = options.includes(preferred) ? preferred : "";
+    fields.voice_provider.value = providerOptions.includes(preferred) ? preferred : "";
+    const chosen = fields.voice_provider.value;
+    byId("manual-empty").hidden = Boolean(chosen);
+    document.querySelectorAll("[data-provider]").forEach(panel => { panel.hidden = panel.dataset.provider !== chosen; });
     const customCountry = country === "Other", customProvider = fields.voice_provider.value === "Other";
     byId("custom-country-wrap").hidden = !customCountry;
     byId("custom-provider-wrap").hidden = !customProvider;
@@ -42,6 +44,7 @@
     select.disabled = value || !loaded;
     byId("agent-new").disabled = value || !loaded;
     Object.values(fields).forEach(field => { field.disabled = value || !loaded; });
+    manualButtons.forEach(button => { button.disabled = value || !loaded; });
   }
   async function api(method, data) {
     const options = {credentials:"same-origin", cache:"no-store", headers:{"Accept":"application/json"}};
@@ -68,7 +71,8 @@
   }
   select.addEventListener("change", () => choose(select.value));
   byId("agent-new").addEventListener("click", () => choose(""));
-  fields.voice_country.addEventListener("change", () => { fields.custom_provider.value = ""; syncVoice(""); preview(); });
+  fields.voice_country.addEventListener("change", () => { syncVoice(); preview(); });
+  manualButtons.forEach(button => button.addEventListener("click", () => { syncVoice(button.dataset.selectProvider); preview(); }));
   fields.voice_provider.addEventListener("change", () => { syncVoice(); preview(); });
   form.addEventListener("input", preview);
   form.addEventListener("submit", async e => {

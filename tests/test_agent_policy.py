@@ -34,10 +34,9 @@ class AgentPolicyTests(unittest.TestCase):
         self.assertEqual(d["custom_country"], "Canada")
         self.assertEqual(d["custom_provider"], "Example SIP")
 
-    def test_voice_mismatch_and_missing_custom_label(self):
+    def test_invalid_provider_and_missing_custom_label(self):
         args = ("Agent", "English", "Hi", "Test")
-        for kw in ({"voice_country":"United States","voice_provider":"Zong"},
-                   {"voice_provider":"Twilio"}, {"voice_country":"Other"},
+        for kw in ({"voice_country":"United States","voice_provider":"Unknown"}, {"voice_country":"Other"},
                    {"voice_country":"Pakistan","voice_provider":"Other"},
                    {"voice_country":["Pakistan"]}):
             with self.subTest(kw=kw), self.assertRaises(ValueError):
@@ -47,3 +46,12 @@ class AgentPolicyTests(unittest.TestCase):
         d = validate_draft("Agent", "Urdu", "Hi", "Test", "Pakistan", "Canada", "Zong", "Old")
         self.assertEqual(d["custom_country"], "")
         self.assertEqual(d["custom_provider"], "")
+
+
+    def test_all_providers_independent_of_country(self):
+        from abenext_engage.provider_catalog import PROVIDERS
+        for country in ("", "Pakistan", "United Kingdom", "United States"):
+            for provider in PROVIDERS:
+                draft = validate_draft("Agent", "English", "Hi", "Test", voice_country=country,
+                                       voice_provider=provider, custom_provider="Example" if provider == "Other" else "")
+                self.assertEqual(draft["voice_provider"], provider)

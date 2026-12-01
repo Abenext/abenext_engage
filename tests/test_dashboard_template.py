@@ -1,6 +1,7 @@
 import unittest
 from pathlib import Path
 from jinja2 import Environment, select_autoescape
+from abenext_engage.provider_catalog import CATALOG
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -10,7 +11,7 @@ class DashboardTests(unittest.TestCase):
         template = Environment(autoescape=select_autoescape(default=True)).from_string(
             (ROOT / "abenext_engage/www/engage.html").read_text()
         )
-        return template.render(test_enabled=enabled, attempts=attempts or [])
+        return template.render(test_enabled=enabled, attempts=attempts or [], voice_catalog=CATALOG)
 
     def test_locked_preview(self):
         html = self.render()
@@ -20,7 +21,7 @@ class DashboardTests(unittest.TestCase):
         self.assertEqual(html.count(' disabled title='), 4)
         self.assertEqual(html.count(' disabled title='), 4)
         self.assertNotIn("Test environment</span>", html)
-        self.assertIn("engage.css?v=0.1.9", html)
+        self.assertIn("engage.css?v=0.1.10", html)
 
     def test_isolated_state_and_escaping(self):
         self.assertIn("Not started", self.render(True))
@@ -48,3 +49,10 @@ class DashboardTests(unittest.TestCase):
             self.assertIn(label, html)
         self.assertIn('id="voice-provider"', html)
         self.assertIn("No automatic routing or fallback", html)
+
+    def test_every_provider_has_manual(self):
+        html = self.render()
+        for entry in CATALOG:
+            self.assertIn('data-provider="' + entry["name"] + '"', html)
+            self.assertIn('data-select-provider="' + entry["name"] + '"', html)
+        self.assertEqual(html.count('class="provider-manual"'), len(CATALOG))

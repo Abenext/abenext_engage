@@ -1,0 +1,23 @@
+import json
+import unittest
+from pathlib import Path
+from urllib.parse import urlsplit
+
+from abenext_engage.provider_catalog import CATALOG, PROVIDERS
+
+
+class CatalogTests(unittest.TestCase):
+    def test_catalog_consistent_with_schema(self):
+        path = Path(__file__).resolve().parents[1] / "abenext_engage/abx_engage/doctype/abx_engage_agent/abx_engage_agent.json"
+        fields = json.loads(path.read_text())["fields"]
+        options = next(field["options"] for field in fields if field["fieldname"] == "voice_provider")
+        self.assertEqual(tuple(options.split("\n")), PROVIDERS)
+        self.assertEqual(len(set(PROVIDERS)), len(PROVIDERS))
+
+    def test_manual_complete(self):
+        for entry in CATALOG:
+            self.assertGreaterEqual(len(entry["steps"]), 4)
+            if entry["name"] != "Other":
+                self.assertEqual(urlsplit(entry["url"]).scheme, "https")
+            else:
+                self.assertEqual(entry["url"], "")
