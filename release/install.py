@@ -14,7 +14,7 @@ import zipfile
 from pathlib import Path, PurePosixPath
 
 APP = "abenext_engage"
-VERSION = "0.1.30"
+VERSION = "0.1.31"
 NAME = "Abenext_Engage_Dev_v" + VERSION + ".zip"
 
 
@@ -61,7 +61,7 @@ def main():
     apps, sites = bench / "apps", bench / "sites"
     site = sites / a.site
     python = bench / "env/bin/python"
-    if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9.-]*", a.site) or site.is_symlink() or not (site / "site_config.json").is_file():
+    if a.site.lower().rstrip(".") == "abenext.com" or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9.-]*", a.site) or site.is_symlink() or not (site / "site_config.json").is_file():
         raise ValueError("Explicit existing test site required")
     if apps.is_symlink() or sites.is_symlink() or archive.is_symlink() or archive.resolve() != apps / NAME:
         raise ValueError("Upload the exact archive into bench/apps")

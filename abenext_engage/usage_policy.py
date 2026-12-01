@@ -72,7 +72,7 @@ def stored_call_meter(raw):
         a=b=None
         count=0
         missing=None
-    return {"voice_seconds":seconds(stored.get("voice_seconds")) if evidence.get("carrier_status") in TERMINAL else None,
+    return {"voice_seconds":seconds(stored.get("voice_seconds")) if isinstance(evidence.get("carrier_status"),str) and evidence.get("carrier_status") in TERMINAL else None,
             "observed_responses":count,"missing_responses":missing,"input_tokens":a,"output_tokens":b}
 
 

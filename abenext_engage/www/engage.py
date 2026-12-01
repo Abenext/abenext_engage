@@ -15,7 +15,7 @@ def get_context(context):
     context.no_cache = 1
     context.voice_catalog = CATALOG
     context.engage_csrf_token = frappe.sessions.get_csrf_token()
-    context.test_enabled = test_allowed(
+    context.test_enabled = frappe.local.site.lower().rstrip(".") != "abenext.com" and test_allowed(
         frappe.conf.get("abenext_engage_e1_test"),
         frappe.get_installed_apps(),
         frappe.session.user,

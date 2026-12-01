@@ -83,7 +83,7 @@ def enqueue(follow_up,rule):
         if plan["state"] not in ("Due","Scheduled"):
             frappe.throw("Follow-up is not eligible")
         doc=frappe.get_doc({"doctype":DT,"follow_up":follow_up,"rule":rule,
-                            "action_type":config["action_type"],"scheduled_utc":plan["scheduled_utc"],
+                            "action_type":config["action_type"],"scheduled_utc":dt.datetime.fromisoformat(plan["scheduled_utc"]).isoformat(timespec="microseconds"),
                             "state":"Scheduled","attempts":0,"last_outcome":"Not attempted",
                             "reason":"Scheduled internal simulation","rule_revision":rr,"follow_revision":fr,"mode":MODE})
         doc.flags.engage_simulation_write=True
@@ -100,7 +100,7 @@ def process_due():
     with lock():
         stamp=now()
         names=frappe.get_all(DT,filters={"state":["in",["Scheduled","Retry scheduled"]],
-                                        "scheduled_utc":["<=",stamp.isoformat()]},
+                                        "scheduled_utc":["<=",stamp.isoformat(timespec="microseconds")]},
                              pluck="name",order_by="scheduled_utc asc, name asc",limit_page_length=50)
         changed=0
         for name in names:

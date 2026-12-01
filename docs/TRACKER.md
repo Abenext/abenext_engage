@@ -87,3 +87,6 @@
 
 - v0.1.29 offline CI and package passed (run 46705576792).
 - v0.1.30: allowlisted observed E1 carrier duration/token snapshot, completed AI chat usage field, bounded isolated review, Decimal blended-rate cost scenario. No complete billing ledger, actual cost reconciliation or commercial integration. Master v1 lacks Engage; no Server change. Actual DB, provider and HTTP validation pending.
+
+- v0.1.30 offline CI/package passed (46707373337).
+- v0.1.31: consolidated readiness inventory and direct permission probe; explicit mixed-site page/installer guard, malformed legacy usage handling, normalized new execution timestamps. No real provider or site tests, no commercial customer activation. Remaining dependencies in docs/ACCEPTANCE.md.

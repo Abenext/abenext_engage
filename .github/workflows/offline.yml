@@ -28,9 +28,9 @@ jobs:
         with:
           python-version: "3.11"
       - run: python release/build.py --ref HEAD --output dist
-      - run: python -m zipfile -t dist/Abenext_Engage_Dev_v0.1.30.zip
+      - run: python -m zipfile -t dist/Abenext_Engage_Dev_v0.1.31.zip
       - run: python release/verify_package.py
       - uses: actions/upload-artifact@v4
         with:
-          name: Engage-Dev-v0.1.30
+          name: Engage-Dev-v0.1.31
           path: dist/*

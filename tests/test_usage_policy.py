@@ -39,3 +39,6 @@ class UsageTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 estimate(*args)
         self.assertFalse(aggregate([{}]*1001,[])["available"])
+
+    def test_invalid_stored_status(self):
+        self.assertIsNone(stored_call_meter(json.dumps({'carrier_status': [], 'test_usage': {'voice_seconds':90}}))['voice_seconds'])

@@ -66,6 +66,6 @@ def outcome_transition(record,rule,job,now,outcome,rule_revision,follow_revision
         return {"state":"Cancelled","last_outcome":outcome,"reason":"Cancelled by test operator"}
     if outcome in RETRYABLE and rule["action_type"]=="Callback" and 1<=job["attempts"]<=rule["max_retries"]:
         return {"state":"Retry scheduled","last_outcome":outcome,
-                "scheduled_utc":(now+dt.timedelta(minutes=rule["retry_minutes"])).isoformat(),
+                "scheduled_utc":(now+dt.timedelta(minutes=rule["retry_minutes"])).astimezone(dt.timezone.utc).isoformat(timespec="microseconds"),
                 "reason":"Retry scheduled after confirmed fictional outcome"}
     return {"state":"Blocked","last_outcome":outcome,"reason":"Outcome or retry limit prohibits retry"}
