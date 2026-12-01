@@ -49,3 +49,29 @@ def save_provider(connection_name, voice_country, voice_provider, connection_typ
         doc = frappe.get_doc({"doctype": DT, **values})
         doc.insert(ignore_permissions=True)
     return public_draft(doc)
+
+
+@frappe.whitelist(methods=["POST"])
+def delete_provider(name, expected_modified, confirmation=None):
+    require_admin()
+    if not valid_id(name) or confirmation != "DELETE_PROVIDER_DRAFT":
+        frappe.throw("Explicit provider deletion confirmation required")
+    from abenext_engage.provider_credentials import private_dir
+    from abenext_engage.e1_policy import attempt_lock
+    from abenext_engage.provider_delete_policy import credentials_present
+    private = private_dir()
+    with attempt_lock(private):
+        doc = frappe.get_doc(DT, name, for_update=True)
+        if doc.status != "Draft" or str(doc.modified) != str(expected_modified):
+            return {"deleted": False, "reason": "Connection changed or is not a draft. Refresh before deleting."}
+        if credentials_present(private, name):
+            return {"deleted": False, "reason": "Remove the stored credentials before deleting this connection."}
+        if frappe.db.exists("DocType", "ABX Engage Agent") and frappe.db.exists("ABX Engage Agent", {"provider_connection": name}):
+            return {"deleted": False, "reason": "Unlink this connection from its AI agents before deleting."}
+        try:
+            frappe.delete_doc(DT, name, ignore_permissions=True)
+        except frappe.LinkExistsError:
+            frappe.db.rollback()
+            return {"deleted": False, "reason": "Connection is linked to another record. Remove the link first."}
+        frappe.db.commit()
+        return {"deleted": True, "name": name}

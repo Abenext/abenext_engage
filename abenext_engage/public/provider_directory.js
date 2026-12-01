@@ -125,12 +125,34 @@
       });
       const td = document.createElement("td"), button = document.createElement("button");
       button.type="button";button.className="studio-reset provider-dismiss";button.textContent="Edit";
-      button.addEventListener("click",()=>openSetup(row.voice_provider,row));td.append(button);tr.append(td);list.append(tr);
+      button.disabled=busy||testing;
+      button.addEventListener("click",()=>openSetup(row.voice_provider,row));
+      const actions=document.createElement("div"),remove=document.createElement("button");
+      actions.className="provider-row-actions";
+      remove.type="button";remove.className="provider-delete";remove.textContent="Delete";
+      remove.disabled=busy||testing||!loaded||!csrf||row.status!=="Draft";
+      remove.addEventListener("click",()=>deleteProvider(row));
+      actions.append(button,remove);td.append(actions);tr.append(td);list.append(tr);
     });
     if (!matches.length) {
       const tr=document.createElement("tr"),td=document.createElement("td");td.colSpan=6;td.textContent=loaded?"No matching saved connections.":"Saved connections unavailable.";tr.append(td);list.append(tr);
     }
     id("provider-list-status").textContent = loaded ? matches.length+" of "+rows.length+" saved drafts"+(truncated?" (latest 100 only)":"") : "Draft storage unavailable. Complete the targeted schema upgrade.";
+  }
+  async function deleteProvider(row) {
+    if(busy||testing||!loaded||!csrf||row.status!=="Draft")return;
+    if(!window.confirm("Delete provider connection "+row.connection_name+"? This cannot be undone."))return;
+    busy=true;render();updateFields();
+    const feedback=id("provider-delete-feedback");
+    feedback.textContent="Deleting connection…";
+    try {
+      const result=await api("delete_provider",{name:row.name,expected_modified:row.modified,confirmation:"DELETE_PROVIDER_DRAFT"});
+      if(!result||result.deleted!==true){feedback.textContent=result?.reason||"Deletion not confirmed. Refresh before retrying.";return;}
+      rows=rows.filter(item=>item.name!==row.name);
+      feedback.textContent="Provider connection deleted.";
+      try{await refresh();}catch(_){loaded=false;feedback.textContent="Connection deleted. Reload to refresh the list.";}
+    }catch(_){loaded=false;feedback.textContent="Deletion not confirmed. Reload and check the list before retrying.";}
+    finally{busy=false;render();updateFields();}
   }
   async function refresh() {
     const result = await api("list_providers");

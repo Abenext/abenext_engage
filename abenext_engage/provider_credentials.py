@@ -86,6 +86,7 @@ def configure(name,confirmation=None):
         raise RuntimeError("Existing Frappe site encryption key required; configure securely before continuing")
     from frappe.utils.password import encrypt
     with attempt_lock(private_dir()):
+        check_provider(name)
         with warnings.catch_warnings():
             warnings.simplefilter("error",getpass.GetPassWarning)
             sid=getpass.getpass("Twilio test account SID (hidden): ")

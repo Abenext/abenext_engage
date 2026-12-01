@@ -62,6 +62,7 @@ def configure(name,account_sid,auth_token,calling_number,confirmation=None):
     try:
         data=validate(account_sid,auth_token,calling_number)
         with attempt_lock(private_dir()):
+            check_provider(name)
             store_cipher(path_for(name),encrypt(json.dumps(data,separators=(",",":"))))
         return summary(data)
     except Exception:
