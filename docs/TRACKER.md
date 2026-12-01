@@ -94,3 +94,5 @@
 - v0.1.32: professional workspace headings; preserve preview/simulation/locked states and authorization gates. No new schema or live activation.
 
 - v0.1.33: collapsed provider setup manuals in every active provider dialog, expand on demand; reset disclosure on each open. No data or authorization changes.
+
+- v0.1.34: fix oversized provider manual chevron by using shared icon class and explicit 16px SVG flex sizing. No schema changes.
