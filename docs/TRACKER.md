@@ -39,3 +39,6 @@
 
 - v0.1.13 offline CI and package passed (run 46686151825).
 - v0.1.14: first-page redesign with shared branded sidebar and independent dashboard, provider, AI agent and read-only studio website routes. E1 technical details collapsed under readiness; no fabricated metrics. Existing draft API/DocTypes unchanged; remaining modules explicitly marked planned. Added route-gate and template tests. Live site route verification pending.
+
+- v0.1.14 offline CI and package passed (run 46687788329).
+- v0.1.15: dedicated provider draft DocType, CRUD create/read/update (no deletion), list/search, country-first new/edit modal, provider-specific manuals and validated non-secret SIP/API connection metadata. Administrator-only, optimistic edit check, no credentials, no outbound requests or live calling. Existing agent linkage and commercial access pending. Four validation tests and template assertions added; live schema/CI checks pending.

@@ -14,7 +14,7 @@ import zipfile
 from pathlib import Path, PurePosixPath
 
 APP = "abenext_engage"
-VERSION = "0.1.14"
+VERSION = "0.1.15"
 NAME = "Abenext_Engage_E1_v" + VERSION + ".zip"
 
 
@@ -86,7 +86,7 @@ def main():
         installed = json.loads(capture("bench", "--site", a.site, "execute", "frappe.get_installed_apps").splitlines()[-1])
         if set(installed) != {"frappe"}:
             raise ValueError("Clean Frappe-only test site required")
-        subprocess.run([str(python), "-c", "import sys,frappe; frappe.init(site=sys.argv[1],sites_path='.'); frappe.connect(); assert not frappe.db.exists('DocType','ABX Engage Call Log'); assert not frappe.db.exists('DocType','ABX Engage Agent'); assert not frappe.db.exists('Module Def','ABX Engage'); frappe.destroy()", a.site], cwd=sites, env=env, check=True)
+        subprocess.run([str(python), "-c", "import sys,frappe; frappe.init(site=sys.argv[1],sites_path='.'); frappe.connect(); assert not frappe.db.exists('DocType','ABX Engage Call Log'); assert not frappe.db.exists('DocType','ABX Engage Agent'); assert not frappe.db.exists('DocType','ABX Engage Voice Provider'); assert not frappe.db.exists('Module Def','ABX Engage'); frappe.destroy()", a.site], cwd=sites, env=env, check=True)
         if any((apps / "frappe/frappe/www" / n).exists() for n in ("engage.html", "engage.py", "engage", "engage_providers.html", "engage_providers.py", "engage_agents.html", "engage_agents.py", "engage_studio.html", "engage_studio.py")):
             raise ValueError("Route collision")
         return version

@@ -1,0 +1,101 @@
+{
+  "doctype": "DocType",
+  "name": "ABX Engage Voice Provider",
+  "module": "ABX Engage",
+  "autoname": "hash",
+  "engine": "InnoDB",
+  "title_field": "connection_name",
+  "field_order": [
+    "connection_name",
+    "voice_country",
+    "custom_country",
+    "voice_provider",
+    "custom_provider",
+    "connection_type",
+    "sip_host",
+    "sip_port",
+    "sip_transport",
+    "api_base_url",
+    "status"
+  ],
+  "fields": [
+    {
+      "fieldname": "connection_name",
+      "label": "Connection Name",
+      "fieldtype": "Data",
+      "reqd": 1,
+      "in_list_view": 1
+    },
+    {
+      "fieldname": "voice_country",
+      "label": "Country / Region",
+      "fieldtype": "Select",
+      "options": "\nPakistan\nUnited Kingdom\nUnited States\nOther",
+      "reqd": 1,
+      "in_list_view": 1
+    },
+    {
+      "fieldname": "custom_country",
+      "label": "Other Country / Region",
+      "fieldtype": "Data",
+      "depends_on": "eval:doc.voice_country=='Other'"
+    },
+    {
+      "fieldname": "voice_provider",
+      "label": "Voice Provider",
+      "fieldtype": "Select",
+      "options": "\nZong\nJazz Business\nGamma\nBT Business\nTwilio\nTelnyx\nVonage\nPlivo\nBandwidth\nSignalWire\nInfobip\nVoxtelesys\nMicrosoft Teams Phone\nCustom SIP / PBX\nOther",
+      "reqd": 1,
+      "in_list_view": 1
+    },
+    {
+      "fieldname": "custom_provider",
+      "label": "Custom Provider Name",
+      "fieldtype": "Data",
+      "depends_on": "eval:doc.voice_provider=='Other'"
+    },
+    {
+      "fieldname": "connection_type",
+      "label": "Connection Type",
+      "fieldtype": "Select",
+      "options": "\nSIP Trunk\nVoice API\nExisting PBX\nOther",
+      "reqd": 1
+    },
+    {
+      "fieldname": "sip_host",
+      "label": "SIP Host (draft)",
+      "fieldtype": "Data",
+      "depends_on": "eval:doc.connection_type=='SIP Trunk'||doc.connection_type=='Existing PBX'"
+    },
+    {
+      "fieldname": "sip_port",
+      "label": "SIP Port",
+      "fieldtype": "Int",
+      "depends_on": "eval:doc.connection_type=='SIP Trunk'||doc.connection_type=='Existing PBX'"
+    },
+    {
+      "fieldname": "sip_transport",
+      "label": "SIP Transport",
+      "fieldtype": "Select",
+      "options": "\nTLS\nTCP\nUDP",
+      "depends_on": "eval:doc.connection_type=='SIP Trunk'||doc.connection_type=='Existing PBX'"
+    },
+    {
+      "fieldname": "api_base_url",
+      "label": "HTTPS API Base URL (draft)",
+      "fieldtype": "Data",
+      "depends_on": "eval:doc.connection_type=='Voice API'"
+    },
+    {
+      "fieldname": "status",
+      "label": "Status",
+      "fieldtype": "Select",
+      "options": "Draft",
+      "default": "Draft",
+      "read_only": 1,
+      "in_list_view": 1
+    }
+  ],
+  "permissions": [],
+  "track_changes": 0
+}
