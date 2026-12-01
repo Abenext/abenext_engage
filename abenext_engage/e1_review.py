@@ -36,6 +36,7 @@ def summarize(raw):
     return {
         "artifact_metadata": artifacts,
         "evidence_available": True,
+        "direction": data.get("direction") if data.get("direction") in ("inbound","outbound") else "unknown",
         "carrier_status": status,
         "duration_seconds": number(duration, 3600),
         "audio_frames": number(data.get("audio_frames"), 1_000_000),
@@ -69,7 +70,7 @@ def database_evidence(data):
     duration=data.get("duration_seconds")
     if isinstance(duration,str) and duration.isascii() and duration.isdecimal() and len(duration)<=5:
         duration=int(duration)
-    return {"carrier_status":status if isinstance(status,str) and status in TERMINAL else "unknown",
+    return {"direction":data.get("direction") if data.get("direction") in ("inbound","outbound") else "unknown","carrier_status":status if isinstance(status,str) and status in TERMINAL else "unknown",
             "audio_frames":number(data.get("audio_frames"),1_000_000),
             "duration_seconds":number(duration,3600),
             "interruptions":number(data.get("interruptions"),10000),

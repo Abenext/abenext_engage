@@ -4,13 +4,13 @@ from pathlib import Path
 
 PHASES=(
     (1,"Database integration","Database rollback verification","Clean v15/v16 install and recovery"),
-    (2,"Voice providers","Protected credentials and account-read adapter","Real authorized provider verification and other adapters"),
+    (2,"Voice providers","Protected credentials and multiple account-read adapters","Real authorized provider verification and other adapters"),
     (3,"AI configuration","Model and voice configuration","Actual provider session"),
     (4,"Voice Studio","Local microphone and scripted playback","Browser and audio quality verification"),
     (5,"Speech-to-speech","Bounded isolated relay","Live latency, full-duplex and interruption acceptance"),
-    (6,"Telephone history","Single-call proof and private artifacts","Authorized call, recording and retention verification"),
+    (6,"Telephone history","Inbound/outbound isolated proof, private artifacts and review linkage","Authorized call, recording and retention verification"),
     (7,"Automation","Persisted simulation and retry","Worker verification and actual delivery adapter"),
-    (8,"Chat and knowledge","Text extraction and bounded memory","PDF parser and live chat validation"),
+    (8,"Chat and knowledge","Text extraction, reviewed source context and bounded browser-turn memory","PDF parser and live chat validation"),
     (9,"Usage and billing","Partial usage and cost scenarios","Reconciliation and approved Server billing contract"),
     (10,"Customer onboarding","Administrator boundaries and setup checklist","Approved signup, portal, entitlement and tenant isolation verification"),
 )

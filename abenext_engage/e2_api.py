@@ -28,6 +28,11 @@ def validate_links(kind, values):
         target = spec["options"]
         if not frappe.db.exists(target, values[field]):
             raise ValueError("Linked record does not exist")
+        if field=="call_log":
+            from abenext_engage.proof import test_gate
+            test_gate()
+            if frappe.db.get_value(target,values[field],"status") not in ("Completed","Failed"):
+                raise ValueError("Select terminal isolated call evidence")
         if field in ("commitment", "call_review"):
             linked_contact = frappe.db.get_value(target, values[field], "contact")
             if linked_contact != values.get("contact"):
@@ -65,6 +70,16 @@ def link_options(kind):
         target = field["options"]
         if not frappe.db.exists("DocType", target):
             frappe.throw("Linked schema unavailable")
+        if target=="ABX Engage Call Log":
+            from abenext_engage.proof import test_gate
+            try:
+                test_gate()
+            except RuntimeError:
+                result[key]={"rows":[],"truncated":False}
+                continue
+            rows=frappe.get_all(target,filters={"status":["in",["Completed","Failed"]]},fields=["name","status","creation"],order_by="creation desc, name asc",limit_page_length=101)
+            result[key]={"rows":[{"name":r.name,"label":str(r.creation)+" · "+r.status} for r in rows[:100]],"truncated":len(rows)>100}
+            continue
         label = {"ABX Engage Contact":"contact_name","ABX Engage Agent":"agent_name",
                  "ABX Engage Call Review":"review_title","ABX Engage Commitment":"subject"}[target]
         rows = frappe.get_all(target, fields=["name",label], order_by="modified desc, name asc", limit_page_length=101)
@@ -95,3 +110,27 @@ def save_record(kind, values, name=None, expected_modified=None):
         doc = frappe.get_doc({"doctype":spec["doctype"], **clean})
         doc.insert(ignore_permissions=True)
     return public_row(doc, spec)
+
+@frappe.whitelist(methods=["POST"])
+def followup_from_commitment(kind,name,expected_modified,confirmation=None):
+    """Create an internal draft follow-up using the existing commitment and review links."""
+    require_admin()
+    from abenext_engage.gemini_setup import protected_post
+    from abenext_engage.provider_credentials import private_dir
+    from abenext_engage.e1_policy import attempt_lock
+    if kind!="commitments" or not valid_id(name) or confirmation!="CREATE_INTERNAL_FOLLOWUP" or not protected_post():
+        frappe.throw("Explicit follow-up authorization required",frappe.PermissionError)
+    source=spec_for("commitments")
+    target=spec_for("followups")
+    with attempt_lock(private_dir()):
+        row=frappe.db.get_value(source["doctype"],name,record_fields(source),as_dict=True,for_update=True)
+        if not row or str(row.modified)!=str(expected_modified) or row.status!="Pending":
+            frappe.throw("Commitment changed or not pending")
+        existing=frappe.get_all(target["doctype"],filters={"commitment":name,"status":["!=","Cancelled"]},fields=["name"],limit_page_length=2)
+        if existing:
+            return {"created":False,"reason":"A linked follow-up already exists","name":existing[0].name}
+        values=validate_record("followups",{"contact":row.contact,"commitment":name,"subject":row.subject,"due_date":row.due_date,"due_time":row.due_time,"timezone":row.timezone,"notes":"Created from saved commitment; internal follow-up only.","status":"Pending"})
+        validate_links("followups",values)
+        doc=frappe.get_doc({"doctype":target["doctype"],**values}).insert(ignore_permissions=True)
+        frappe.db.commit()
+        return {"created":True,"name":doc.name,"external_dispatches":0}

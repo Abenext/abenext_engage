@@ -51,7 +51,7 @@ def capability(agent):
     return {"ready":ready,"reason":"Selected provider microphone turn available; consent required." if ready else "Provider microphone adapter, runtime or site authorization unavailable."}
 
 @frappe.whitelist(methods=["POST"])
-def send(agent,audio,confirmation=None):
+def send(agent,audio,confirmation=None,knowledge=None,history=None,context_confirmation=None):
     doc,settings=selected(agent)
     if not site_enabled() or not protected_post() or confirmation!="AUTHORIZE_MICROPHONE_TURN":
         frappe.throw("Protected microphone authorization required",frappe.PermissionError)
@@ -81,6 +81,16 @@ def send(agent,audio,confirmation=None):
                 profile=load_profile(provider)
                 key=profile["key"]
             payload={"key":key,"model":settings["ai_model"],"voice":settings["ai_voice"],"language":str(doc.language)[:40],"greeting":str(doc.greeting or "")[:2000],"instructions":str(doc.instructions or "")[:6000],"audio":audio}
+            from abenext_engage.voice_context_policy import context_text
+            source=None
+            if knowledge:
+                from abenext_engage.e4_api import require_schema,KNOW,KF
+                from abenext_engage.agent_policy import valid_id
+                require_schema()
+                if not valid_id(knowledge):raise ValueError("Invalid knowledge source")
+                source=frappe.db.get_value(KNOW,knowledge,KF,as_dict=True)
+                if not source:raise ValueError("Knowledge source unavailable")
+            payload["instructions"]=context_text(payload["instructions"],doc.language,source,history,context_confirmation)
             if provider in PAIR:
                 payload.update(pair)
             if provider=="Azure OpenAI":
@@ -98,3 +108,40 @@ def send(agent,audio,confirmation=None):
             return {"verified":True,"audio":data["audio"],"input_text":str(data.get("input_text",""))[:4000],"output_text":str(data.get("output_text",""))[:4000]}
     except Exception:
         return {"verified":False,"reason":"Microphone turn not confirmed. Check provider charges and configuration before retrying."}
+
+@frappe.whitelist(methods=["GET"])
+def context_options(agent):
+    doc,settings=selected(agent)
+    from abenext_engage.e4_api import require_schema,KNOW
+    require_schema()
+    filters={"status":"Ready for Preview"}
+    if doc.language!="English + Urdu":
+        filters["language"]=["in",[doc.language,"English + Urdu"]]
+    rows=frappe.get_all(KNOW,filters=filters,fields=["name","title"],order_by="modified desc, name asc",limit_page_length=101)
+    return {"sources":[dict(r) for r in rows[:100]],"truncated":len(rows)>100}
+
+@frappe.whitelist(methods=["GET"])
+def telephone_readiness(agent):
+    doc,settings=selected(agent)
+    from abenext_engage.telephone_contract import route
+    from abenext_engage.provider_api import DT as PROVIDER_DT
+    connection=doc.get("provider_connection")
+    if not connection:
+        return {"ready":False,"reason":"Link a saved voice provider connection in AI Agents.","live_enabled":False}
+    row=frappe.db.get_value(PROVIDER_DT,connection,["name","voice_provider","connection_type","status"],as_dict=True)
+    if not row:
+        return {"ready":False,"reason":"Saved connection unavailable.","live_enabled":False}
+    try:
+        selection={"provider_connection":connection,"ai_provider":settings["ai_provider"],"status":doc.status}
+        plan=route(row,selection,"inbound")
+        if row["voice_provider"]=="Twilio" and row["connection_type"]=="Voice API":
+            from abenext_engage.twilio_setup_api import status
+        else:
+            from abenext_engage.common_account_api import status
+        try:
+            stored=status(connection).get("configured") is True
+        except Exception:
+            stored=False
+        return {"ready":False,"provider":plan["provider"],"family":plan["family"],"ai_provider":plan["ai_provider"],"credentials_configured":stored,"remote_metadata_adapter":plan["remote_metadata_adapter"],"isolated_proof_exists":plan["isolated_proof_exists"],"reason":plan["reason"],"live_enabled":False}
+    except ValueError:
+        return {"ready":False,"reason":"Saved telephone route selection unavailable.","live_enabled":False}

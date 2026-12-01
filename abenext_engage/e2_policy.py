@@ -48,6 +48,11 @@ SPECS = json.loads(r'''{
         "required": false,
         "options": "ABX Engage Agent"
       },
+      "call_log": {
+        "kind": "Link",
+        "required": false,
+        "options": "ABX Engage Call Log"
+      },
       "review_title": {
         "kind": "Data",
         "required": true

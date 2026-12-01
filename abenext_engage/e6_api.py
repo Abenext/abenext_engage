@@ -49,6 +49,11 @@ def readiness():
         restricted=not bool(frappe.get_meta(doctype).permissions) if exists else False
         checks.append({"doctype":doctype,"installed":exists,"empty_permissions":restricted})
     from abenext_engage.install_setup import status as encryption_status
+    from abenext_engage.common_voice_api import runtime
+    try:
+        runtime_present=runtime().is_file()
+    except Exception:
+        runtime_present=False
     return {"version":__version__,"installation":encryption_status(),"schemas":checks,"route_count":len(ROUTES),
             "commercial_enabled":False,"live_call_accepted":False,
-            "customer_onboarding_enabled":False,"phase_checks":phases(),"mode":"Administrator development preview"}
+            "customer_onboarding_enabled":False,"runtime_present":runtime_present,"phase_checks":phases(),"mode":"Administrator development preview"}

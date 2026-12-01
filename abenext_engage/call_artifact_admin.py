@@ -24,3 +24,28 @@ def inventory():
         return {"attempt_present":True,"attempt":row.name,"files_present":present,
                 "retention_review_due":expired,"artifact_metadata":info,
                 "legacy_database_review_required":True,"automatic_deletion":False}
+
+
+def purge_expired(confirmation=None):
+    """Explicit isolated operator cleanup. Retain sanitized Call Log metrics."""
+    test_gate()
+    if confirmation!="AUTHORIZE_EXPIRED_E1_ARTIFACT_REMOVAL":
+        raise ValueError("Explicit retention cleanup confirmation required")
+    private=private_dir()
+    with attempt_lock(private):
+        rows=frappe.get_all(DT,fields=["name","status"],limit_page_length=2)
+        if len(rows)!=1 or rows[0].status not in ("Completed","Failed"):
+            raise RuntimeError("One terminal reconciled proof required")
+        paths=exact_paths(private,rows[0].name)
+        if not protected_exists(paths["evidence"]):
+            return {"removed":0,"reason":"No protected expiry evidence; review any remaining tracks manually"}
+        evidence=read_private_json(paths["evidence"])
+        expiry=metadata(evidence).get("artifact_delete_by_utc")
+        if not expiry or dt.datetime.fromisoformat(expiry)>dt.datetime.now(dt.timezone.utc):
+            return {"removed":0,"reason":"Retention deadline not reached or unknown"}
+        present=[path for path in paths.values() if protected_exists(path)]
+        # Delete evidence last, so an interrupted cleanup can be retried.
+        present.sort(key=lambda path:path==paths["evidence"])
+        for path in present:
+            path.unlink()
+        return {"removed":len(present),"sanitized_metrics_retained":True}

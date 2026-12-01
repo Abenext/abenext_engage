@@ -31,7 +31,7 @@
       columns.forEach(key => {const td=document.createElement("td");td.textContent=label(key,row[key]);tr.append(td);});
       const td=document.createElement("td"), button=document.createElement("button");
       button.type="button";button.textContent="Edit";button.className="studio-reset provider-dismiss";
-      button.disabled=!loaded||!csrf||busy;button.addEventListener("click",()=>open(row));td.append(button);tr.append(td);tbody.append(tr);
+      button.disabled=!loaded||!csrf||busy;button.addEventListener("click",()=>open(row));td.append(button);if(kind==="commitments"&&row.status==="Pending"){const follow=document.createElement("button");follow.type="button";follow.className="studio-reset";follow.textContent="Create Follow-up";follow.disabled=!loaded||!csrf||busy;follow.addEventListener("click",()=>followup(row));td.append(follow);}tr.append(td);tbody.append(tr);
     });
     if(!matches.length){const tr=document.createElement("tr"),td=document.createElement("td");td.colSpan=columns.length+1;td.textContent=loaded?"No matching records.":"Records unavailable.";tr.append(td);tbody.append(tr);}
     id("e2-list-status").textContent = loaded ? matches.length+" of "+rows.length+" records"+(truncated?" (latest 100 only)":"") : "Workflow unavailable. Verify schema, session and application workers.";
@@ -55,6 +55,10 @@
     id("e2-message").textContent=Object.values(links).some(x=>x.truncated)?"Link lists show the latest 100 records.":"";
     id("e2-save").disabled=false;
     dialog.showModal();
+  }
+  async function followup(row){
+    if(busy||!loaded||!csrf||!window.confirm("Create an internal follow-up from this commitment? No call or message will be sent."))return;
+    busy=true;render();try{const d=await api("followup_from_commitment",{name:row.name,expected_modified:row.modified,confirmation:"CREATE_INTERNAL_FOLLOWUP"});id("e2-list-status").textContent=d.created?"Follow-up created. Open Follow-ups.":d.reason||"Follow-up not created.";}catch(_){id("e2-list-status").textContent="Creation not confirmed. Check Follow-ups before retrying.";}finally{busy=false;for(const button of id("e2-list").querySelectorAll("button"))button.disabled=!loaded||!csrf;}
   }
   async function refresh(){
     const [records,options]=await Promise.all([api("list_records"),api("link_options")]);
