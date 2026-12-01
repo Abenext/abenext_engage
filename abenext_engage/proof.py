@@ -24,6 +24,17 @@ def verify():
 
 
 def run():
+    return _run(False)
+
+
+def incoming(confirmation=None):
+    """One explicitly authorized incoming test, never available on mixed sites."""
+    if confirmation != "AUTHORIZE_ISOLATED_INBOUND_TEST":
+        raise RuntimeError("Explicit inbound authorization required")
+    return _run(True)
+
+
+def _run(inbound):
     test_gate()
     private = Path(frappe.get_site_path("private")).resolve()
     config = private / "engage-e1.json"
@@ -33,11 +44,15 @@ def run():
         if frappe.db.count(DT):
             raise RuntimeError("E1 attempt already exists; reconcile carrier outcome; no redial")
         subprocess.run([str(python), str(media), "--check", str(config)], check=True, timeout=15)
+        if inbound:
+            from abenext_engage.e1_policy import load_config
+            if load_config(config).get("inbound_authorized") is not True:
+                raise RuntimeError("Private inbound authorization required")
         doc = frappe.get_doc({"doctype": DT, "status": "Reserved"}).insert(ignore_permissions=True)
         frappe.db.commit()
         result = private / ("engage-e1-" + doc.name + ".json")
         try:
-            subprocess.run([str(python), str(media), "--run", str(config), str(result)], check=True, timeout=300)
+            subprocess.run([str(python), str(media), "--incoming" if inbound else "--run", str(config), str(result)], check=True, timeout=300)
             evidence = read_private_json(result)
             doc.provider_sid = evidence.get("call_sid")
             doc.carrier_status = evidence.get("carrier_status")

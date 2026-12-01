@@ -16,6 +16,7 @@ from xml.etree.ElementTree import Element, SubElement, tostring
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from abenext_engage.e1_policy import TERMINAL, load_config, validate_config
 from abenext_engage.call_artifacts import Tracks, recording_policy, deadline
+from abenext_engage.inbound_policy import InboundGate, decode_form
 
 STOP = re.compile(r"\s*(stop|please stop|end call|hang up|stop the call|بس|بند کریں|کال بند کریں)[.!؟۔\s]*", re.I)
 
@@ -138,7 +139,7 @@ async def preflight(c):
         return await check_providers(c, client)
 
 
-async def run(c, result):
+async def run(c, result, inbound=False):
     import uvicorn
     from starlette.applications import Starlette
     from starlette.responses import PlainTextResponse
@@ -160,12 +161,37 @@ async def run(c, result):
             "model": c["model"], "cost_reconciled": False}
     sid_ready, finished = asyncio.Event(), asyncio.Event()
     gate = StreamGate(c, nonce, validator)
+    incoming_gate = InboundGate(c, validator) if inbound else None
+    incoming_ready = False
+    data["direction"] = "inbound" if inbound else "outbound"
 
     def save():
         write_evidence(result, data)
 
     async def health(request):
         return PlainTextResponse("engage-e1-ready")
+
+    async def incoming(request):
+        if not incoming_ready or not incoming_gate or request.url.query or request.headers.get("content-type", "").split(";")[0].strip().lower() != "application/x-www-form-urlencoded":
+            return PlainTextResponse("Unavailable", status_code=403)
+        try:
+            body = bytearray()
+            async with asyncio.timeout(5):
+                async for chunk in request.stream():
+                    body.extend(chunk)
+                    if len(body) > 16384:
+                        raise ValueError("Body limit")
+            form = decode_form(bytes(body))
+            validate_config(c)
+            sid = incoming_gate.claim(form, request.headers.get("x-twilio-signature", ""))
+            if not sid:
+                return PlainTextResponse("Unavailable", status_code=403)
+            data["call_sid"] = sid
+            save()  # Durable identity before granting media access.
+            sid_ready.set()
+            return PlainTextResponse(twiml(c, nonce), media_type="application/xml")
+        except Exception:
+            return PlainTextResponse("Unavailable", status_code=403)
 
     async def handler(ws):
         if not gate.handshake(ws.headers.get("x-twilio-signature", "")):
@@ -304,7 +330,7 @@ async def run(c, result):
                 pass
 
     server = uvicorn.Server(uvicorn.Config(
-        Starlette(routes=[Route("/engage-e1/health", health), WebSocketRoute("/engage-e1/media", handler)]),
+        Starlette(routes=[Route("/engage-e1/health", health), WebSocketRoute("/engage-e1/media", handler)] + ([Route("/engage-e1/incoming", incoming, methods=["POST"])] if inbound else [])),
         host="127.0.0.1", port=c["port"], log_level="critical", access_log=False, ws_max_size=65536))
     task = asyncio.create_task(server.serve())
     call = None
@@ -330,13 +356,25 @@ async def run(c, result):
         async with ai_connection(c) as ai:
             await configure(ai, c)
         validate_config(c)  # Authorization may have expired during provider preflight.
-        data["dial_requested"] = True
-        save()
-        call = await asyncio.to_thread(client.calls.create, to=c["to_number"], from_=c["from_number"],
-                                       twiml=twiml(c, nonce), time_limit=c["max_seconds"], timeout=20, record=False)
-        data["call_sid"] = call.sid
-        save()
-        sid_ready.set()
+        if inbound:
+            if c.get("inbound_authorized") is not True:
+                raise ValueError("Separate inbound authorization required")
+            data["waiting_for_inbound"] = True
+            save()
+            incoming_ready = True
+            try:
+                await asyncio.wait_for(sid_ready.wait(), 60)
+            finally:
+                incoming_ready = False
+            call = await asyncio.to_thread(client.calls(data["call_sid"]).fetch)
+        else:
+            data["dial_requested"] = True
+            save()
+            call = await asyncio.to_thread(client.calls.create, to=c["to_number"], from_=c["from_number"],
+                                           twiml=twiml(c, nonce), time_limit=c["max_seconds"], timeout=20, record=False)
+            data["call_sid"] = call.sid
+            save()
+            sid_ready.set()
         deadline = time.monotonic() + c["max_seconds"] + 40
         while time.monotonic() < deadline:
             call = await asyncio.to_thread(client.calls(call.sid).fetch)
@@ -347,6 +385,12 @@ async def run(c, result):
     except Exception as exc:
         data["error"] = type(exc).__name__
     finally:
+        incoming_ready = False
+        if inbound and call is None and data.get("call_sid"):
+            try:
+                call = await asyncio.to_thread(client.calls(data["call_sid"]).fetch)
+            except Exception:
+                data["error"] = "Carrier reconciliation required"
         if call:
             try:
                 if call.status not in TERMINAL:
@@ -377,16 +421,19 @@ def main():
     action = p.add_mutually_exclusive_group(required=True)
     action.add_argument("--check", action="store_true")
     action.add_argument("--run", action="store_true")
+    action.add_argument("--incoming", action="store_true")
     action.add_argument("--preflight", action="store_true")
     p.add_argument("config")
     p.add_argument("result", nargs="?")
     a = p.parse_args()
     try:
         c = load_config(a.config)
-        if a.run:
+        if a.run or a.incoming:
+            if a.incoming and c.get("inbound_authorized") is not True:
+                raise ValueError("Separate inbound authorization required")
             if not a.result:
                 raise ValueError("Result path required")
-            asyncio.run(run(c, Path(a.result)))
+            asyncio.run(run(c, Path(a.result), inbound=a.incoming))
         elif a.preflight:
             print(json.dumps(asyncio.run(preflight(c))))
         else:
