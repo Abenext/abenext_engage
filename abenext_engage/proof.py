@@ -60,3 +60,18 @@ def run():
         doc.save(ignore_permissions=True)
         frappe.db.commit()
         return {"attempt": doc.name, "status": doc.status, "carrier_status": doc.carrier_status, "evidence_file": result.name}
+
+
+def preflight():
+    """Check provider access without calling or reserving a call. CLI only."""
+    test_gate()
+    private = Path(frappe.get_site_path("private")).resolve()
+    media = Path(frappe.get_app_path("abenext_engage")).parent / "media/proof.py"
+    python = private / "engage-e1-venv/bin/python"
+    with os.fdopen(os.open(private / "engage-e1.lock", os.O_CREAT | os.O_RDWR | os.O_NOFOLLOW, 0o600), "a") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        output = subprocess.check_output(
+            [str(python), str(media), "--preflight", str(private / "engage-e1.json")],
+            text=True, timeout=60,
+        )
+        return json.loads(output)

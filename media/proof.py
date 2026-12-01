@@ -60,6 +60,47 @@ def write_evidence(path, data):
     os.replace(tmp, path)
 
 
+def ai_connection(c):
+    from websockets.asyncio.client import connect
+
+    return connect("wss://api.openai.com/v1/realtime?" + urlencode({"model": c["model"]}),
+                   additional_headers={"Authorization": "Bearer " + c["openai_api_key"]},
+                   open_timeout=10, close_timeout=5, max_size=2**20)
+
+
+async def configure(ai, c):
+    await ai.send(json.dumps(session(c)))
+    async with asyncio.timeout(15):
+        while True:
+            event = json.loads(await ai.recv())
+            if event["type"] == "session.updated":
+                return
+            if event["type"] == "error":
+                raise RuntimeError("AI session rejected")
+
+
+async def check_providers(c, client, connect_ai=ai_connection):
+    # Read-only carrier request and AI session negotiation. Never create a call,
+    # submit audio, or request a model response here.
+    account = await asyncio.to_thread(client.api.accounts(c["account_sid"]).fetch)
+    if account.status != "active":
+        raise RuntimeError("Carrier account inactive")
+    async with connect_ai(c) as ai:
+        await configure(ai, c)
+    return {"carrier_account": "active", "ai_session": "configured",
+            "call_placed": False, "audio_sent": False,
+            "number_authorization_verified": False, "cost_verified": False}
+
+
+async def preflight(c):
+    from twilio.http.http_client import TwilioHttpClient
+    from twilio.rest import Client
+
+    client = Client(c["account_sid"], c["auth_token"], http_client=TwilioHttpClient(timeout=10))
+    async with asyncio.timeout(45):
+        return await check_providers(c, client)
+
+
 async def run(c, result):
     import uvicorn
     from starlette.applications import Starlette
@@ -69,7 +110,6 @@ async def run(c, result):
     from twilio.http.http_client import TwilioHttpClient
     from twilio.request_validator import RequestValidator
     from twilio.rest import Client
-    from websockets.asyncio.client import connect
     import urllib.request
 
     client = Client(c["account_sid"], c["auth_token"], http_client=TwilioHttpClient(timeout=10))
@@ -83,21 +123,6 @@ async def run(c, result):
 
     def save():
         write_evidence(result, data)
-
-    def ai_connection():
-        return connect("wss://api.openai.com/v1/realtime?" + urlencode({"model": c["model"]}),
-                       additional_headers={"Authorization": "Bearer " + c["openai_api_key"]},
-                       open_timeout=10, close_timeout=5, max_size=2**20)
-
-    async def configure(ai):
-        await ai.send(json.dumps(session(c)))
-        async with asyncio.timeout(15):
-            while True:
-                event = json.loads(await ai.recv())
-                if event["type"] == "session.updated":
-                    return
-                if event["type"] == "error":
-                    raise RuntimeError("AI session rejected")
 
     async def health(request):
         return PlainTextResponse("engage-e1-ready")
@@ -130,8 +155,8 @@ async def run(c, result):
             marks = {}
             played = generated = index = 0
             blocked = set()
-            async with ai_connection() as ai:
-                await configure(ai)
+            async with ai_connection(c) as ai:
+                await configure(ai, c)
 
                 async def send(obj):
                     await ai.send(json.dumps(obj))
@@ -255,8 +280,8 @@ async def run(c, result):
         account = await asyncio.to_thread(client.api.accounts(c["account_sid"]).fetch)
         if account.status != "active":
             raise RuntimeError("Carrier account inactive")
-        async with ai_connection() as ai:
-            await configure(ai)
+        async with ai_connection(c) as ai:
+            await configure(ai, c)
         data["dial_requested"] = True
         save()
         call = await asyncio.to_thread(client.calls.create, to=c["to_number"], from_=c["from_number"],
@@ -298,6 +323,7 @@ def main():
     action = p.add_mutually_exclusive_group(required=True)
     action.add_argument("--check", action="store_true")
     action.add_argument("--run", action="store_true")
+    action.add_argument("--preflight", action="store_true")
     p.add_argument("config")
     p.add_argument("result", nargs="?")
     a = p.parse_args()
@@ -307,6 +333,8 @@ def main():
             if not a.result:
                 raise ValueError("Result path required")
             asyncio.run(run(c, Path(a.result)))
+        elif a.preflight:
+            print(json.dumps(asyncio.run(preflight(c))))
         else:
             print("Protected E1 configuration validated; live access not tested")
     except Exception as exc:
