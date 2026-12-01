@@ -20,6 +20,8 @@ Record sanitized reproduction, root cause, version, regression coverage and actu
 
 | ENG-012 | Two separate saves required for provider and account configuration | v0.1.42 combines them in one UI action, keeps saved credentials when blank and reports partial save without creating another record on retry. | Browser verification pending. |
 
+| ENG-013 | Gemini fields disabled after frontend update | Screenshot shows new key section with old provider metadata, consistent with stale HTTP workers. v0.1.45 checks configuration API revision and displays explicit update requirement. | CLI and HTTP version alignment still to be verified; do not bypass credential authorization. |
+
 ## Release acceptance
 
 Fresh v15/v16 isolated install, existing site backup/recovery, protected storage, Administrator-only HTTP/CSRF, provider create/edit/delete, masked credential persistence and explicit account verification must pass on actual framework/browser. Keep unresolved issues open. No automatic live calls, customer onboarding or billing.

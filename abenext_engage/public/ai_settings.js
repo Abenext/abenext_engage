@@ -28,7 +28,7 @@
     key.disabled=consent.disabled=!ready||busy||!geminiEnabled||!gemini||!csrf;
     remove.disabled=key.disabled||!geminiCredential.configured;
     key.placeholder=geminiCredential.configured?"Stored — enter only to replace":"Enter Gemini API Key";
-    id("gemini-key-status").textContent=geminiCredential.state||"Unavailable";
+    id("gemini-key-status").textContent=!ready?status.textContent:geminiCredential.state||"Unavailable";
     fields.realtime_model.disabled=fields.realtime_model.disabled||!supported;
     fields.voice.disabled=fields.voice.disabled||!supported;
     id("ai-save").disabled=!ready||busy||!csrf;
@@ -46,7 +46,9 @@
     return result.message;
   }
   function fill(data){
-    if(!Array.isArray(data.providers)||!data.providers.length)throw Error("Server update required");
+    if(data.configuration_revision!==2 || !Array.isArray(data.providers) || !data.providers.some(p=>p.name==="Google Gemini"&&p.configuration_available===true) || typeof data.gemini_enabled!=="boolean"){
+      const error=Error("Application server update required");error.stale=true;throw error;
+    }
     providers=data.providers;
     options(fields.ai_provider,providers.map(p=>p.name),data.settings.ai_provider);
     updateChoices(data.settings.realtime_model,data.settings.voice);
@@ -58,7 +60,7 @@
     ready=true;
   }
   api("get_settings").then(data=>{fill(data);status.textContent="Saved configuration loaded.";})
-    .catch(()=>{status.textContent="AI configuration unavailable. Check schema update and web workers.";}).finally(sync);
+    .catch(error=>{ready=false;status.textContent=error.stale?"Application server update required. Administrator must reload web workers and reopen this page.":"AI configuration unavailable. Check schema update and web workers.";id("ai-adapter-status").textContent=status.textContent;}).finally(sync);
   fields.ai_provider.addEventListener("change",()=>{key.value="";consent.checked=false;updateChoices();authorize.checked=false;id("ai-result").textContent="";sync();});
   form.addEventListener("change",()=>{authorize.checked=false;id("ai-result").textContent="";sync();});
   authorize.addEventListener("change",sync);
