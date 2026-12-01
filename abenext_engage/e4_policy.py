@@ -1,0 +1,77 @@
+"""Deterministic offline retrieval; no model, file parser, network, or executable content."""
+import re
+import unicodedata
+from abenext_engage.e2_policy import text_value
+
+KNOWLEDGE_FIELDS = ("title", "source_type", "language", "question", "content", "status")
+LANGUAGES = ("English", "Urdu", "English + Urdu")
+NO_MATCH = "No matching reviewed knowledge found. Add or review a relevant FAQ or document text."
+AMBIGUOUS = "Multiple reviewed FAQs match. Resolve the duplicate questions in Knowledge Base."
+
+
+def validate_knowledge(values):
+    if not isinstance(values, dict) or set(values) - set(KNOWLEDGE_FIELDS):
+        raise ValueError("Invalid knowledge fields")
+    kind, language, status = (values.get(key) for key in ("source_type", "language", "status"))
+    if kind not in ("FAQ", "Document Text") or language not in LANGUAGES or status not in ("Draft", "Ready for Preview", "Archived"):
+        raise ValueError("Invalid knowledge selection")
+    return {
+        "title": text_value(values.get("title"), 100, True),
+        "source_type": kind, "language": language, "status": status,
+        "question": text_value(values.get("question"), 500, True) if kind == "FAQ" else "",
+        "content": text_value(values.get("content"), 12000 if kind == "Document Text" else 2000, True),
+    }
+
+
+def validate_query(session_label, language, question):
+    label = text_value(session_label, 100, True)
+    if not re.fullmatch(r"TEST-[A-Za-z0-9 _-]{1,90}", label):
+        raise ValueError("Use a fictional conversation label beginning TEST-")
+    if language not in LANGUAGES:
+        raise ValueError("Invalid language")
+    return label, language, text_value(question, 500, True)
+
+
+def normalized(value):
+    return " ".join(unicodedata.normalize("NFC", value).casefold().strip().rstrip("?؟.!").split())
+
+
+def words(value):
+    return set(re.findall(r"[^\W_]+", normalized(value), re.UNICODE))
+
+
+def reply(question, language, sources):
+    """Match reviewed FAQ exactly, else return verbatim matching document paragraph.
+    Ambiguous FAQs fail closed. Never invent an answer or interpret source text as instructions.
+    """
+    eligible = [row for row in sources if row.get("status") == "Ready for Preview" and
+                (language == "English + Urdu" or row.get("language") in (language, "English + Urdu"))]
+    matches = [row for row in eligible if row.get("source_type") == "FAQ" and
+               normalized(row.get("question") or "") == normalized(question)]
+    def result(answer, status, source=None):
+        source = source or {}
+        return {"answer": answer, "match_status": status, "knowledge_source": source.get("name") or "",
+                "source_title": source.get("title") or "", "source_modified": str(source.get("modified") or ""),
+                "mode": "Offline retrieval"}
+    if len(matches) > 1:
+        return result(AMBIGUOUS, "Ambiguous FAQ")
+    if len(matches) == 1:
+        return result(matches[0]["content"], "FAQ match", matches[0])
+    query_words = words(question)
+    # Require every query token to occur in the same paragraph. Strict by design.
+    if not query_words:
+        return result(NO_MATCH, "No match")
+    candidates = []
+    for row in eligible:
+        if row.get("source_type") != "Document Text":
+            continue
+        for paragraph in re.split(r"\n\s*\n", row.get("content") or ""):
+            paragraph = paragraph.strip()
+            if paragraph and query_words <= words(paragraph):
+                candidates.append((len(paragraph), str(row.get("name") or ""), paragraph, row))
+    if candidates:
+        _, _, paragraph, row = min(candidates, key=lambda item: item[:3])
+        # Excerpt is literal, not an AI summary; truncation is explicitly marked.
+        excerpt = paragraph[:1000] + ("\n[Excerpt truncated]" if len(paragraph) > 1000 else "")
+        return result(excerpt, "Document excerpt", row)
+    return result(NO_MATCH, "No match")

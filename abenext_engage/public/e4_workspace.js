@@ -1,0 +1,110 @@
+(() => {
+  "use strict";
+  const root=document.getElementById("e4-workspace");
+  if(!root)return;
+  const id=key=>document.getElementById(key),status=id("e4-status");
+  const csrf=document.querySelector('meta[name="engage-csrf"]').content;
+  let rows=[],selected=null,loaded=false,busy=false,truncated=false;
+  async function api(method,payload){
+    const opts={credentials:"same-origin",cache:"no-store",headers:{"Accept":"application/json"}};
+    if(payload){opts.method="POST";opts.headers["Content-Type"]="application/json";opts.headers["X-Frappe-CSRF-Token"]=csrf;opts.body=JSON.stringify(payload);}
+    const response=await fetch("/api/method/abenext_engage.e4_api."+method,opts),result=await response.json();
+    if(!response.ok||result.exc||result.exception||!("message" in result))throw Error("Request failed");
+    return result.message;
+  }
+  function appendRow(values,action,handler,disabled=false){
+    const tr=document.createElement("tr");
+    values.forEach(v=>{const td=document.createElement("td");td.textContent=v||"—";tr.append(td);});
+    const td=document.createElement("td"),button=document.createElement("button");
+    button.type="button";button.className="studio-reset provider-dismiss";button.textContent=action;button.disabled=disabled;
+    button.addEventListener("click",handler);td.append(button);tr.append(td);id("e4-rows").append(tr);
+  }
+  function empty(count,message){
+    const tr=document.createElement("tr"),td=document.createElement("td");td.colSpan=count;td.textContent=message;tr.append(td);id("e4-rows").append(tr);
+  }
+  async function refresh(method){
+    const result=await api(method);
+    if(!Array.isArray(result?.rows))throw Error("Invalid list");
+    rows=result.rows;truncated=Boolean(result.truncated);loaded=true;
+  }
+  function sourceLabel(item){
+    return item.source_title?"Source: "+item.source_title+" · Revision: "+(item.source_modified||"Unknown"):"No source matched.";
+  }
+  if(root.dataset.e4Page==="knowledge"){
+    const dialog=id("e4-dialog"),form=id("e4-form");
+    const fields={title:id("e4-title"),source_type:id("e4-type"),language:id("e4-language"),question:id("e4-question"),content:id("e4-content"),status:id("e4-source-status")};
+    function sync(){
+      const faq=fields.source_type.value==="FAQ";
+      id("e4-question-wrap").hidden=!faq;fields.question.disabled=!faq;fields.question.required=faq;
+      fields.content.maxLength=faq?2000:12000;
+      id("e4-content-label").textContent=faq?"FAQ answer *":"Document text *";
+      id("e4-save").disabled=busy||!loaded||!csrf;
+    }
+    function render(){
+      const query=id("e4-search").value.trim().toLowerCase(),type=id("e4-type-filter").value;
+      const matches=rows.filter(r=>(!type||r.source_type===type)&&[r.title,r.question,r.language,r.status].some(v=>String(v||"").toLowerCase().includes(query)));
+      id("e4-rows").replaceChildren();
+      matches.forEach(r=>appendRow([r.title,r.source_type,r.language,r.status],"Edit",()=>open(r),!loaded||!csrf||busy));
+      if(!matches.length)empty(5,loaded?"No matching knowledge sources.":"Knowledge unavailable.");
+      status.textContent=loaded?matches.length+" of "+rows.length+" sources"+(truncated?" (latest 100 only)":""):"Knowledge unavailable. Verify the schema and application workers.";
+      id("e4-new").disabled=!loaded||!csrf||busy;
+    }
+    function open(record=null){
+      if(!loaded||!csrf||busy)return;
+      selected=record;form.reset();
+      if(record)Object.keys(fields).forEach(k=>{fields[k].value=record[k]??"";});
+      id("e4-form-title").textContent=record?"Edit knowledge":"New knowledge";id("e4-message").textContent="";sync();dialog.showModal();
+    }
+    fields.source_type.addEventListener("change",sync);
+    id("e4-new").addEventListener("click",()=>open());
+    id("e4-search").addEventListener("input",render);id("e4-type-filter").addEventListener("change",render);
+    dialog.addEventListener("cancel",e=>{if(busy)e.preventDefault();});
+    dialog.addEventListener("submit",e=>{if(busy&&e.target!==form)e.preventDefault();});
+    form.addEventListener("submit",async e=>{
+      e.preventDefault();if(busy||!loaded||!csrf||!form.reportValidity()||fields.content.value.length>fields.content.maxLength)return;
+      const payload={values:Object.fromEntries(Object.entries(fields).map(([k,v])=>[k,v.value]))};
+      if(selected){payload.name=selected.name;payload.expected_modified=selected.modified;}
+      busy=true;sync();id("e4-message").textContent="Saving…";
+      try{
+        const saved=await api("save_knowledge",payload);if(!saved?.name)throw Error("Save unconfirmed");
+        try{await refresh("list_knowledge");dialog.close();}catch(_){loaded=false;id("e4-message").textContent="Saved. Reload to refresh.";}
+      }catch(_){loaded=false;id("e4-message").textContent="Save not confirmed. Reload and check before retrying.";}
+      finally{busy=false;sync();render();}
+    });
+    refresh("list_knowledge").then(render).catch(()=>{loaded=false;render();});return;
+  }
+  if(root.dataset.e4Page==="chat"){
+    const form=id("e4-chat-form"),button=id("e4-ask");
+    button.disabled=!csrf;
+    status.textContent=csrf?"Ready for offline retrieval.":"Session token unavailable. Reload the page.";
+    form.addEventListener("submit",async e=>{
+      e.preventDefault();if(busy||!csrf||!form.reportValidity())return;
+      busy=true;button.disabled=true;
+      const payload={session_label:id("e4-session").value,language:id("e4-chat-language").value,question:id("e4-chat-question").value};
+      id("e4-question-view").textContent=payload.question;id("e4-answer-view").textContent="Looking up reviewed knowledge…";id("e4-match-view").textContent="";id("e4-source-view").textContent="";status.textContent="Processing offline…";
+      try{
+        const result=await api("ask",payload);
+        if(!result?.name||typeof result.answer!=="string")throw Error("Unconfirmed");
+        id("e4-answer-view").textContent=result.answer;id("e4-match-view").textContent=result.match_status;id("e4-source-view").textContent=sourceLabel(result);
+        status.textContent="Exchange saved. No AI service or external channel used.";
+        busy=false;button.disabled=false;
+      }catch(_){
+        id("e4-answer-view").textContent="Response not confirmed.";status.textContent="Check Conversation History and reload before retrying.";
+      }
+    });return;
+  }
+  const dialog=id("e4-dialog");
+  function renderHistory(){
+    const query=id("e4-search").value.trim().toLowerCase();
+    const matches=rows.filter(r=>[r.session_label,r.question,r.source_title,r.match_status].some(v=>String(v||"").toLowerCase().includes(query)));
+    id("e4-rows").replaceChildren();
+    matches.forEach(r=>appendRow([r.session_label,r.question,r.match_status,r.source_title,r.creation],"View",()=>{
+      id("e4-history-meta").textContent=r.session_label+" · "+r.language+" · "+r.match_status+" · "+r.creation;
+      id("e4-question-view").textContent=r.question;id("e4-answer-view").textContent=r.answer;id("e4-source-view").textContent=sourceLabel(r);dialog.showModal();
+    }));
+    if(!matches.length)empty(6,loaded?"No matching exchanges.":"History unavailable.");
+    status.textContent=loaded?matches.length+" of "+rows.length+" exchanges"+(truncated?" (latest 100 only)":""):"Conversation history unavailable.";
+  }
+  id("e4-search").addEventListener("input",renderHistory);
+  refresh("list_conversations").then(renderHistory).catch(()=>{loaded=false;renderHistory();});
+})();

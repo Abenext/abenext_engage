@@ -51,3 +51,6 @@
 
 - v0.1.17 offline CI and package passed (run 46691104630).
 - v0.1.18: E3 offline automation rules DocType, independent Automation and Follow-up Queue pages, rule list/create/edit/pause, timezone-aware callback/reminder plan, bounded hypothetical retries, blocked ineligible/uncertain cases. No dispatch or scheduler hooks. First 100 pending records preview only. New regression tests; live acceptance and original handoff scope verification pending.
+
+- v0.1.18 offline CI and package passed (run 46692496120).
+- v0.1.19: E4 offline Knowledge Base (FAQ and manually pasted document text), Chat preview using deterministic reviewed-source retrieval, immutable conversation exchange snapshots and History. Two DocTypes, admin-only APIs, separate routes, six policy tests and render regression. No model/provider or external channels, uploads/ingestion, customer access or live AI. Original handoff not available; exact acceptance scope and deployment checks pending.

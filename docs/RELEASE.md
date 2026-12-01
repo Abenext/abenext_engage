@@ -11,8 +11,8 @@ Fresh isolated Frappe-only bench/site, no existing Engage source, no ERPNext or 
     read -rp 'Isolated site: ' SITE
     read -rp 'Committed SHA: ' COMMIT
     read -rp 'Published ZIP SHA256: ' SHA
-    python3 apps/Abenext_Engage_E1_v0.1.18.zip --bench "$PWD" --site "$SITE" --commit "$COMMIT" --sha256 "$SHA" --check
-    python3 apps/Abenext_Engage_E1_v0.1.18.zip --bench "$PWD" --site "$SITE" --commit "$COMMIT" --sha256 "$SHA" --confirm-isolated-test
+    python3 apps/Abenext_Engage_E1_v0.1.19.zip --bench "$PWD" --site "$SITE" --commit "$COMMIT" --sha256 "$SHA" --check
+    python3 apps/Abenext_Engage_E1_v0.1.19.zip --bench "$PWD" --site "$SITE" --commit "$COMMIT" --sha256 "$SHA" --confirm-isolated-test
 
 On success the exact ZIP and unique extraction directory are removed; backup and journal stay. Check list-apps and proof.verify, then /engage over authenticated HTTP. HTTP screenshots and live call are separate acceptance checks.
 
