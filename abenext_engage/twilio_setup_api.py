@@ -34,7 +34,8 @@ def summary(data):
 def capability():
     require_admin()
     from abenext_engage.install_setup import status as encryption_status
-    return {"enabled":enabled(),**encryption_status(),"live_calls_enabled":False}
+    from abenext_engage import __version__
+    return {"enabled":enabled(),"api_version":__version__,**encryption_status(),"live_calls_enabled":False}
 
 @frappe.whitelist(methods=["GET"])
 def status(name):

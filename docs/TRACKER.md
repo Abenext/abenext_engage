@@ -108,3 +108,5 @@
 - v0.1.39: permanent issue register, conservative install-time key bootstrap, installer verification before ZIP cleanup, readiness status, credential prerequisite and sanitized HTTP error class. v0.1.38 CI passed (46724818634). Fresh install/browser delete/account acceptance remain open.
 
 - v0.1.40: persistent accessible account configuration save feedback immediately below Save Credentials; confirmed backend result required for success, failure displayed separately. v0.1.39 CI passed (46727215288). Actual development screenshot confirms saved credentials readable; account access remains unverified.
+
+- v0.1.41: fix busy-state list redraw after provider save, add in-page Refresh List, keep Twilio popup open after draft save, show account fields on initial Voice API selection, masked saved placeholders, distinguish older backend capability from missing encryption, and hide redundant isolated controls when unavailable. No secret prefill or schema changes. v0.1.40 CI passed (46727965462); browser verification pending.

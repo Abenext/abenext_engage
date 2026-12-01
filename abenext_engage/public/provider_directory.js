@@ -34,6 +34,9 @@
     id("directory-open").disabled = true;
     id("provider-count").textContent = region.value ? matches.length + " of " + options.length + " directory entries" : "Select a country to see available directory options.";
   }
+  function publishAccount(preserveInputs=false){
+    dialog.dispatchEvent(new CustomEvent("engage-provider-open",{detail:{row:editing,provider:selectedName,connectionType:fields.connection_type.value,preserveInputs}}));
+  }
   function openSetup(name, row=null) {
     if (busy || testing || !name) return;
     const panel = panels.find(p => p.dataset.directoryPanel === name);
@@ -47,6 +50,7 @@
     form.hidden = name === "Skype";
     fields.voice_country.value = countries[region.value] || "";
     if (row) Object.keys(fields).forEach(k => {fields[k].value = row[k] || "";});
+    else if(name==="Twilio"){fields.connection_type.value="Voice API";fields.api_base_url.value="https://api.twilio.com";}
     fields.voice_provider.value = name === "Other" ? "Manual / Custom Provider" : name;
     id("provider-form-title").textContent = row ? "Edit connection" : "New connection";
     id("connection-message").textContent = !loaded || !csrf ? "Draft storage unavailable. Manuals remain readable." : "";
@@ -54,7 +58,7 @@
     if (!dialog.open) dialog.showModal();
     dialog.scrollTop = 0;
     loadCredentialStatus();
-    dialog.dispatchEvent(new CustomEvent("engage-provider-open",{detail:row}));
+    publishAccount();
   }
   async function api(method,data) {
     const opts = {credentials:"same-origin",cache:"no-store",headers:{"Accept":"application/json"}};
@@ -84,7 +88,8 @@
     id("connection-test-result").textContent="";
     id("connection-authorize-wrap").hidden=true;
     const supported=selectedName==="Twilio"&&fields.connection_type.value==="Voice API";
-    id("connection-credential-panel").hidden=!supported;
+    id("connection-credential-panel").hidden=true;
+    testButton.hidden=true;
     id("connection-credential-id").textContent="";
     updateFields();
     if(!supported)return;
@@ -93,7 +98,9 @@
     try{
       const capability=await testApi("capability");
       if(request!==credentialRequest)return;
-      if(!capability.enabled){state.textContent="Locked on this site. Isolated workspace required.";return;}
+      if(!capability.enabled){id("connection-credential-panel").hidden=true;testButton.hidden=true;return;}
+      id("connection-credential-panel").hidden=false;
+      testButton.hidden=false;
       if(!editing||editing.connection_type!=="Voice API"){state.textContent="Save the Twilio Voice API draft first, then reopen it.";return;}
       id("connection-credential-id").textContent="Provider ID: "+editing.name+" · Use the isolated operator configuration instructions.";
       const result=await testApi("credential_status",{name:editing.name});
@@ -137,7 +144,8 @@
     if (!matches.length) {
       const tr=document.createElement("tr"),td=document.createElement("td");td.colSpan=6;td.textContent=loaded?"No matching saved connections.":"Saved connections unavailable.";tr.append(td);list.append(tr);
     }
-    id("provider-list-status").textContent = loaded ? matches.length+" of "+rows.length+" saved drafts"+(truncated?" (latest 100 only)":"") : "Saved connections could not be refreshed. Reload the page.";
+    id("provider-refresh").disabled=busy||testing;
+    id("provider-list-status").textContent = loaded ? matches.length+" of "+rows.length+" saved drafts"+(truncated?" (latest 100 only)":"") : "Saved connections could not be refreshed. Use Refresh List.";
   }
   async function deleteProvider(row) {
     if(busy||testing||!loaded||!csrf||row.status!=="Draft")return;
@@ -147,16 +155,16 @@
     feedback.textContent="Deleting connection…";
     try {
       const result=await api("delete_provider",{name:row.name,expected_modified:row.modified,confirmation:"DELETE_PROVIDER_DRAFT"});
-      if(!result||result.deleted!==true){feedback.textContent=result?.reason||"Deletion not confirmed. Refresh before retrying.";return;}
+      if(!result||result.deleted!==true){feedback.textContent=result?.reason||"Deletion not confirmed. Refresh before retrying.";try{await refresh();}catch(_){loaded=false;}return;}
       rows=rows.filter(item=>item.name!==row.name);
       feedback.textContent="Provider connection deleted.";
-      try{await refresh();}catch(_){loaded=false;feedback.textContent="Connection deleted. Reload to refresh the list.";}
+      try{await refresh();}catch(_){loaded=false;feedback.textContent="Connection deleted. Use Refresh List to verify remaining records.";}
     }catch(error){
       const code=(Number.isInteger(error.httpStatus)?" (HTTP "+error.httpStatus+")":"")+(error.safeType?" · "+error.safeType:"");
       try{
         await refresh();
         feedback.textContent=rows.some(item=>item.name===row.name)?"Delete request failed"+code+". Connection remains saved.":"Delete request not confirmed"+code+". Connection is not in the refreshed list; verify before retrying.";
-      }catch(_){loaded=false;feedback.textContent="Delete request failed"+code+". Refresh unavailable; reload before retrying.";}
+      }catch(_){loaded=false;feedback.textContent="Delete request failed"+code+". Refresh unavailable; use Refresh List before retrying.";}
     }
     finally{busy=false;render();updateFields();}
   }
@@ -165,6 +173,7 @@
     if (!result || !Array.isArray(result.rows)) throw Error("Invalid response");
     rows=result.rows;truncated=Boolean(result.truncated);loaded=true;render();
   }
+  id("provider-refresh").addEventListener("click",async()=>{if(busy||testing)return;busy=true;render();updateFields();try{await refresh();id("provider-delete-feedback").textContent="Provider list refreshed.";}catch(_){loaded=false;id("provider-delete-feedback").textContent="Refresh unavailable. Check connection and try again.";}finally{busy=false;render();updateFields();}});
   id("provider-new").addEventListener("click",()=>{id("provider-new-section").hidden=false;region.value="";filter();region.focus();});
   id("provider-cancel-new").addEventListener("click",()=>{id("provider-new-section").hidden=true;region.value="";filter();id("provider-new").focus();});
   region.addEventListener("change",filter);
@@ -172,7 +181,7 @@
   id("directory-open").addEventListener("click",()=>openSetup(provider.value));
   id("provider-list-search").addEventListener("input",render);
   fields.voice_country.addEventListener("change",updateFields);
-  fields.connection_type.addEventListener("change",()=>{updateFields();loadCredentialStatus();});
+  fields.connection_type.addEventListener("change",()=>{updateFields();loadCredentialStatus();publishAccount();});
   dialog.addEventListener("cancel",e=>{if(busy||testing)e.preventDefault();});
   dialog.addEventListener("submit",e=>{if((busy||testing) && e.target!==form)e.preventDefault();});
   form.addEventListener("submit",async e=>{
@@ -185,11 +194,24 @@
     try {
       const result=await api("save_provider",payload);
       if(!result||!result.name)throw Error("Save unconfirmed");
-      try {await refresh();dialog.close();id("provider-new-section").hidden=true;region.value="";filter();}
-      catch(_){loaded=false;id("connection-message").textContent="Draft saved. Reload to refresh the list.";}
-    }catch(_){loaded=false;id("connection-message").textContent="Save not confirmed. Reload and check the list before retrying.";}
-    finally{busy=false;updateFields();}
+      editing=result;
+      rows=[result,...rows.filter(item=>item.name!==result.name)].slice(0,100);
+      id("provider-form-title").textContent="Edit connection";
+      const keepOpen=result.voice_provider==="Twilio"&&result.connection_type==="Voice API";
+      id("provider-delete-feedback").textContent="Provider connection saved successfully.";
+      id("connection-message").textContent="Provider connection saved successfully.";
+      try{await refresh();}catch(_){loaded=false;id("connection-message").textContent="Provider saved. Use Refresh List to verify the list.";}
+      id("provider-new-section").hidden=true;
+      if(keepOpen){publishAccount(true);}
+      else{dialog.close();region.value="";filter();}
+    }catch(error){
+      try{await refresh();}catch(_){loaded=false;}
+      // An unconfirmed create must not be blindly retried. Close and inspect the refreshed list.
+      if(!editing){dialog.close();id("provider-delete-feedback").textContent="Provider save not confirmed. Check the refreshed list before creating again.";}
+      else{id("connection-message").textContent="Provider save not confirmed. Close and reopen the saved connection before retrying.";loaded=false;}
+    }
+    finally{busy=false;render();updateFields();}
   });
   filter();
-  refresh().catch(()=>{loaded=false;render();}).finally(updateFields);
+  refresh().catch(()=>{loaded=false;}).finally(()=>{render();updateFields();});
 })();
