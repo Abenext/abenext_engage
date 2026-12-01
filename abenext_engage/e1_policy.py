@@ -43,6 +43,8 @@ def validate_config(c, now=None):
         raise ValueError("Invalid duration or port")
     if c["model"] not in {"gpt-realtime", "gpt-realtime-2.1", "gpt-realtime-2.1-mini"} or c["voice"] not in {"marin", "cedar", "alloy", "coral", "sage", "verse"}:
         raise ValueError("Unsupported proof model or voice")
+    from abenext_engage.call_artifacts import recording_policy
+    recording_policy(c)
     return c
 
 

@@ -15,13 +15,16 @@ from xml.etree.ElementTree import Element, SubElement, tostring
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from abenext_engage.e1_policy import TERMINAL, load_config, validate_config
+from abenext_engage.call_artifacts import Tracks, recording_policy, deadline
 
 STOP = re.compile(r"\s*(stop|please stop|end call|hang up|stop the call|بس|بند کریں|کال بند کریں)[.!؟۔\s]*", re.I)
 
 
 def twiml(c, nonce):
     root = Element("Response")
-    SubElement(root, "Say").text = ("This is an authorized Abenext AI voice test. AI processes audio and a private test transcript is retained. No audio recording. Press zero or hang up to stop.")
+    recording, _ = recording_policy(c)
+    disclosure = "Private test audio tracks may be retained." if recording else "No audio recording."
+    SubElement(root, "Say").text = ("This is an authorized Abenext AI voice test. AI processes audio and a private test transcript is retained. " + disclosure + " Press zero or hang up to stop.")
     stream = SubElement(SubElement(root, "Connect"), "Stream", url="wss://" + urlsplit(c["public_base"]).netloc + "/engage-e1/media")
     SubElement(stream, "Parameter", name="proof", value=nonce)
     SubElement(root, "Hangup")
@@ -93,9 +96,13 @@ def write_evidence(path, data):
 def ai_connection(c):
     from websockets.asyncio.client import connect
 
-    return connect("wss://api.openai.com/v1/realtime?" + urlencode({"model": c["model"]}),
+    class FixedOriginConnect(connect):
+        def process_redirect(self, exc):
+            return exc
+
+    return FixedOriginConnect("wss://api.openai.com/v1/realtime?" + urlencode({"model": c["model"]}),
                    additional_headers={"Authorization": "Bearer " + c["openai_api_key"]},
-                   open_timeout=10, close_timeout=5, max_size=2**20)
+                   open_timeout=10, close_timeout=5, max_size=2**20, proxy=None)
 
 
 async def configure(ai, c):
@@ -145,7 +152,10 @@ async def run(c, result):
     client = Client(c["account_sid"], c["auth_token"], http_client=TwilioHttpClient(timeout=10))
     validator = RequestValidator(c["auth_token"])
     nonce = uuid.uuid4().hex
-    data = {"carrier_status": "unknown", "audio_frames": 0, "latency_ms": [],
+    record_enabled, retention_days = recording_policy(c)
+    tracks = Tracks(record_enabled)
+    data = {"recording_requested":record_enabled,"recording_tracks":[],"recording_truncated":False,
+            "artifact_delete_by_utc":deadline(retention_days), "carrier_status": "unknown", "audio_frames": 0, "latency_ms": [],
             "interruptions": 0, "usage": [], "transcript": [], "recording": False,
             "model": c["model"], "cost_reconciled": False}
     sid_ready, finished = asyncio.Event(), asyncio.Event()
@@ -200,6 +210,7 @@ async def run(c, result):
                             payload = m["media"]["payload"]
                             if len(payload) > 16384:
                                 raise ValueError("Oversize media")
+                            tracks.append("tester", payload)
                             await send({"type": "input_audio_buffer.append", "audio": payload})
                         elif kind == "mark":
                             value = marks.pop(m["mark"]["name"], None)
@@ -244,6 +255,7 @@ async def run(c, result):
                             mark = str(index)
                             marks[mark] = (item, generated)
                             await ws.send_json({"event": "media", "streamSid": stream, "media": {"payload": payload}})
+                            tracks.append("agent_sent", payload)
                             await ws.send_json({"event": "mark", "streamSid": stream, "mark": {"name": mark}})
                         elif k in {"response.output_audio_transcript.done", "conversation.item.input_audio_transcription.completed"}:
                             transcript = str(e.get("transcript", ""))[:2000]
@@ -342,6 +354,12 @@ async def run(c, result):
         try:
             await asyncio.wait_for(task, 15)
         finally:
+            try:
+                data["recording_tracks"] = tracks.write(result)
+                data["recording_truncated"] = tracks.truncated
+                data["recording"] = bool(data["recording_tracks"])
+            except Exception:
+                data["error"] = "Private artifact write requires review"
             save()
 
 

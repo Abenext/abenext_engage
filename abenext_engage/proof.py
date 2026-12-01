@@ -6,12 +6,14 @@ from pathlib import Path
 import frappe
 
 from abenext_engage.e1_policy import attempt_lock, evidence_status, test_allowed
+from abenext_engage.e1_review import database_evidence
+from abenext_engage.call_artifacts import read_private_json
 
 DT = "ABX Engage Call Log"
 
 
 def test_gate():
-    if not test_allowed(frappe.conf.get("abenext_engage_e1_test"), frappe.get_installed_apps(), frappe.session.user):
+    if frappe.local.site.lower().rstrip(".") == "abenext.com" or not test_allowed(frappe.conf.get("abenext_engage_e1_test"), frappe.get_installed_apps(), frappe.session.user):
         raise RuntimeError("E1 requires explicitly enabled isolated Frappe-only site and Administrator")
 
 
@@ -36,15 +38,17 @@ def run():
         result = private / ("engage-e1-" + doc.name + ".json")
         try:
             subprocess.run([str(python), str(media), "--run", str(config), str(result)], check=True, timeout=300)
-            evidence = json.loads(result.read_text())
+            evidence = read_private_json(result)
             doc.provider_sid = evidence.get("call_sid")
             doc.carrier_status = evidence.get("carrier_status")
-            doc.metrics_json = json.dumps(evidence, ensure_ascii=False, indent=2)
+            doc.metrics_json = json.dumps(database_evidence(evidence), ensure_ascii=False, indent=2)
             doc.status = evidence_status(evidence)
         except BaseException:
             doc.status = "Uncertain"
-            if result.is_file():
-                doc.metrics_json = result.read_text()
+            try:
+                doc.metrics_json = json.dumps(database_evidence(read_private_json(result)), ensure_ascii=False)
+            except (OSError, ValueError, TypeError):
+                doc.metrics_json = json.dumps({"error":True,"carrier_status":"unknown"})
             doc.save(ignore_permissions=True)
             frappe.db.commit()
             raise

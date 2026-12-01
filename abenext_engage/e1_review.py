@@ -4,6 +4,7 @@ import math
 import statistics
 
 from abenext_engage.e1_policy import TERMINAL
+from abenext_engage.call_artifacts import metadata
 
 
 def number(value, upper):
@@ -30,7 +31,9 @@ def summarize(raw):
     duration = data.get("duration_seconds")
     if isinstance(duration, str) and duration.isascii() and duration.isdecimal() and len(duration) <= 5:
         duration = int(duration)
+    artifacts = metadata(data) if "artifact_metadata" not in data else metadata_from_stored(data["artifact_metadata"])
     return {
+        "artifact_metadata": artifacts,
         "evidence_available": True,
         "carrier_status": status,
         "duration_seconds": number(duration, 3600),
@@ -45,3 +48,31 @@ def summarize(raw):
         "commitment_accuracy": "manual_review_required",
         "owner_acceptance": "pending",
     }
+
+
+def metadata_from_stored(value):
+    if not isinstance(value,dict):
+        return metadata({})
+    result=metadata(value)
+    count=value.get("transcript_entries")
+    result["transcript_entries"]=count if type(count) is int and 0<=count<=100 else None
+    return result
+
+
+def database_evidence(data):
+    """Store only bounded technical evidence; raw transcript stays private."""
+    if not isinstance(data,dict):
+        return {}
+    status=data.get("carrier_status")
+    latency=data.get("latency_ms")
+    duration=data.get("duration_seconds")
+    if isinstance(duration,str) and duration.isascii() and duration.isdecimal() and len(duration)<=5:
+        duration=int(duration)
+    return {"carrier_status":status if isinstance(status,str) and status in TERMINAL else "unknown",
+            "audio_frames":number(data.get("audio_frames"),1_000_000),
+            "duration_seconds":number(duration,3600),
+            "interruptions":number(data.get("interruptions"),10000),
+            "latency_ms":[x for x in latency[:1000] if number(x,300000) is not None] if isinstance(latency,list) else [],
+            "stop_requested":data.get("stop_requested") is True,
+            "error":bool(data.get("error")),
+            "artifact_metadata":metadata(data)}

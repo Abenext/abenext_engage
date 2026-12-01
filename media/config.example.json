@@ -13,5 +13,8 @@
   "max_seconds": 90,
   "port": 8765,
   "model": "gpt-realtime",
-  "voice": "marin"
+  "voice": "marin",
+  "recording_enabled": false,
+  "recording_consent_confirmed": false,
+  "artifact_retention_days": 1
 }
