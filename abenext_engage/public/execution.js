@@ -24,7 +24,7 @@
       const button=(label,fn)=>{const b=document.createElement("button");b.type="button";b.className="studio-reset";b.textContent=label;b.disabled=busy||!loaded||!csrf;b.addEventListener("click",fn);actions.append(b);};
       if(row.state==="Awaiting outcome"){
         const select=document.createElement("select");
-        select.setAttribute("aria-label","Fictional outcome");
+        select.setAttribute("aria-label","Preview outcome");
         select.add(new Option("Select outcome",""));
         ["Completed","No answer","Busy","Failed","Uncertain","Declined","Cancelled"].forEach(v=>select.add(new Option(v,v)));
         select.disabled=busy||!loaded||!csrf;actions.append(select);
@@ -48,7 +48,7 @@
       fill(id("exec-follow"),f.rows.filter(x=>x.status==="Pending").map(x=>[x.name,x.subject]));
       fill(id("exec-rule"),rules.map(x=>[x.name,x.rule_name+" — "+x.action_type]));
       status.textContent=rows.length+" simulation records"+(data.truncated?" · first 100":"")+(f.truncated||r.truncated?" · source lists limited to latest 100":"");
-    }else status.textContent="Locked on this site. Separate explicitly enabled isolated test site required.";
+    }else status.textContent="Locked on this site. Separate explicitly enabled isolated workspace required.";
     render();
   }
   async function mutate(method,params={}){

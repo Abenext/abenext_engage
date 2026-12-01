@@ -21,7 +21,7 @@
       const data=await api("report",params);
       if(token!==request)return;
       if(!data.available){status.textContent=data.reason;return;}
-      status.textContent=data.start+" to "+data.end+" · "+data.timezone+" · Partial test evidence, not billing totals";
+      status.textContent=data.start+" to "+data.end+" · "+data.timezone+" · Partial usage evidence, not billing totals";
       for(const [label,value] of [
         ["Recorded voice minutes",data.voice_minutes],["Calls with duration",data.duration_records+" / "+data.call_records],
         ["Telephone AI input tokens",data.call_input_tokens],["Telephone AI output tokens",data.call_output_tokens],

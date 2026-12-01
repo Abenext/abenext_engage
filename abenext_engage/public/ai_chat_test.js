@@ -25,7 +25,7 @@
   form.addEventListener("change",sync);
   form.addEventListener("submit",async e=>{
     e.preventDefault();if(button.disabled||!form.reportValidity())return;
-    busy=true;ready=false;sync();id("ai-chat-status").textContent="Running one authorized AI test…";
+    busy=true;ready=false;sync();id("ai-chat-status").textContent="Running one authorized AI request…";
     const answer=id("ai-chat-answer");answer.hidden=true;answer.textContent="";
     try{
       const result=await api("ask",{session_label:session.value,source_id:id("ai-chat-source").value,language:id("ai-chat-language").value,
@@ -33,7 +33,7 @@
       if(!result.verified){id("ai-chat-status").textContent=result.reason||"Unconfirmed";return;}
       const exchange=result.exchange;
       answer.textContent=exchange.answer;answer.hidden=false;
-      id("ai-chat-status").textContent="Turn "+exchange.turn_number+" / 3 · "+exchange.source_title+" · AI answer unverified. Copy this test label to continue after operator rearms and page reloads.";
+      id("ai-chat-status").textContent="Turn "+exchange.turn_number+" / 3 · "+exchange.source_title+" · AI answer unverified. Copy this conversation label to continue after operator rearms and page reloads.";
     }catch(_){id("ai-chat-status").textContent="Result not confirmed. Check history and charges before rearming.";}
     finally{busy=false;consent.checked=false;sync();}
   });

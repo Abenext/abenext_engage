@@ -89,7 +89,7 @@
     try{
       const capability=await testApi("capability");
       if(request!==credentialRequest)return;
-      if(!capability.enabled){state.textContent="Locked on this site. Isolated test environment required.";return;}
+      if(!capability.enabled){state.textContent="Locked on this site. Isolated workspace required.";return;}
       if(!editing||editing.connection_type!=="Voice API"){state.textContent="Save the Twilio Voice API draft first, then reopen it.";return;}
       id("connection-credential-id").textContent="Provider ID: "+editing.name+" · Use the isolated operator configuration instructions.";
       const result=await testApi("credential_status",{name:editing.name});

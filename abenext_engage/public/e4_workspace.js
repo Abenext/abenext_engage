@@ -112,7 +112,7 @@
     const matches=rows.filter(r=>[r.session_label,r.question,r.source_title,r.match_status].some(v=>String(v||"").toLowerCase().includes(query)));
     id("e4-rows").replaceChildren();
     matches.forEach(r=>appendRow([r.session_label,r.question,r.match_status,r.source_title,r.creation],"View",()=>{
-      id("e4-history-meta").textContent=r.session_label+" · "+r.language+" · "+r.mode+" · "+r.match_status+" · "+r.creation;
+      id("e4-history-meta").textContent=r.session_label+" · "+r.language+" · "+(r.mode==="AI test"?"AI preview":r.mode)+" · "+r.match_status+" · "+r.creation;
       id("e4-question-view").textContent=r.question;id("e4-answer-view").textContent=r.answer;id("e4-source-view").textContent=sourceLabel(r);dialog.showModal();
     }));
     if(!matches.length)empty(6,loaded?"No matching exchanges.":"History unavailable.");

@@ -64,23 +64,23 @@
   }
   api("capability").then(data=>{
     ready=data.enabled===true&&data.configured===true&&data.armed===true;
-    cap.textContent=(data.settings?.realtime_model||"Unknown model")+" · "+(data.settings?.voice||"Unknown voice")+" · "+(ready?"One test armed":!data.enabled?"Locked on this site":!data.configured?"Test key not configured":"Operator authorization required");
+    cap.textContent=(data.settings?.realtime_model||"Unknown model")+" · "+(data.settings?.voice||"Unknown voice")+" · "+(ready?"One request authorized":!data.enabled?"Locked on this site":!data.configured?"Provider key not configured":"Operator authorization required");
     id("voice-consent-wrap").hidden=!ready;
-  }).catch(()=>{cap.textContent="AI test capability unavailable.";}).finally(sync);
+  }).catch(()=>{cap.textContent="AI connection capability unavailable.";}).finally(sync);
   consent.addEventListener("change",sync);
   discardAI.addEventListener("click",()=>{clearAI();result.textContent="Audio discarded from this page.";});
   test.addEventListener("click",async()=>{
-    if(test.disabled)return;busy=true;ready=false;sync();clearAI();result.textContent="Running authorized synthetic voice test…";
+    if(test.disabled)return;busy=true;ready=false;sync();clearAI();result.textContent="Running authorized scripted voice check…";
     try{
       const data=await api("run_preview",{language:id("voice-test-language").value,confirmation:"AUTHORIZED_SYNTHETIC_AUDIO_TEST"});
-      if(!data.verified||!Array.isArray(data.turns)||data.turns.length!==2){result.textContent=data.reason||"Voice test not confirmed.";return;}
+      if(!data.verified||!Array.isArray(data.turns)||data.turns.length!==2){result.textContent=data.reason||"Voice response not confirmed.";return;}
       data.turns.forEach((encoded,i)=>{
         const bytes=Uint8Array.from(atob(encoded),c=>c.charCodeAt(0));
         const objectUrl=URL.createObjectURL(new Blob([bytes],{type:"audio/wav"}));aiUrls.push(objectUrl);id("voice-turn-"+(i+1)).src=objectUrl;
       });
       id("voice-turns").hidden=false;discardAI.disabled=false;
-      result.textContent="Two responses received. Play both and verify quality. Reload only after an operator arms another test.";
-    }catch(_){clearAI();result.textContent="Test not confirmed. Check provider charges before rearming.";}
+      result.textContent="Two responses received. Play both and verify quality. Reload only after an operator authorizes another request.";
+    }catch(_){clearAI();result.textContent="Response not confirmed. Check provider charges before rearming.";}
     finally{busy=false;consent.checked=false;id("voice-consent-wrap").hidden=true;sync();}
   });
   window.addEventListener("pagehide",()=>{generation++;stopRecord();discard();clearAI();});
