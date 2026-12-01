@@ -21,7 +21,7 @@ class DashboardTests(unittest.TestCase):
         self.assertEqual(html.count(' disabled title='), 4)
         self.assertEqual(html.count(' disabled title='), 4)
         self.assertNotIn("Test environment</span>", html)
-        self.assertIn("engage.css?v=0.1.11", html)
+        self.assertIn("engage.css?v=0.1.12", html)
 
     def test_isolated_state_and_escaping(self):
         self.assertIn("Not started", self.render(True))
@@ -67,3 +67,20 @@ class DashboardTests(unittest.TestCase):
         self.assertIn('data-directory-name="Skype retired"', html)
         self.assertNotIn('value="Skype"', html)
         self.assertIn("How to configure a provider", html)
+
+
+    def test_directory_survives_missing_or_stale_worker_context(self):
+        template = Environment(autoescape=select_autoescape(default=True)).from_string(
+            (ROOT / "abenext_engage/www/engage.html").read_text()
+        )
+        for context in ({}, {"voice_catalog": []}, {"voice_catalog": [{"name": "OLD"}]}):
+            html = template.render(test_enabled=False, attempts=[], **context)
+            self.assertEqual(html.count('data-directory-region='), len(CATALOG) + 1)
+            for entry in CATALOG:
+                self.assertIn('value="' + entry["name"] + '"', html)
+            self.assertIn('data-directory-name="Zong"', html)
+            self.assertIn('data-directory-name="Voxtelesys"', html)
+            self.assertIn('id="provider-search-names"', html)
+            self.assertIn('16 directory entries', html)
+            self.assertNotIn('data-directory-name="OLD"', html)
+            self.assertIn("Draft session token unavailable", html)

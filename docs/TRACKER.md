@@ -31,3 +31,6 @@
 
 - v0.1.10 CI and package passed (run 46678550426).
 - v0.1.11: owner reported directory not visible. Added prominent main-navigation link and independent server-rendered directory before proof acceptance, region/name filters, manuals, select-for-agent actions, Voxtelesys and Teams Phone candidate entries, retired Skype information. No live adapter or credentials; actual server cause not verified. Targeted reload, CI and deployed browser verification pending.
+
+- v0.1.11 CI and package passed (run 46684222960).
+- v0.1.12: owner screenshot shows only Skype (1/1). Public catalogue snapshot generated from canonical Python source, enforced by CI parity check, independent of worker context; search suggestions, explicit missing-session notice and regression render tests for missing/empty/stale catalogue. No new DocType or live provider access. Exact live root cause and deployed browser validation pending.
