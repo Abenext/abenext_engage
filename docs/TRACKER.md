@@ -54,3 +54,6 @@
 
 - v0.1.18 offline CI and package passed (run 46692496120).
 - v0.1.19: E4 offline Knowledge Base (FAQ and manually pasted document text), Chat preview using deterministic reviewed-source retrieval, immutable conversation exchange snapshots and History. Two DocTypes, admin-only APIs, separate routes, six policy tests and render regression. No model/provider or external channels, uploads/ingestion, customer access or live AI. Original handoff not available; exact acceptance scope and deployment checks pending.
+
+- v0.1.19 offline CI and package passed (run 46693191535).
+- v0.1.20: E5 offline reports/analytics, creation-date filters and current state counts, usage monitoring with unknown commercial meters, local plan scenario DocType/list/create/edit/archive, licensing readiness. Reviewed pinned v1 licensing contract; no Engage entitlement or metering API, no remote request or commercial writes. Four policy tests and route render coverage. Original scope PDF and live acceptance verification pending.
