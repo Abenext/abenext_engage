@@ -13,15 +13,15 @@ from abenext_engage.e1_policy import attempt_lock
 @frappe.whitelist(methods=["GET"])
 def capability(agent):
     doc,settings=selected(agent)
-    ready=site_enabled() and settings["ai_provider"]=="Google Gemini" and runtime().is_file()
-    return {"ready":ready,"reason":"Gemini microphone turn available; consent required." if ready else "Gemini runtime or site authorization unavailable."}
+    ready=site_enabled() and settings["ai_provider"] in ("Google Gemini","OpenAI") and runtime().is_file()
+    return {"ready":ready,"reason":"Selected provider microphone turn available; consent required." if ready else "Provider microphone adapter, runtime or site authorization unavailable."}
 
 @frappe.whitelist(methods=["POST"])
 def send(agent,audio,confirmation=None):
     doc,settings=selected(agent)
     if not site_enabled() or not protected_post() or confirmation!="AUTHORIZE_MICROPHONE_TURN":
         frappe.throw("Protected microphone authorization required",frappe.PermissionError)
-    if settings["ai_provider"]!="Google Gemini":
+    if settings["ai_provider"] not in ("Google Gemini","OpenAI"):
         return {"verified":False,"reason":"Provider microphone adapter unavailable"}
     try:
         if not isinstance(audio,str) or len(audio)>341336:
@@ -32,13 +32,23 @@ def send(agent,audio,confirmation=None):
         with attempt_lock(private_dir()):
             if not cooldown_ready():
                 return {"verified":False,"reason":"Site voice cooldown active. Retry after 60 seconds."}
-            script=Path(frappe.get_app_path("abenext_engage")).parent/"media/gemini_voice_turn.py"
-            payload={"key":load(),"model":settings["ai_model"],"voice":settings["ai_voice"],"language":str(doc.language)[:40],"greeting":str(doc.greeting or "")[:2000],"instructions":str(doc.instructions or "")[:6000],"audio":audio}
+            root=Path(frappe.get_app_path("abenext_engage")).parent/"media"
+            provider=settings["ai_provider"]
+            if provider=="Google Gemini":
+                script=root/"gemini_voice_turn.py"
+                key=load()
+            else:
+                from abenext_engage.ai_profile_api import load as load_profile
+                script=root/"openai_voice_turn.py"
+                key=load_profile(provider)["key"]
+            payload={"key":key,"model":settings["ai_model"],"voice":settings["ai_voice"],"language":str(doc.language)[:40],"greeting":str(doc.greeting or "")[:2000],"instructions":str(doc.instructions or "")[:6000],"audio":audio}
             store_cipher(cooldown_path(),str(time.time()))
             result=subprocess.run([str(runtime()),str(script)],input=json.dumps(payload),text=True,stdout=subprocess.PIPE,stderr=subprocess.DEVNULL,timeout=40,check=True)
             data=json.loads(result.stdout)
-            if data.get("verified") is not True or len(data.get("audio",""))>970000:
+            from abenext_engage.voice_preview_policy import check_output
+            if data.get("verified") is not True:
                 raise ValueError("Unconfirmed response")
+            check_output({"verified":True,"turns":[data["audio"],data["audio"]]})
             return {"verified":True,"audio":data["audio"],"input_text":str(data.get("input_text",""))[:4000],"output_text":str(data.get("output_text",""))[:4000]}
     except Exception:
         return {"verified":False,"reason":"Microphone turn not confirmed. Check provider charges and configuration before retrying."}
