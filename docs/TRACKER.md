@@ -34,3 +34,5 @@
 
 - v0.1.11 CI and package passed (run 46684222960).
 - v0.1.12: owner screenshot shows only Skype (1/1). Public catalogue snapshot generated from canonical Python source, enforced by CI parity check, independent of worker context; search suggestions, explicit missing-session notice and regression render tests for missing/empty/stale catalogue. No new DocType or live provider access. Exact live root cause and deployed browser validation pending.
+
+- v0.1.13: owner screenshot confirms 16 directory entries in v0.1.12. Replaced visible card grid with country-first dependent dropdown and modal setup manual; no database schema change. Added initial-state render regression. Live browser and CI verification pending.

@@ -1,21 +1,40 @@
 (() => {
   "use strict";
-  const region = document.getElementById("provider-region-filter");
-  const search = document.getElementById("provider-search");
-  if (!region || !search) return;
-  const cards = Array.from(document.querySelectorAll("[data-directory-region]"));
+  const byId = id => document.getElementById(id);
+  const region = byId("provider-region-filter"), provider = byId("directory-provider-select");
+  const source = byId("directory-provider-source"), dialog = byId("provider-dialog");
+  const openButton = byId("directory-open"), count = byId("provider-count");
+  if (!region || !provider || !source || !dialog || !openButton || !count) return;
+  const options = Array.from(source.options);
+  const panels = Array.from(dialog.querySelectorAll("[data-directory-panel]"));
   function filter() {
-    const query = search.value.trim().toLowerCase();
-    let count = 0;
-    cards.forEach(card => {
-      const matchesRegion = region.value === "ALL" || card.dataset.directoryRegion === region.value || card.dataset.directoryRegion === "GLOBAL";
-      card.hidden = !(matchesRegion && card.dataset.directoryName.toLowerCase().includes(query));
-      if (!card.hidden) count++;
-    });
-    document.getElementById("provider-count").textContent = count + " of " + cards.length + " directory entries";
-    document.getElementById("provider-empty").hidden = count > 0;
+    const matches = region.value ? options.filter(option => region.value === "ALL" ||
+      option.dataset.directoryRegion === region.value || option.dataset.directoryRegion === "GLOBAL") : [];
+    provider.replaceChildren(new Option(region.value ? "Select voice provider" : "Select country first", ""));
+    matches.forEach(option => provider.add(new Option(option.textContent.trim(), option.value)));
+    provider.disabled = !region.value;
+    openButton.disabled = true;
+    count.textContent = region.value ? matches.length + " of " + options.length + " directory entries" :
+      "Select a country to see available directory options.";
+  }
+  function openSetup() {
+    const selected = provider.value;
+    openButton.disabled = !selected;
+    if (!selected || !region.value) return;
+    const panel = panels.find(item => item.dataset.directoryPanel === selected);
+    if (!panel) return;
+    panels.forEach(item => { item.hidden = item !== panel; });
+    const countries = {PK:"Pakistan", GB:"United Kingdom", US:"United States"};
+    const choose = panel.querySelector("[data-select-provider]");
+    if (choose) choose.dataset.directoryCountry = countries[region.value] || "";
+    if (!dialog.open) dialog.showModal();
   }
   region.addEventListener("change", filter);
-  search.addEventListener("input", filter);
+  provider.addEventListener("change", openSetup);
+  openButton.addEventListener("click", openSetup);
+  dialog.addEventListener("click", e => {
+    if (e.target === dialog) dialog.close();
+    if (e.target.closest(".directory-choose:not(:disabled)")) dialog.close();
+  });
   filter();
 })();

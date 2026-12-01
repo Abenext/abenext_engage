@@ -21,7 +21,7 @@ class DashboardTests(unittest.TestCase):
         self.assertEqual(html.count(' disabled title='), 4)
         self.assertEqual(html.count(' disabled title='), 4)
         self.assertNotIn("Test environment</span>", html)
-        self.assertIn("engage.css?v=0.1.12", html)
+        self.assertIn("engage.css?v=0.1.13", html)
 
     def test_isolated_state_and_escaping(self):
         self.assertIn("Not started", self.render(True))
@@ -62,10 +62,11 @@ class DashboardTests(unittest.TestCase):
         self.assertIn('href="#voice-providers"', html)
         self.assertLess(html.index('id="voice-providers"'), html.index('id="acceptance"'))
         self.assertIn('id="provider-region-filter"', html)
-        self.assertIn('id="provider-search"', html)
-        self.assertIn('data-directory-name="Voxtelesys"', html)
-        self.assertIn('data-directory-name="Skype retired"', html)
-        self.assertNotIn('value="Skype"', html)
+        self.assertIn('id="directory-provider-select" disabled', html)
+        self.assertIn('id="provider-dialog"', html)
+        self.assertIn('data-directory-panel="Voxtelesys"', html)
+        self.assertIn('data-directory-panel="Skype"', html)
+        self.assertNotIn('data-select-provider="Skype"', html)
         self.assertIn("How to configure a provider", html)
 
 
@@ -78,9 +79,21 @@ class DashboardTests(unittest.TestCase):
             self.assertEqual(html.count('data-directory-region='), len(CATALOG) + 1)
             for entry in CATALOG:
                 self.assertIn('value="' + entry["name"] + '"', html)
-            self.assertIn('data-directory-name="Zong"', html)
-            self.assertIn('data-directory-name="Voxtelesys"', html)
-            self.assertIn('id="provider-search-names"', html)
-            self.assertIn('16 directory entries', html)
-            self.assertNotIn('data-directory-name="OLD"', html)
+            self.assertIn('data-directory-panel="Zong"', html)
+            self.assertIn('data-directory-panel="Voxtelesys"', html)
+            self.assertIn('id="directory-provider-source"', html)
+            self.assertIn('Select country first', html)
+            self.assertNotIn('data-directory-panel="OLD"', html)
             self.assertIn("Draft session token unavailable", html)
+
+    def test_compact_directory_initial_state(self):
+        html = self.render()
+        directory = html.split('<section class="studio provider-directory"', 1)[1].split('<section class="panel" id="acceptance"', 1)[0]
+        self.assertNotIn('class="directory-grid"', directory)
+        self.assertIn('<option value="">Select country / region</option>', directory)
+        self.assertIn('id="directory-provider-select" disabled', directory)
+        self.assertIn('<dialog id="provider-dialog"', directory)
+        self.assertNotIn('<dialog open', directory)
+        self.assertEqual(directory.count('data-directory-panel='), len(CATALOG) + 1)
+        for entry in CATALOG:
+            self.assertIn('data-directory-panel="' + entry["name"] + '" hidden', directory)

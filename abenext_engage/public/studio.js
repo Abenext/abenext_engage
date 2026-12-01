@@ -44,7 +44,7 @@
     select.disabled = value || !loaded;
     byId("agent-new").disabled = value || !loaded;
     Object.values(fields).forEach(field => { field.disabled = value || !loaded; });
-    manualButtons.forEach(button => { button.disabled = value || !loaded; });
+    manualButtons.forEach(button => { button.disabled = value || !loaded || !csrf; });
   }
   async function api(method, data) {
     const options = {credentials:"same-origin", cache:"no-store", headers:{"Accept":"application/json"}};
@@ -74,6 +74,7 @@
   fields.voice_country.addEventListener("change", () => { syncVoice(); preview(); });
   manualButtons.forEach(button => button.addEventListener("click", () => {
     if (busy || !loaded) return;
+    if (button.dataset.directoryCountry) fields.voice_country.value = button.dataset.directoryCountry;
     syncVoice(button.dataset.selectProvider); preview();
     if (button.classList.contains("directory-choose")) {
       document.getElementById("agent-drafts").scrollIntoView({block:"start"});
