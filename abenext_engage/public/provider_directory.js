@@ -54,6 +54,7 @@
     if (!dialog.open) dialog.showModal();
     dialog.scrollTop = 0;
     loadCredentialStatus();
+    dialog.dispatchEvent(new CustomEvent("engage-provider-open",{detail:row}));
   }
   async function api(method,data) {
     const opts = {credentials:"same-origin",cache:"no-store",headers:{"Accept":"application/json"}};

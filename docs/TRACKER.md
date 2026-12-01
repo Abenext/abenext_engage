@@ -96,3 +96,5 @@
 - v0.1.33: collapsed provider setup manuals in every active provider dialog, expand on demand; reset disclosure on each open. No data or authorization changes.
 
 - v0.1.34: fix oversized provider manual chevron by using shared icon class and explicit 16px SVG flex sizing. No schema changes.
+
+- v0.1.35: opt-in Administrator Twilio account configuration and no-dial account read, separate encrypted storage. No live call activation. Browser/HTTP/logging validation pending.
