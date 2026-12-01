@@ -1,0 +1,107 @@
+"""Admin-only configuration and read-only queue previews. Never dispatch an action."""
+import datetime as dt
+import json
+import frappe
+from abenext_engage.agent_policy import valid_id
+from abenext_engage.e2_api import require_admin
+from abenext_engage.e3_policy import RULE_FIELDS, validate_rule, preview, OUTCOMES
+
+DT = "ABX Engage Automation Rule"
+FOLLOW = "ABX Engage Follow Up"
+FIELDS = ["name", *RULE_FIELDS, "modified"]
+FOLLOW_FIELDS = ["name", "contact", "commitment", "subject", "due_date", "due_time", "timezone", "status"]
+
+
+def require_schema():
+    require_admin()
+    for doctype in (DT, FOLLOW, "ABX Engage Contact", "ABX Engage Commitment"):
+        if not frappe.db.exists("DocType", doctype):
+            frappe.throw("Automation schema unavailable; complete targeted upgrade")
+
+
+def public_rule(doc):
+    return {key: doc.get(key) for key in FIELDS}
+
+
+def get_rule(name):
+    if not valid_id(name):
+        frappe.throw("Invalid rule ID")
+    doc = frappe.get_doc(DT, name)
+    return {key: doc.get(key) for key in RULE_FIELDS}
+
+
+def context_record(row):
+    data = dict(row)
+    contact = frappe.db.get_value("ABX Engage Contact", data["contact"], ["contact_name", "status"], as_dict=True)
+    data["contact_name"] = contact.get("contact_name") if contact else ""
+    data["contact_status"] = contact.get("status") if contact else None
+    if data.get("commitment"):
+        commitment = frappe.db.get_value("ABX Engage Commitment", data["commitment"], ["contact", "status"], as_dict=True)
+        data["commitment_status"] = commitment.get("status") if commitment and commitment.get("contact") == data["contact"] else None
+    return data
+
+
+@frappe.whitelist(methods=["GET"])
+def list_rules():
+    require_schema()
+    rows = frappe.get_all(DT, fields=FIELDS, order_by="modified desc, name asc", limit_page_length=101)
+    return {"rows": [public_rule(row) for row in rows[:100]], "truncated": len(rows) > 100}
+
+
+@frappe.whitelist(methods=["POST"])
+def save_rule(values, name=None, expected_modified=None):
+    require_schema()
+    try:
+        if isinstance(values, str):
+            values = json.loads(values)
+        values = validate_rule(values)
+        if name and not valid_id(name):
+            raise ValueError("Invalid rule ID")
+    except (ValueError, TypeError) as exc:
+        frappe.throw(str(exc))
+    if name:
+        doc = frappe.get_doc(DT, name)
+        if not expected_modified or str(doc.modified) != str(expected_modified):
+            frappe.throw("Rule changed; reload before editing")
+        doc.update(values)
+        doc.save(ignore_permissions=True)
+    else:
+        doc = frappe.get_doc({"doctype": DT, **values})
+        doc.insert(ignore_permissions=True)
+    return public_rule(doc)
+
+
+@frappe.whitelist(methods=["GET"])
+def queue_preview(rule):
+    require_schema()
+    config = get_rule(rule)
+    now = dt.datetime.now(dt.timezone.utc)
+    rows = frappe.get_all(FOLLOW, filters={"status": "Pending"}, fields=FOLLOW_FIELDS,
+                          order_by="due_date asc, due_time asc, name asc", limit_page_length=101)
+    result = []
+    for row in rows[:100]:
+        data = context_record(row)
+        try:
+            plan = preview(data, config, now)
+        except (ValueError, TypeError, KeyError, OverflowError):
+            plan = {"state": "Blocked", "reason": "Invalid stored schedule", "scheduled_utc": None}
+        result.append({"name": data["name"], "subject": data["subject"], "contact_name": data["contact_name"],
+                       "due_date": str(data["due_date"]), "due_time": str(data["due_time"]),
+                       "timezone": data["timezone"], **plan})
+    result.sort(key=lambda row: (row["scheduled_utc"] is None, row["scheduled_utc"] or "", row["name"]))
+    return {"rows": result, "truncated": len(rows) > 100, "as_of_utc": now.isoformat(), "mode": "Simulation only"}
+
+
+@frappe.whitelist(methods=["GET"])
+def retry_preview(rule, follow_up, outcome, retries_used=0):
+    require_schema()
+    if not valid_id(follow_up):
+        frappe.throw("Invalid follow-up ID")
+    config = get_rule(rule)
+    row = frappe.db.get_value(FOLLOW, follow_up, FOLLOW_FIELDS, as_dict=True)
+    if not row:
+        frappe.throw("Follow-up not found")
+    try:
+        return preview(context_record(row), config, dt.datetime.now(dt.timezone.utc), outcome, retries_used)
+    except (ValueError, TypeError, KeyError, OverflowError) as exc:
+        frappe.throw(str(exc))

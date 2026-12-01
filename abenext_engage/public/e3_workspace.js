@@ -1,0 +1,116 @@
+(() => {
+  "use strict";
+  const root = document.getElementById("e3-workspace");
+  if (!root) return;
+  const id = key => document.getElementById(key), rowsEl = id("e3-rows"), status = id("e3-status");
+  const csrf = document.querySelector('meta[name="engage-csrf"]').content;
+  let rules = [], rows = [], selected = null, busy = false, loaded = false, truncated = false, queueLabel = "";
+  async function api(method, params={}, post=false) {
+    let url = "/api/method/abenext_engage.e3_api." + method;
+    const opts = {credentials:"same-origin",cache:"no-store",headers:{"Accept":"application/json"}};
+    if (post) {opts.method="POST";opts.headers["Content-Type"]="application/json";opts.headers["X-Frappe-CSRF-Token"]=csrf;opts.body=JSON.stringify(params);}
+    else if (Object.keys(params).length) url += "?" + new URLSearchParams(params);
+    const response = await fetch(url,opts), result = await response.json();
+    if (!response.ok || result.exc || result.exception || !("message" in result)) throw Error("Request failed");
+    return result.message;
+  }
+  function row(values, action, handler, disabled=false) {
+    const tr=document.createElement("tr");
+    values.forEach(value=>{const td=document.createElement("td");td.textContent=value??"—";tr.append(td);});
+    const td=document.createElement("td"),button=document.createElement("button");
+    button.type="button";button.className="studio-reset provider-dismiss";button.textContent=action;button.disabled=disabled;
+    button.addEventListener("click",handler);td.append(button);tr.append(td);rowsEl.append(tr);
+  }
+  function empty(columns,message) {
+    const tr=document.createElement("tr"),td=document.createElement("td");td.colSpan=columns;td.textContent=message;tr.append(td);rowsEl.append(tr);
+  }
+  async function loadRules() {
+    const result=await api("list_rules");
+    if(!Array.isArray(result?.rows))throw Error("Invalid response");
+    rules=result.rows;truncated=Boolean(result.truncated);loaded=true;
+  }
+  if(root.dataset.e3Page==="rules"){
+    const form=id("e3-form"),dialog=id("e3-dialog");
+    const fields={rule_name:id("e3-name"),action_type:id("e3-action"),lead_minutes:id("e3-lead"),max_retries:id("e3-retries"),retry_minutes:id("e3-interval"),status:id("e3-rule-status")};
+    function sync(){
+      const reminder=fields.action_type.value==="Reminder";
+      id("e3-lead-wrap").hidden=!reminder;id("e3-retry-wrap").hidden=reminder;
+      fields.lead_minutes.disabled=!reminder;
+      fields.max_retries.disabled=reminder;fields.retry_minutes.disabled=reminder;
+      id("e3-save").disabled=busy||!loaded||!csrf;
+    }
+    function render(){
+      const q=id("e3-search").value.trim().toLowerCase();
+      const matches=rules.filter(r=>[r.rule_name,r.action_type,r.status].some(v=>String(v||"").toLowerCase().includes(q)));
+      rowsEl.replaceChildren();
+      matches.forEach(r=>row([r.rule_name,r.action_type,r.lead_minutes,r.max_retries,r.retry_minutes,r.status],"Edit",()=>open(r),!loaded||!csrf||busy));
+      if(!matches.length)empty(7,loaded?"No matching rules.":"Rules unavailable.");
+      status.textContent=loaded?matches.length+" of "+rules.length+" rules"+(truncated?" (latest 100 only)":""):"Automation unavailable. Verify schema and application workers.";
+      id("e3-new").disabled=!loaded||!csrf||busy;
+    }
+    function open(record=null){
+      if(busy||!loaded||!csrf)return;
+      selected=record;form.reset();
+      if(record)Object.keys(fields).forEach(k=>{fields[k].value=record[k]??"";});
+      id("e3-form-title").textContent=record?"Edit rule":"New rule";id("e3-message").textContent="";sync();dialog.showModal();
+    }
+    fields.action_type.addEventListener("change",sync);
+    id("e3-new").addEventListener("click",()=>open());
+    id("e3-search").addEventListener("input",render);
+    dialog.addEventListener("cancel",e=>{if(busy)e.preventDefault();});
+    dialog.addEventListener("submit",e=>{if(busy&&e.target!==form)e.preventDefault();});
+    form.addEventListener("submit",async e=>{
+      e.preventDefault();if(busy||!loaded||!csrf||!form.reportValidity())return;
+      const values=Object.fromEntries(Object.entries(fields).map(([k,v])=>[k,v.value]));
+      if(values.action_type==="Reminder"){values.max_retries=0;values.retry_minutes=30;}
+      const payload={values};if(selected){payload.name=selected.name;payload.expected_modified=selected.modified;}
+      busy=true;sync();id("e3-message").textContent="Saving…";
+      try{
+        const saved=await api("save_rule",payload,true);if(!saved?.name)throw Error("Unconfirmed");
+        try{await loadRules();dialog.close();}catch(_){loaded=false;id("e3-message").textContent="Saved. Reload to refresh.";}
+      }catch(_){loaded=false;id("e3-message").textContent="Save not confirmed. Reload before retrying.";}
+      finally{busy=false;sync();render();}
+    });
+    loadRules().then(render).catch(()=>{loaded=false;render();});return;
+  }
+  const rule=id("e3-queue-rule"),filter=id("e3-state-filter"),dialog=id("e3-sim-dialog");
+  let previewRequest=0, simulationRequest=0, queueReady=false;
+  function renderQueue(){
+    rowsEl.replaceChildren();
+    const matches=rows.filter(r=>!filter.value||r.state===filter.value);
+    matches.forEach(r=>row([r.subject,r.contact_name,r.scheduled_local||r.reason,r.scheduled_utc,r.state],"Simulate",()=>openSim(r),!queueReady||r.state==="Blocked"));
+    if(!matches.length)empty(6,rule.value?"No matching preview rows.":"Select a rule first.");
+    if(queueReady)status.textContent=matches.length+" of "+rows.length+" preview rows · "+queueLabel;
+  }
+  async function refreshQueue(){
+    const request=++previewRequest, selectedRule=rule.value;
+    queueReady=false;rows=[];renderQueue();
+    id("e3-refresh").disabled=!selectedRule;
+    if(!selectedRule){status.textContent="Choose a saved rule.";return;}
+    status.textContent="Calculating preview…";
+    try{
+      const result=await api("queue_preview",{rule:selectedRule});
+      if(request!==previewRequest)return;
+      if(!Array.isArray(result?.rows))throw Error("Invalid response");
+      rows=result.rows;queueLabel="as of "+result.as_of_utc+(result.truncated?" · first 100 pending records":"");queueReady=true;renderQueue();
+    }catch(_){if(request===previewRequest){status.textContent="Queue preview unavailable.";}}
+  }
+  function openSim(record){
+    if(!queueReady)return;
+    selected={follow_up:record.name,rule:rule.value};id("e3-sim-subject").textContent=record.subject;
+    id("e3-used").value="0";id("e3-outcome").value="No answer";id("e3-sim-result").textContent="No real action will be sent.";dialog.showModal();
+  }
+  rule.addEventListener("change",refreshQueue);filter.addEventListener("change",renderQueue);id("e3-refresh").addEventListener("click",refreshQueue);
+  dialog.addEventListener("close",()=>{simulationRequest++;id("e3-sim-run").disabled=false;});
+  id("e3-sim-run").addEventListener("click",async()=>{
+    if(!selected||!id("e3-used").reportValidity()||id("e3-used").value==="")return;
+    const request=++simulationRequest;id("e3-sim-run").disabled=true;id("e3-sim-result").textContent="Calculating…";
+    try{
+      const result=await api("retry_preview",{...selected,outcome:id("e3-outcome").value,retries_used:id("e3-used").value});
+      if(request!==simulationRequest)return;
+      id("e3-sim-result").textContent=result.state+" · "+result.reason+(result.scheduled_local?" · "+result.scheduled_local:"");
+    }catch(_){if(request===simulationRequest)id("e3-sim-result").textContent="Simulation unavailable.";}
+    finally{if(request===simulationRequest)id("e3-sim-run").disabled=false;}
+  });
+  loadRules().then(()=>{rule.replaceChildren(new Option("Select rule",""));rules.forEach(r=>rule.add(new Option(r.rule_name+" — "+r.action_type,r.name)));rule.disabled=!rules.length;status.textContent=rules.length?"Choose a saved rule."+(truncated?" Latest 100 rules shown.":""):"Create an automation rule first.";renderQueue();}).catch(()=>{status.textContent="Rule list unavailable.";});
+})();

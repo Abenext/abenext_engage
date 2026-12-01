@@ -48,3 +48,6 @@
 
 - v0.1.16 offline CI and package passed (run 46690322972).
 - v0.1.17: E2 offline contact, manual call review, commitment and follow-up pages/DocTypes, admin-only create/read/edit APIs, link and timezone validation, search and explicit synthetic reference. No live call, recording, AI extraction, dispatch or E3 automation. E1 gate remains intact. Original handoff PDF not retrieved this turn; exact E2 scope and live acceptance remain to be checked. CI/actual schema verification pending.
+
+- v0.1.17 offline CI and package passed (run 46691104630).
+- v0.1.18: E3 offline automation rules DocType, independent Automation and Follow-up Queue pages, rule list/create/edit/pause, timezone-aware callback/reminder plan, bounded hypothetical retries, blocked ineligible/uncertain cases. No dispatch or scheduler hooks. First 100 pending records preview only. New regression tests; live acceptance and original handoff scope verification pending.
