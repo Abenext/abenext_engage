@@ -27,3 +27,12 @@ class E2PolicyTests(unittest.TestCase):
             validate_record("contacts", {"phone":"+123456789"})
         with self.assertRaises(ValueError):
             validate_record("followups", {"contact":"../bad"})
+
+    def test_database_time_formats(self):
+        import datetime as dt
+        from abenext_engage.e2_policy import normalize_time
+        for value in (dt.timedelta(hours=9, minutes=30), dt.time(9,30), "9:30:00", "09:30"):
+            self.assertEqual(normalize_time(value), "09:30:00")
+        for value in (dt.timedelta(days=1), "093000", "09:30:00+00:00", "25:00"):
+            with self.assertRaises(ValueError):
+                normalize_time(value)

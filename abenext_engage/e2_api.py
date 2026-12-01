@@ -2,7 +2,7 @@
 import json
 import frappe
 from abenext_engage.agent_policy import valid_id
-from abenext_engage.e2_policy import SPECS, validate_record
+from abenext_engage.e2_policy import SPECS, validate_record, normalize_time
 
 
 def require_admin():
@@ -39,7 +39,10 @@ def record_fields(spec):
 
 
 def public_row(doc, spec):
-    return {key: doc.get(key) for key in record_fields(spec)}
+    row = {key: doc.get(key) for key in record_fields(spec)}
+    if row.get("due_time") is not None:
+        row["due_time"] = normalize_time(row["due_time"])
+    return row
 
 
 @frappe.whitelist(methods=["GET"])

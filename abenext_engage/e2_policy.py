@@ -176,11 +176,31 @@ def text_value(value, limit, required):
     return value
 
 
+def normalize_time(value):
+    """Accept MariaDB/Frappe time values and HTML wall-clock strings."""
+    if isinstance(value, dt.timedelta):
+        seconds = value.total_seconds()
+        if seconds != int(seconds) or not 0 <= seconds < 86400:
+            raise ValueError("Invalid local time")
+        seconds = int(seconds)
+        return f"{seconds//3600:02}:{seconds%3600//60:02}:{seconds%60:02}"
+    if isinstance(value, dt.time):
+        if value.tzinfo is not None or value.microsecond:
+            raise ValueError("Invalid local time")
+        return value.isoformat()
+    if isinstance(value, str):
+        if re.fullmatch(r"\d:\d{2}(?::\d{2})?", value):
+            value = "0" + value
+        if re.fullmatch(r"\d{2}:\d{2}(?::\d{2})?", value):
+            return dt.time.fromisoformat(value).isoformat()
+    raise ValueError("Invalid local time")
+
+
 def local_due(date, time, zone):
     """Reject ambiguous or nonexistent DST times; require explicit unambiguous wall time."""
     try:
         day = dt.date.fromisoformat(str(date))
-        clock = dt.time.fromisoformat(str(time))
+        clock = dt.time.fromisoformat(normalize_time(time))
         tz = ZoneInfo(zone)
         if clock.tzinfo is not None or clock.microsecond:
             raise ValueError("Invalid local time")
@@ -218,7 +238,7 @@ def validate_record(kind, values):
         elif typ in ("Date", "Time"):
             if v is None or v == "":
                 raise ValueError("Date and time are required")
-            v = str(v)
+            v = normalize_time(v) if typ == "Time" else str(v)
         else:
             v = text_value(v, 1000 if typ == "Small Text" else 100, required)
         result[name] = v

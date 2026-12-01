@@ -60,3 +60,6 @@
 
 - v0.1.20 offline CI and package passed (run 46694044765).
 - v0.1.21: E6 settings singleton, workspace defaults, setup/readiness page, all-schema/all-route structural check, fresh installer leaves E1 flag disabled, committed development ZIP integrity validation and JS syntax checks. Master licensing contract remains v1 without Engage. No customer roles/activation, live execution, or commercial release. Actual install, HTTP, recovery and live acceptance pending.
+
+- v0.1.21 offline CI and package passed (run 46694720104).
+- v0.1.22 integration phase: normalize stored time for E2/E3; guarded CLI-only rollback smoke test across provider/agent, E2/E3, E4/E5 and settings, with selected guest service denial. Empty isolated test site only, no E1 flag or external calls. Unit regression and instructions added. Actual DB, HTTP and live tests not yet executed.

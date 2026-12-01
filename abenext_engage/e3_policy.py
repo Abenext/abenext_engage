@@ -36,16 +36,7 @@ def validate_rule(values):
 
 
 def due_utc(record):
-    # Frappe Time can be returned as timedelta, including an unpadded hour.
-    raw = record["due_time"]
-    if isinstance(raw, dt.timedelta):
-        seconds = raw.total_seconds()
-        if seconds != int(seconds) or not 0 <= seconds < 86400:
-            raise ValueError("Invalid stored time")
-        raw = f"{int(seconds)//3600:02}:{int(seconds)%3600//60:02}:{int(seconds)%60:02}"
-    elif isinstance(raw, str) and re.fullmatch(r"\d:\d{2}(?::\d{2})?", raw):
-        raw = "0" + raw
-    date, time = local_due(record["due_date"], raw, record["timezone"])
+    date, time = local_due(record["due_date"], record["due_time"], record["timezone"])
     return dt.datetime.combine(dt.date.fromisoformat(date), dt.time.fromisoformat(time),
                                ZoneInfo(record["timezone"])).astimezone(dt.timezone.utc)
 
