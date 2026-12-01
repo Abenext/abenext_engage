@@ -9,7 +9,7 @@ from abenext_engage.install_setup import status as encryption_status
 from abenext_engage.gemini_setup import protected_post
 from abenext_engage.common_account_policy import identity,validate
 from abenext_engage.twilio_setup_api import enabled
-from abenext_engage.voice_connection_verify import supported,verify_read
+from abenext_engage.voice_connection_verify import supported,verify_read,PROVIDERS
 
 def gate():
     require_admin()
@@ -35,7 +35,7 @@ def load(name):
 @frappe.whitelist(methods=["GET"])
 def capability():
     require_admin()
-    return {"enabled":enabled(),**encryption_status(),"remote_providers":["Telnyx","Plivo"],"live_calls_enabled":False}
+    return {"enabled":enabled(),**encryption_status(),"remote_providers":list(PROVIDERS),"live_calls_enabled":False}
 
 @frappe.whitelist(methods=["GET"])
 def status(name):

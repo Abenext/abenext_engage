@@ -4,7 +4,7 @@ const id=x=>document.getElementById(x),dialog=id("provider-dialog"),panel=id("co
 if(!dialog||!panel)return;
 const form=id("common-account-form"),status=id("common-account-status"),feedback=id("common-account-result"),verify=id("common-verify"),clear=id("common-clear"),csrf=document.querySelector('meta[name="engage-csrf"]')?.content;
 let generation=0,row=null,active=false,enabled=false,stored=false,busy=false,remote=false;
-const labels={"Telnyx":["Connection ID","API Key"],"Vonage":["Application ID","Private Key"],"Plivo":["Auth ID","Auth Token"],"Bandwidth":["Account / Application ID","API Password / Token"],"SignalWire":["Project ID","API Token"],"Infobip":["Account / Application ID","API Key"],"Voxtelesys":["Account / Application ID","API Key"],"Sinch":["Application Key","Application Secret"],"Bird (MessageBird)":["Workspace / Application ID","Access Key"],"Azure Communication Services":["Resource / Application ID","Access Key"],"Amazon Connect":["Instance / Account ID","Access Key Secret"]};
+const labels={"Telnyx":["Connection ID","API Key"],"Vonage":["API Key","API Secret"],"Plivo":["Auth ID","Auth Token"],"Bandwidth":["Account ID","Access Token"],"SignalWire":["Project ID","API Token"],"Infobip":["Account / Application ID","API Key"],"Voxtelesys":["Account / Application ID","API Key"],"Sinch":["Application Key","Application Secret"],"Bird (MessageBird)":["Workspace / Application ID","Access Key"],"Azure Communication Services":["Resource / Application ID","Access Key"],"Amazon Connect":["Instance / Account ID","Access Key Secret"]};
 function sync(){form.hidden=!active;Array.from(form.elements).forEach(el=>el.disabled=!enabled||busy);verify.disabled=!enabled||busy||!row||!stored;clear.disabled=verify.disabled;}
 function show(data){stored=data.stored===true;remote=data.can_verify===true;verify.textContent=remote?"Verify Connection":"Check Saved Configuration";status.textContent=data.state||"Saved configuration status unavailable";sync();}
 async function api(method,data={},post=false){
@@ -18,6 +18,7 @@ dialog.addEventListener("engage-provider-open",async e=>{
  const g=++generation,d=e.detail||{};row=d.row||null;active=!(d.provider==="Twilio"&&d.connectionType==="Voice API")&&!!d.connectionType;enabled=false;stored=false;remote=false;verify.textContent="Check Saved Configuration";panel.hidden=!active;form.reset();feedback.textContent="";
  id("common-account-title").textContent=(d.provider||"Voice Provider")+" Account Configuration";
  const sip=["SIP Trunk","Existing PBX"].includes(d.connectionType),fields=sip?["SIP Username / Extension","SIP Password"]:labels[d.provider]||["Account / Application ID","API Key / Token"];
+ id("common-extra-label").textContent=!sip&&["Vonage","Bandwidth"].includes(d.provider)?"Voice Application ID (required for verification)":"Additional credential (optional)";
  id("common-id-label").textContent=fields[0];id("common-secret-label").textContent=fields[1];sync();if(!active)return;
  status.textContent="Checking secure storage…";
  try{const cap=await api("capability");if(g!==generation)return;enabled=cap.enabled===true&&cap.encryption_key_format_valid===true&&window.isSecureContext&&!!csrf;
