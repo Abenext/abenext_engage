@@ -64,10 +64,10 @@
 .engage-progress{position:fixed;top:0;left:0;right:0;z-index:10000;height:4px;background:#f7cbd9;overflow:hidden;pointer-events:none}.engage-progress[hidden],.engage-progress-label[hidden]{display:none!important}.engage-progress:after{content:"";display:block;width:36%;height:100%;background:var(--cta,#c5094b);animation:engage-progress-slide 1.25s ease-in-out infinite}.engage-progress-label{position:fixed;top:10px;right:16px;z-index:10000;background:#fff;color:#071326;border:1px solid #dce3ee;border-radius:8px;padding:9px 14px;box-shadow:0 4px 18px #07132620;font:600 13px system-ui,sans-serif;pointer-events:none}@keyframes engage-progress-slide{from{transform:translateX(-100%)}to{transform:translateX(380%)}}@media(prefers-reduced-motion:reduce){.engage-progress:after{animation:none;width:100%}}
 
 /* Voice Studio: separate context consent rows on desktop and mobile. */
-#studio-turn .studio-consent-group{display:flex;flex-direction:column;gap:10px;margin:14px 0}
-#studio-turn .studio-check-row{display:flex;align-items:flex-start;gap:10px;line-height:1.5;min-width:0}
-#studio-turn .studio-check-row input[type="checkbox"]{flex:0 0 auto;margin:4px 0 0}
-#studio-turn .studio-check-row span{min-width:0;overflow-wrap:anywhere}
+#voice-studio .studio-consent-group{display:flex;flex-direction:column;gap:10px;margin:14px 0}
+#voice-studio .studio-check-row{display:flex;align-items:flex-start;gap:10px;line-height:1.5;min-width:0}
+#voice-studio .studio-check-row input[type="checkbox"]{flex:0 0 auto;margin:4px 0 0}
+#voice-studio .studio-check-row span{min-width:0;overflow-wrap:anywhere}
 
 /* Shared workspace operation feedback. Preserve status text for accessibility. */
 p[data-engage-status]{font-weight:600;overflow-wrap:anywhere}
@@ -91,3 +91,12 @@ input[type="checkbox"]:focus-visible{outline:2px solid var(--pink);outline-offse
 input[type="checkbox"]:disabled{cursor:not-allowed;background:#f1f5f9;border-color:#b5c0cd}
 input[type="checkbox"]:disabled:checked,input[type="checkbox"]:disabled:indeterminate{background:#a95072;border-color:#a95072}
 @media(forced-colors:active){input[type="checkbox"]{appearance:auto;-webkit-appearance:auto;accent-color:auto;forced-color-adjust:auto}input[type="checkbox"]::before{content:none}}
+
+/* Voice Studio: explicit operation state, independent of enabled/disabled state. */
+#voice-studio .studio-consent-group>.studio-check-row{width:100%;box-sizing:border-box;margin:0;white-space:normal}
+#voice-studio button[data-test-state="working"]{background:#1d4ed8;color:#fff;border-color:#1d4ed8;opacity:1;cursor:progress}
+#voice-studio button[data-test-state="success"]{background:#166534;color:#fff;border-color:#166534;opacity:1}
+#voice-studio button[data-test-state="error"]{background:#991b1b;color:#fff;border-color:#991b1b;opacity:1}
+#voice-studio button[data-test-state="warning"]{background:#92400e;color:#fff;border-color:#92400e;opacity:1}
+#voice-studio button[data-test-state]:disabled:not([data-test-state="working"]){cursor:not-allowed}
+@media(max-width:600px){#voice-studio .studio-buttons>button{max-width:100%;white-space:normal}}
