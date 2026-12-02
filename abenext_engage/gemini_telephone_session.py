@@ -1,0 +1,167 @@
+"""Bounded Gemini/Twilio protocol core. No public endpoint or call authority."""
+import asyncio
+import base64
+import json
+import re
+from urllib.parse import urlencode
+from abenext_engage.gemini_policy import MODELS, VOICES, validate_key
+from abenext_engage.gemini_telephone_audio import TelephoneAudio
+
+MAX_EVENTS=12000
+MAX_QUEUE=150
+MAX_TURNS=12
+MAX_SECONDS=90
+
+def setup(model,voice,language):
+    if model not in MODELS or voice not in VOICES or language not in ("English","Urdu","English + Urdu"):
+        raise ValueError("Unsupported session configuration")
+    return {"setup":{"model":"models/"+model,"generationConfig":{"responseModalities":["AUDIO"],"speechConfig":{"voiceConfig":{"prebuiltVoiceConfig":{"voiceName":voice}}}},"systemInstruction":{"parts":[{"text":"Authorized fictional AI telephone test. Speak briefly in "+language+". No tools or real customer information. Stop when asked."}]}, "inputAudioTranscription":{},"outputAudioTranscription":{}}}
+
+def connection(key):
+    """Only for a separately authorized, isolated operator runtime."""
+    from websockets.asyncio.client import connect
+    class FixedOrigin(connect):
+        def process_redirect(self, exc):
+            return exc
+    url="wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent?"+urlencode({"key":validate_key(key)})
+    return FixedOrigin(url,proxy=None,open_timeout=10,close_timeout=3,max_size=262144)
+
+def decode(value,limit):
+    if not isinstance(value,str) or len(value)>4*((limit+2)//3):
+        raise ValueError("Audio chunk limit")
+    raw=base64.b64decode(value,validate=True)
+    if not raw or len(raw)>limit:
+        raise ValueError("Invalid audio chunk")
+    return raw
+
+def encode(raw):
+    return base64.b64encode(raw).decode("ascii")
+
+class Bridge:
+    """Construct only after the existing signed, one-use stream claim."""
+    def __init__(self,stream):
+        if not isinstance(stream,str) or not re.fullmatch(r"MZ[0-9a-fA-F]{32}",stream):
+            raise ValueError("Invalid stream identity")
+        self.stream=stream
+        self.audio=TelephoneAudio()
+        self.pending=set()
+        self.serial=0
+        self.turns=0
+        self.interruptions=0
+        self.events=0
+        self.sent=0
+        self.received=0
+
+    def _event(self):
+        self.events+=1
+        if self.events>MAX_EVENTS:
+            raise ValueError("Session event limit")
+
+    def carrier(self,event):
+        self._event()
+        if not isinstance(event,dict) or event.get("streamSid")!=self.stream:
+            raise ValueError("Stream mismatch")
+        kind=event.get("event")
+        if kind=="stop" or (kind=="dtmf" and event.get("dtmf",{}).get("digit")=="0"):
+            return None
+        if kind=="mark":
+            self.pending.discard(event.get("mark",{}).get("name"))
+            return []
+        if kind!="media":
+            return []
+        raw=decode(event["media"]["payload"],1600)
+        frames=self.audio.ingress(raw)
+        self.received+=len(frames)
+        return [{"realtimeInput":{"audio":{"mimeType":"audio/pcm;rate=16000","data":encode(frame)}}} for frame in frames]
+
+    def _frames(self,frames):
+        if len(self.pending)+len(frames)>MAX_QUEUE:
+            raise ValueError("Unacknowledged carrier audio limit")
+        result=[]
+        for frame in frames:
+            self.serial+=1
+            mark=str(self.serial)
+            self.pending.add(mark)
+            self.sent+=1
+            result.extend([{"event":"media","streamSid":self.stream,"media":{"payload":encode(frame)}},{"event":"mark","streamSid":self.stream,"mark":{"name":mark}}])
+        return result
+
+    def provider(self,event):
+        self._event()
+        if not isinstance(event,dict) or "error" in event or "goAway" in event or "toolCall" in event:
+            raise ValueError("Provider session ended or unsupported event")
+        content=event.get("serverContent",{})
+        if content.get("interrupted"):
+            self.audio.interrupt_output()
+            self.pending.clear()
+            self.interruptions+=1
+            return [{"event":"clear","streamSid":self.stream}]
+        result=[]
+        for part in content.get("modelTurn",{}).get("parts",[]):
+            blob=part.get("inlineData")
+            if blob is not None:
+                if blob.get("mimeType")!="audio/pcm;rate=24000":
+                    raise ValueError("Unsupported provider audio")
+                result.extend(self._frames(self.audio.egress(decode(blob.get("data"),48000))))
+        if content.get("turnComplete"):
+            result.extend(self._frames(self.audio.finish_output()))
+            self.turns+=1
+            if self.turns>MAX_TURNS:
+                raise ValueError("Session turn limit")
+        return result
+
+async def relay(carrier,ai,bridge,configuration,seconds=MAX_SECONDS):
+    """Injected sockets; caller owns verified carrier handshake and cleanup.
+    No retries, no persistent audio/transcripts, no carrier API actions.
+    """
+    if type(seconds) is not int or not 1<=seconds<=MAX_SECONDS:
+        raise ValueError("Invalid deadline")
+    async with asyncio.timeout(seconds):
+        await ai.send(json.dumps(configuration))
+        async with asyncio.timeout(12):
+            for _ in range(32):
+                event=json.loads(await ai.recv())
+                if "error" in event or "goAway" in event:
+                    raise ValueError("Provider setup failed")
+                if "setupComplete" in event:
+                    break
+            else:
+                raise ValueError("Provider setup not confirmed")
+        async def upstream():
+            while True:
+                events=bridge.carrier(await carrier.receive_json())
+                if events is None:
+                    return
+                for event in events:
+                    await ai.send(json.dumps(event))
+        async def downstream():
+            while True:
+                for event in bridge.provider(json.loads(await ai.recv())):
+                    await carrier.send_json(event)
+        tasks=[asyncio.create_task(upstream()),asyncio.create_task(downstream())]
+        try:
+            done,_=await asyncio.wait(tasks,return_when=asyncio.FIRST_COMPLETED)
+            for task in done:
+                task.result()
+        finally:
+            for task in tasks:
+                task.cancel()
+            await asyncio.gather(*tasks,return_exceptions=True)
+    return {"input_frames":bridge.received,"output_frames":bridge.sent,"turns":bridge.turns,"interruptions":bridge.interruptions}
+
+def self_test():
+    stream="MZ"+"0"*32
+    bridge=Bridge(stream)
+    ingress=bridge.carrier({"event":"media","streamSid":stream,"media":{"payload":encode(bytes([255])*160)}})
+    if len(ingress)!=1 or len(decode(ingress[0]["realtimeInput"]["audio"]["data"],640))!=640:
+        raise RuntimeError("Ingress mismatch")
+    event={"serverContent":{"modelTurn":{"parts":[{"inlineData":{"mimeType":"audio/pcm;rate=24000","data":encode(bytes(960))}}]},"turnComplete":True}}
+    output=bridge.provider(event)
+    if len(output)!=2 or len(decode(output[0]["media"]["payload"],160))!=160 or output[1]["event"]!="mark":
+        raise RuntimeError("Egress mismatch")
+    cleared=bridge.provider({"serverContent":{"interrupted":True}})
+    if cleared!=[{"event":"clear","streamSid":stream}] or bridge.pending:
+        raise RuntimeError("Interruption mismatch")
+    if bridge.carrier({"event":"stop","streamSid":stream}) is not None:
+        raise RuntimeError("Stop mismatch")
+    return {"passed":True,"external_requests":0,"input_frames":bridge.received,"output_frames":bridge.sent,"interruptions":bridge.interruptions}

@@ -208,3 +208,5 @@
 - v0.1.89: bounded Gemini error classifications, allowlisted site logs, local runtime health, operator dependency maintenance, server-derived microphone cooldown countdown and explicit consent recovery. Fresh isolated installer remains restricted. Live provider and browser acceptance pending.
 
 - v0.1.90: local Twilio PCMU/8k to Gemini PCM16/16k and Gemini PCM16/24k to PCMU/8k conversion, chunk buffering, partial output padding/discard, offline regression tests and Voice Studio local media self-test integration. Prototype resampling only; no provider session, live relay, telephone authorization or commercial activation. CI and installed-site acceptance pending.
+
+- v0.1.91: bounded Gemini Live session setup, fixed-origin connection factory, injected-socket bidirectional Twilio protocol relay, media/mark/clear, interruption, DTMF stop, explicit deadlines and queue bounds. Local Voice Studio synthetic protocol test and regression fixtures. Not wired to public or isolated call entry point yet; no carrier call, provider session, recording or activation performed. CI and provider acceptance pending.
