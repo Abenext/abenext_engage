@@ -296,3 +296,21 @@ def test_send(channel,expected_revision,confirmation=None):
         return {"accepted":False,"reason":"Test attempt already reserved. Reconcile provider history; no resend.","live_enabled":False}
     except Exception:
         return {"accepted":False,"reason":"Test result not confirmed. Inspect provider history before taking further action.","live_enabled":False}
+
+
+@frappe.whitelist(methods=["POST"])
+def rehearse_callback(channel,expected_revision,confirmation=None):
+    """Generate internal synthetic signed callbacks and exercise routing without HTTP ingress."""
+    gate()
+    if not protected_post() or confirmation!="REHEARSE_FICTIONAL_CALLBACK":
+        frappe.throw("Explicit offline callback rehearsal authorization required",frappe.PermissionError)
+    from abenext_engage.channel_rehearsal import rehearse
+    try:
+        with attempt_lock(private_dir()):
+            data,revision=load(channel)
+            if revision!=expected_revision:
+                raise ValueError("Configuration changed")
+            agent,source=links(data)
+            return rehearse(channel,agent.language,source)
+    except Exception:
+        return {"passed":False,"reason":"Callback rehearsal unavailable; verify saved agent and source."}

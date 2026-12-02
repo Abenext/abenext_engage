@@ -12,7 +12,7 @@ import urllib.error
 from abenext_engage.channel_verify import GRAPH_VERSION
 from abenext_engage.gemini_policy import NoRedirect
 
-SUPPORTED=("whatsapp","telegram")
+SUPPORTED=("whatsapp","telegram","messenger")
 TEXT="Abenext Engage authorized test message. No action is required."
 MAX_BODY=65536
 
@@ -25,7 +25,7 @@ def recipient_for(channel,approved,account):
     if not isinstance(account,str) or not re.fullmatch(r"[0-9]{1,32}",account) or item["account"]!=account:
         raise ValueError("Account not authorized")
     recipient=item["recipient"]
-    pattern=r"[1-9][0-9]{7,14}" if channel=="whatsapp" else r"[1-9][0-9]{0,15}"
+    pattern={"whatsapp":r"[1-9][0-9]{7,14}","telegram":r"[1-9][0-9]{0,15}","messenger":r"[1-9][0-9]{0,31}"}[channel]
     if not isinstance(recipient,str) or not re.fullmatch(pattern,recipient) or recipient==account:
         raise ValueError("Invalid private test recipient")
     return recipient
@@ -61,7 +61,7 @@ def request_for(profile,recipient):
     else:
         url="https://graph.facebook.com/"+GRAPH_VERSION+"/"+account+"/messages"
         headers["Authorization"]="Bearer "+token
-        body={"messaging_product":"whatsapp","recipient_type":"individual","to":recipient,"type":"text","text":{"body":TEXT,"preview_url":False}}
+        body=({"recipient":{"id":recipient},"messaging_type":"RESPONSE","message":{"text":TEXT}} if channel=="messenger" else {"messaging_product":"whatsapp","recipient_type":"individual","to":recipient,"type":"text","text":{"body":TEXT,"preview_url":False}})
     return urllib.request.Request(url,data=json.dumps(body,separators=(",",":")).encode(),headers=headers,method="POST")
 
 def send_once(profile,recipient,opener=None):
@@ -84,6 +84,9 @@ def send_once(profile,recipient,opener=None):
                 return uncertain()
             chat=result.get("chat") or {}
             if str(chat.get("id"))!=recipient or chat.get("type")!="private" or type(result.get("message_id")) is not int or result["message_id"]<=0 or result.get("text")!=TEXT:
+                return uncertain()
+        elif profile["channel"]=="messenger":
+            if str(data.get("recipient_id"))!=recipient or not isinstance(data.get("message_id"),str) or not data["message_id"]:
                 return uncertain()
         else:
             contacts=data.get("contacts")

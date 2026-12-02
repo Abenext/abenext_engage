@@ -180,3 +180,5 @@
 - v0.1.75: existing Messaging Channels Verify Connection uses fixed-origin read-only WhatsApp phone-number, Messenger token identity, Facebook Login Instagram account and Telegram getMe checks; website local route check only. No webhook provisioning, public widget or delivery. Mock regression tests; real credentials and installed-site acceptance pending.
 
 - v0.1.76: isolated operator-authorized one-shot Telegram and WhatsApp fixed fictional text send adapters in existing Chat configuration, exact pre-approved account/recipient allowlist, private reservation before request, bounded responses and no retry. No send executed in development; provider acceptance and production delivery pending.
+
+- v0.1.77: isolated Messenger response transport joins WhatsApp/Telegram; explicit saved Page identity and approved scoped recipient. Synthetic callback rehearsal for all five configured routes; read-only upgrade plan with schema/version and runtime checks. No public endpoints, production dispatch or automatic upgrades. Instagram Page binding, provider acceptance and remaining live milestones pending.

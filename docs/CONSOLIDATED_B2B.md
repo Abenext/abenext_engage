@@ -37,3 +37,5 @@ v0.1.73: bounded parallel fictional AI replies across channel routes (two slots,
 v0.1.75: saved messaging accounts have explicit read-only identity checks for four external channels. Instagram Facebook Login only. Website local route check. Delivery, subscriptions, public ingress, customer consent and actual provider acceptance remain pending.
 
 v0.1.76: Telegram and WhatsApp isolated one-shot fixed-text send adapter and existing Chat action; account/recipient allowlist, explicit authorization, persistent attempt reservation. No actual sends during development. Messenger/Instagram delivery, inbound webhooks, public chat, automated replies and production acceptance remain pending.
+
+v0.1.77: Messenger test reply adapter added (isolated, one fixed message), five-channel signed synthetic callback rehearsal in existing Chat, read-only Git upgrade preflight. Instagram requires verified linked Facebook Page binding before send; no live activation. All 12 production milestones are not accepted.
