@@ -448,7 +448,13 @@ def main():
     p.add_argument("result", nargs="?")
     a = p.parse_args()
     try:
-        c = load_config(a.config)
+        if a.config=="-":
+            raw=sys.stdin.buffer.read(65537)
+            if len(raw)>65536:
+                raise ValueError("Protected input limit")
+            c=validate_config(json.loads(raw))
+        else:
+            c=load_config(a.config)
         if a.run or a.incoming:
             if a.incoming and c.get("inbound_authorized") is not True:
                 raise ValueError("Separate inbound authorization required")

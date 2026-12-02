@@ -22,7 +22,7 @@ def route(connection,agent,direction):
     if connection.get("status")!="Draft" or agent.get("status")!="Draft":
         raise ValueError("Draft selection required")
     family="sip-pbx" if method in ("SIP Trunk","Existing PBX") else "voice-api" if method=="Voice API" else "custom"
-    proof=provider=="Twilio" and method=="Voice API" and ai=="OpenAI"
+    proof=provider=="Twilio" and method=="Voice API" and ai in ("OpenAI","Google Gemini")
     return {"connection":connection["name"],"provider":provider,"family":family,"ai_provider":ai,"direction":direction,
             "remote_metadata_adapter":method=="Voice API" and (provider=="Twilio" or provider in READ_PROVIDERS),
             "isolated_proof_exists":proof,"live_enabled":False,

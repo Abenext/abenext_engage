@@ -34,7 +34,26 @@ def incoming(confirmation=None):
     return _run(True)
 
 
-def _run(inbound):
+def run_saved_agent(agent, direction, confirmation=None):
+    """CLI only; no dialing from the GUI. Same durable isolated attempt gate."""
+    if direction not in ("inbound","outbound") or confirmation!="AUTHORIZE_SAVED_AGENT_ISOLATED_CALL":
+        raise RuntimeError("Explicit direction and isolated call authorization required")
+    return _run(direction=="inbound",agent=agent)
+
+def preflight_saved_agent(agent, confirmation=None):
+    """CLI only. Uses saved credentials without writing a plaintext config."""
+    test_gate()
+    if confirmation!="AUTHORIZE_SAVED_AGENT_ISOLATED_PREFLIGHT":
+        raise RuntimeError("Explicit preflight authorization required")
+    from abenext_engage.telephone_agent_setup import payload
+    private=Path(frappe.get_site_path("private")).resolve()
+    media=Path(frappe.get_app_path("abenext_engage")).parent/"media/proof.py"
+    python=private/"engage-e1-venv/bin/python"
+    with attempt_lock(private):
+        output=subprocess.check_output([str(python),str(media),"--preflight","-"],input=json.dumps(payload(agent)),text=True,timeout=60,stderr=subprocess.DEVNULL)
+        return json.loads(output)
+
+def _run(inbound,agent=None):
     test_gate()
     private = Path(frappe.get_site_path("private")).resolve()
     config = private / "engage-e1.json"
@@ -43,8 +62,16 @@ def _run(inbound):
     with attempt_lock(private):
         if frappe.db.count(DT):
             raise RuntimeError("E1 attempt already exists; reconcile carrier outcome; no redial")
-        subprocess.run([str(python), str(media), "--check", str(config)], check=True, timeout=15)
-        if inbound:
+        raw=None
+        if agent is not None:
+            from abenext_engage.telephone_agent_setup import payload
+            saved=payload(agent)
+            if inbound and saved.get("inbound_authorized") is not True:
+                raise RuntimeError("Separate inbound authorization required")
+            raw=json.dumps(saved)
+            config="-"
+        subprocess.run([str(python), str(media), "--check", str(config)], input=raw, text=True, check=True, timeout=15)
+        if inbound and agent is None:
             from abenext_engage.e1_policy import load_config
             if load_config(config).get("inbound_authorized") is not True:
                 raise RuntimeError("Private inbound authorization required")
@@ -52,7 +79,7 @@ def _run(inbound):
         frappe.db.commit()
         result = private / ("engage-e1-" + doc.name + ".json")
         try:
-            subprocess.run([str(python), str(media), "--incoming" if inbound else "--run", str(config), str(result)], check=True, timeout=300)
+            subprocess.run([str(python), str(media), "--incoming" if inbound else "--run", str(config), str(result)], input=raw, text=True, check=True, timeout=300)
             evidence = read_private_json(result)
             doc.provider_sid = evidence.get("call_sid")
             doc.carrier_status = evidence.get("carrier_status")

@@ -186,7 +186,18 @@ def telephone_readiness(agent):
             stored=status(connection).get("configured") is True
         except Exception:
             stored=False
-        return {"ready":False,"provider":plan["provider"],"family":plan["family"],"ai_provider":plan["ai_provider"],"credentials_configured":stored,"remote_metadata_adapter":plan["remote_metadata_adapter"],"isolated_proof_exists":plan["isolated_proof_exists"],"reason":plan["reason"],"live_enabled":False}
+        gemini_linked=False
+        if stored and plan["provider"]=="Twilio" and plan["family"]=="voice-api" and plan["ai_provider"]=="Google Gemini":
+            try:
+                from abenext_engage.gemini_setup import enabled,load
+                from abenext_engage.gemini_telephone_session import setup
+                if enabled():
+                    load()
+                    setup(settings["ai_model"],settings["ai_voice"],doc.language)
+                    gemini_linked=True
+            except Exception:
+                pass
+        return {"saved_agent_route_ready":gemini_linked,"ready":False,"provider":plan["provider"],"family":plan["family"],"ai_provider":plan["ai_provider"],"credentials_configured":stored,"remote_metadata_adapter":plan["remote_metadata_adapter"],"isolated_proof_exists":plan["isolated_proof_exists"],"reason":plan["reason"],"live_enabled":False}
     except ValueError:
         return {"ready":False,"reason":"Saved telephone route selection unavailable.","live_enabled":False}
 

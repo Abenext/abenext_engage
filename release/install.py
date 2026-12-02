@@ -14,7 +14,7 @@ import zipfile
 from pathlib import Path, PurePosixPath
 
 APP = "abenext_engage"
-VERSION = "0.1.92"
+VERSION = "0.1.93"
 NAME = "Abenext_Engage_Dev_v" + VERSION + ".zip"
 
 
