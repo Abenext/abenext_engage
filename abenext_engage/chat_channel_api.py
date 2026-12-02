@@ -47,7 +47,7 @@ def links(data):
 @frappe.whitelist(methods=["GET"])
 def capability():
     require_schema()
-    state={"enabled":enabled(),"channels":[{"id":key,"label":label} for key,label in CHANNELS.items()],"live_enabled":False,"parallel_ai_preview":parallel_enabled(),"agents":[],"sources":[]}
+    state={"enabled":enabled(),"channels":[{"id":key,"label":label} for key,label in CHANNELS.items()],"live_enabled":False,"parallel_ai_preview":parallel_enabled(),"test_send_channels":test_send_channels(),"agents":[],"sources":[]}
     if state["enabled"]:
         state["agents"]=[dict(r) for r in frappe.get_all(AGENT,filters={"status":"Draft","ai_provider":["!=",""]},fields=["name","agent_name","ai_provider","language"],order_by="modified desc, name asc",limit_page_length=100)]
         state["sources"]=[dict(r) for r in frappe.get_all(KNOW,filters={"status":"Ready for Preview"},fields=["name","title","language"],order_by="modified desc, name asc",limit_page_length=100)]
@@ -249,3 +249,50 @@ def verify_connection(channel,expected_revision,confirmation=None):
             return {**result,"live_enabled":False}
     except Exception:
         return {"verified":False,"reason":"Connection check unavailable; review saved settings.","live_enabled":False}
+
+
+def test_send_channels():
+    """Dedicated operator test site only; no automatic sends."""
+    from abenext_engage.channel_send import eligible
+    if not enabled() or frappe.local.site.lower().rstrip(".")=="abenext.com":
+        return []
+    if set(frappe.get_installed_apps())!={"frappe","abenext_engage"} or frappe.conf.get("abenext_engage_e1_test") not in (None,0):
+        return []
+    return eligible(frappe.conf.get("abenext_engage_channel_send_test"),frappe.conf.get("abenext_engage_channel_test_recipients"))
+
+@frappe.whitelist(methods=["POST"])
+def test_send(channel,expected_revision,confirmation=None):
+    """One fixed fictional message per channel/account/approved recipient; no AI or auto-reply."""
+    gate()
+    if channel not in test_send_channels() or not protected_post() or confirmation!="AUTHORIZE_ONE_CHANNEL_TEST_SEND":
+        frappe.throw("Explicit isolated test-send authorization required",frappe.PermissionError)
+    from abenext_engage.channel_send import recipient_for,send_once,attempt_key
+    from abenext_engage.channel_verify import verify
+    from abenext_engage.channel_budget import private_lock
+    import os
+    try:
+        private=private_dir()
+        with attempt_lock(private):
+            data,revision=load(channel)
+            if revision!=expected_revision:
+                return {"accepted":False,"reason":"Configuration changed. Reload first."}
+            links(data)
+            approved=frappe.conf.get("abenext_engage_channel_test_recipients")
+            recipient=recipient_for(channel,approved,data["account"])
+            if not verify(data).get("verified"):
+                return {"accepted":False,"reason":"Saved account identity could not be verified."}
+            key=attempt_key(channel,data["account"],recipient)
+            marker=private/("engage-channel-send-"+key+".attempt")
+            # Never automatically retry or clear a reservation, even on timeout.
+            with private_lock(private,"engage-channel-send-test.lock"):
+                fd=os.open(marker,os.O_CREAT|os.O_EXCL|os.O_WRONLY|os.O_NOFOLLOW,0o600)
+                with os.fdopen(fd,"w") as stream:
+                    stream.write("reserved\n")
+                    stream.flush()
+                    os.fsync(stream.fileno())
+            result=send_once(data,recipient)
+            return {**result,"live_enabled":False}
+    except FileExistsError:
+        return {"accepted":False,"reason":"Test attempt already reserved. Reconcile provider history; no resend.","live_enabled":False}
+    except Exception:
+        return {"accepted":False,"reason":"Test result not confirmed. Inspect provider history before taking further action.","live_enabled":False}

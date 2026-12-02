@@ -1,0 +1,100 @@
+"""Isolated one-shot fixed-message transport, not production delivery.
+
+Only approved private test recipients. No templates, arbitrary content, retries,
+bulk messages, forwarding, public ingress or automatic reply.
+"""
+import hashlib
+import json
+import re
+import ssl
+import urllib.request
+import urllib.error
+from abenext_engage.channel_verify import GRAPH_VERSION
+from abenext_engage.gemini_policy import NoRedirect
+
+SUPPORTED=("whatsapp","telegram")
+TEXT="Abenext Engage authorized test message. No action is required."
+MAX_BODY=65536
+
+def recipient_for(channel,approved,account):
+    if channel not in SUPPORTED or not isinstance(approved,dict):
+        raise ValueError("Approved test channel required")
+    item=approved.get(channel)
+    if not isinstance(item,dict) or set(item)!={"account","recipient"}:
+        raise ValueError("Exact approved account and recipient required")
+    if not isinstance(account,str) or not re.fullmatch(r"[0-9]{1,32}",account) or item["account"]!=account:
+        raise ValueError("Account not authorized")
+    recipient=item["recipient"]
+    pattern=r"[1-9][0-9]{7,14}" if channel=="whatsapp" else r"[1-9][0-9]{0,15}"
+    if not isinstance(recipient,str) or not re.fullmatch(pattern,recipient) or recipient==account:
+        raise ValueError("Invalid private test recipient")
+    return recipient
+
+def eligible(flag,approved):
+    if type(flag) is not int or flag!=1 or not isinstance(approved,dict):
+        return []
+    output=[]
+    for channel in SUPPORTED:
+        try:
+            recipient_for(channel,approved,approved[channel]["account"])
+            output.append(channel)
+        except (KeyError,TypeError,ValueError):
+            continue
+    return output
+
+def attempt_key(channel,account,recipient):
+    return hashlib.sha256(json.dumps([channel,account,recipient],separators=(",",":")).encode()).hexdigest()
+
+def request_for(profile,recipient):
+    channel=profile["channel"]
+    account=profile["account"]
+    recipient_for(channel,{channel:{"account":account,"recipient":recipient}},account)
+    token=profile["token"]
+    if not isinstance(token,str) or not re.fullmatch(r"[!-~]{8,900}",token):
+        raise ValueError("Invalid token")
+    headers={"Accept":"application/json","Content-Type":"application/json","Accept-Encoding":"identity"}
+    if channel=="telegram":
+        if not re.fullmatch(r"[0-9]{1,32}:[A-Za-z0-9_-]{20,120}",token) or token.split(":")[0]!=account:
+            raise ValueError("Bot ID mismatch")
+        url="https://api.telegram.org/bot"+token+"/sendMessage"
+        body={"chat_id":int(recipient),"text":TEXT,"disable_notification":True}
+    else:
+        url="https://graph.facebook.com/"+GRAPH_VERSION+"/"+account+"/messages"
+        headers["Authorization"]="Bearer "+token
+        body={"messaging_product":"whatsapp","recipient_type":"individual","to":recipient,"type":"text","text":{"body":TEXT,"preview_url":False}}
+    return urllib.request.Request(url,data=json.dumps(body,separators=(",",":")).encode(),headers=headers,method="POST")
+
+def send_once(profile,recipient,opener=None):
+    def uncertain():
+        return {"accepted":False,"reason":"Provider acceptance unconfirmed. Reconcile provider history; no automatic resend."}
+    try:
+        request=request_for(profile,recipient)
+        if opener is None:
+            opener=urllib.request.build_opener(urllib.request.ProxyHandler({}),NoRedirect(),urllib.request.HTTPSHandler(context=ssl.create_default_context()))
+        with opener.open(request,timeout=10) as response:
+            raw=response.read(MAX_BODY+1)
+            if response.status!=200 or not raw or len(raw)>MAX_BODY:
+                return uncertain()
+            data=json.loads(raw)
+        if not isinstance(data,dict) or data.get("error"):
+            return uncertain()
+        if profile["channel"]=="telegram":
+            result=data.get("result")
+            if data.get("ok") is not True or not isinstance(result,dict):
+                return uncertain()
+            chat=result.get("chat") or {}
+            if str(chat.get("id"))!=recipient or chat.get("type")!="private" or type(result.get("message_id")) is not int or result["message_id"]<=0 or result.get("text")!=TEXT:
+                return uncertain()
+        else:
+            contacts=data.get("contacts")
+            messages=data.get("messages")
+            if data.get("messaging_product")!="whatsapp" or not isinstance(contacts,list) or len(contacts)!=1 or not isinstance(messages,list) or len(messages)!=1:
+                return uncertain()
+            if str(contacts[0].get("wa_id"))!=recipient or not isinstance(messages[0].get("id"),str) or not messages[0]["id"]:
+                return uncertain()
+        return {"accepted":True,"reason":"Provider accepted one fixed test message. Recipient delivery/read status not verified."}
+    except urllib.error.HTTPError as exc:
+        exc.close()
+        return uncertain()
+    except Exception:
+        return uncertain()

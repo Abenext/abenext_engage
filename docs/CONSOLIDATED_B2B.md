@@ -35,3 +35,5 @@ v0.1.72: signed Meta/Telegram message normalization implemented as pure policy, 
 v0.1.73: bounded parallel fictional AI replies across channel routes (two slots, three turns per conversation, at most eight attempted requests per UTC day and 24 total before operator review). No external dispatch, real customer sessions or commercial meter. Actual concurrency and provider acceptance pending.
 
 v0.1.75: saved messaging accounts have explicit read-only identity checks for four external channels. Instagram Facebook Login only. Website local route check. Delivery, subscriptions, public ingress, customer consent and actual provider acceptance remain pending.
+
+v0.1.76: Telegram and WhatsApp isolated one-shot fixed-text send adapter and existing Chat action; account/recipient allowlist, explicit authorization, persistent attempt reservation. No actual sends during development. Messenger/Instagram delivery, inbound webhooks, public chat, automated replies and production acceptance remain pending.

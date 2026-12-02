@@ -9,7 +9,7 @@ import zipfile
 from pathlib import Path, PurePosixPath
 
 APP = "abenext_engage"
-VERSION = "0.1.75"
+VERSION = "0.1.76"
 
 
 def git(*args):

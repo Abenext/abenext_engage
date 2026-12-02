@@ -178,3 +178,5 @@
 - v0.1.74: corrected paired microphone provider dispatch; selected-agent AI review draft in existing Call Reviews form for authorized, unexpired isolated test transcripts. Explicit consent and single-attempt reservation; manual outcome/save, no automatic commitments or live activation. Actual provider/browser acceptance pending.
 
 - v0.1.75: existing Messaging Channels Verify Connection uses fixed-origin read-only WhatsApp phone-number, Messenger token identity, Facebook Login Instagram account and Telegram getMe checks; website local route check only. No webhook provisioning, public widget or delivery. Mock regression tests; real credentials and installed-site acceptance pending.
+
+- v0.1.76: isolated operator-authorized one-shot Telegram and WhatsApp fixed fictional text send adapters in existing Chat configuration, exact pre-approved account/recipient allowlist, private reservation before request, bounded responses and no retry. No send executed in development; provider acceptance and production delivery pending.
