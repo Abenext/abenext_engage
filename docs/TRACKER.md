@@ -198,3 +198,5 @@
 - v0.1.84: consolidated development testing matrix covering 12 milestones, read-only installed-site smoke entry point and real localhost HTTP callback/replay test; optional isolated approved SIP TLS certificate/transport probe (no SIP message, no credentials transmitted). Upgrade preflight reports runtime requirements changes. Production acceptance and substantive live integration work remain pending.
 
 - v0.1.85: Voice Studio context consent checkboxes display on separate responsive rows; existing input IDs, wording and JavaScript consent behavior preserved. UI-only change, no schema or runtime changes. Real browser verification pending.
+
+- v0.1.86: fix Voice Studio Stop Playback deleting the generated audio. Stop pauses and rewinds; Replay Voice reuses the browser Blob without provider request or charge. Previous sample retained on failed regeneration; consent triggers fresh capability check, cooldown and server authorization unchanged. New sample/agent change/page exit releases old Blob. Browser visual/audio acceptance pending.
