@@ -315,3 +315,31 @@ def rehearse_callback(channel,expected_revision,confirmation=None):
             return rehearse(channel,agent.language,source)
     except Exception:
         return {"passed":False,"reason":"Callback rehearsal unavailable; verify saved agent and source."}
+
+
+@frappe.whitelist(methods=["POST"])
+def queue_rehearsal(channel,expected_revision,event_id,confirmation=None):
+    """Persist one synthetic incoming event and process it locally, without external I/O."""
+    gate()
+    if not protected_post() or confirmation!="QUEUE_FICTIONAL_CALLBACK":
+        frappe.throw("Explicit protected fictional inbox authorization required",frappe.PermissionError)
+    from abenext_engage.channel_inbox import rehearsal_event,enqueue,process,status as inbox_status
+    from abenext_engage.channel_budget import private_lock
+    try:
+        with attempt_lock(private_dir()):
+            data,revision=load(channel)
+            if revision!=expected_revision:
+                raise ValueError("Configuration changed")
+            agent,source=links(data)
+            private=private_dir()
+            key=hashlib.sha256(("engage-inbox-v1:"+frappe.conf.get("encryption_key")).encode()).digest()
+            record=rehearsal_event(key,channel,data["account"] or "website",revision,event_id,str(source["modified"]),agent.language)
+            with private_lock(private,"engage-inbox-rehearsal.lock"):
+                entry,duplicate=enqueue(private,record)
+                if entry["state"]=="Queued":
+                    if load(channel)[1]!=revision:
+                        raise ValueError("Configuration changed")
+                    entry=process(private,record,source)
+                return {"saved":True,"duplicate":duplicate,"state":entry["state"],"match_status":entry["match_status"],"counts":inbox_status(private),"external_dispatches":0,"live_enabled":False}
+    except Exception:
+        return {"saved":False,"reason":"Fictional inbox result unconfirmed. Check event ID, saved configuration, source revision or inbox limit; do not reset replay records."}

@@ -41,3 +41,5 @@ v0.1.76: Telegram and WhatsApp isolated one-shot fixed-text send adapter and exi
 v0.1.77: Messenger test reply adapter added (isolated, one fixed message), five-channel signed synthetic callback rehearsal in existing Chat, read-only Git upgrade preflight. Instagram requires verified linked Facebook Page binding before send; no live activation. All 12 production milestones are not accepted.
 
 v0.1.78: all four external messaging channels have isolated fixed-text transport implementations; Instagram requires an operator-approved Page linked to the saved IG account. All live provider/recipient acceptance, durable live ingress, automated replies and public widget remain pending.
+
+v0.1.79: five-channel synthetic inbox preview persists bounded metadata and replays, using saved channel/source revisions and local retrieval only. No real callback ingress or automatic provider replies. Public widget and live acceptance remain pending.

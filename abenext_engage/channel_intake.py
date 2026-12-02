@@ -33,6 +33,13 @@ def fictional_event(peer,event_id,text):
     return event(peer,event_id,text)
 
 def decode(channel,raw,signature,secret,account):
+    """Malformed or oversized callbacks always fail as a validation error."""
+    try:
+        return _decode(channel,raw,signature,secret,account)
+    except (AttributeError,KeyError,TypeError,ValueError,RecursionError,UnicodeError):
+        raise ValueError("Invalid callback payload or authentication") from None
+
+def _decode(channel,raw,signature,secret,account):
     if channel not in (*META,"telegram") or not isinstance(raw,bytes) or not 0<len(raw)<=MAX_BODY or not isinstance(secret,str) or not secret or not isinstance(signature,str) or len(signature)>256:
         raise ValueError("Invalid callback")
     if channel in META:
@@ -41,7 +48,14 @@ def decode(channel,raw,signature,secret,account):
         expected=secret
     if not hmac.compare_digest(expected.encode(),signature.encode()):
         raise ValueError("Invalid callback authentication")
-    data=json.loads(raw)
+    def unique(pairs):
+        result={}
+        for key,value in pairs:
+            if key in result:
+                raise ValueError("Duplicate JSON field")
+            result[key]=value
+        return result
+    data=json.loads(raw,object_pairs_hook=unique)
     if not isinstance(data,dict):
         raise ValueError("Invalid payload")
     output=[]
@@ -67,6 +81,8 @@ def decode(channel,raw,signature,secret,account):
                 for message in value.get("messages",[]):
                     if message.get("type")=="text":
                         output.append(event(message["from"],message["id"],message["text"]["body"]))
+                        if len(output)>MAX_EVENTS:
+                            raise ValueError("Too many messages")
         else:
             if str(entry.get("id"))!=account:
                 continue
@@ -76,6 +92,8 @@ def decode(channel,raw,signature,secret,account):
                 if str((item.get("recipient") or {}).get("id"))!=account or str(peer)==account or msg.get("is_echo") or msg.get("is_deleted") or not isinstance(msg.get("text"),str):
                     continue
                 output.append(event(peer,msg["mid"],msg["text"]))
+                if len(output)>MAX_EVENTS:
+                    raise ValueError("Too many messages")
         if len(output)>MAX_EVENTS:
             raise ValueError("Too many messages")
     if len(output)>MAX_EVENTS:
