@@ -36,3 +36,4 @@ class SendTests(unittest.TestCase):
         self.assertFalse(send_once(p,to,Opener({"messages":[{"id":"test"}]}))["accepted"])
         self.assertNotIn(p["token"],o.requests[0].full_url)
         with self.assertRaises(ValueError):request_for({**p,"channel":"instagram"},to)
+        with self.assertRaises(ValueError):request_for(p,to,page_id="777")

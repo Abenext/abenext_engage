@@ -256,7 +256,8 @@ def test_send_channels():
     from abenext_engage.channel_send import eligible
     if not enabled() or frappe.local.site.lower().rstrip(".")=="abenext.com":
         return []
-    if set(frappe.get_installed_apps())!={"frappe","abenext_engage"} or frappe.conf.get("abenext_engage_e1_test") not in (None,0):
+    e1_flag=frappe.conf.get("abenext_engage_e1_test")
+    if set(frappe.get_installed_apps())!={"frappe","abenext_engage"} or not (e1_flag is None or type(e1_flag) is int and e1_flag==0):
         return []
     return eligible(frappe.conf.get("abenext_engage_channel_send_test"),frappe.conf.get("abenext_engage_channel_test_recipients"))
 
@@ -290,7 +291,7 @@ def test_send(channel,expected_revision,confirmation=None):
                     stream.write("reserved\n")
                     stream.flush()
                     os.fsync(stream.fileno())
-            result=send_once(data,recipient)
+            result=send_once(data,recipient,page_id=approved[channel]["page_id"] if channel=="instagram" else None)
             return {**result,"live_enabled":False}
     except FileExistsError:
         return {"accepted":False,"reason":"Test attempt already reserved. Reconcile provider history; no resend.","live_enabled":False}
