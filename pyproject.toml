@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "abenext_engage"
-version = "0.1.81"
+version = "0.1.82"
 description = "Abenext Engage internal E1 voice proof"
 requires-python = ">=3.11"
 

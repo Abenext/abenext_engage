@@ -47,3 +47,5 @@ v0.1.79: five-channel synthetic inbox preview persists bounded metadata and repl
 v0.1.80: local HTTP transport acceptance harness for signed synthetic callbacks and website test widget, fixed local response, durable replay protection; no public ingress or external AI/delivery. Voice Studio prevents agent/consent switching during an active turn. All remaining live milestones require separate implementation/acceptance.
 
 v0.1.81: reusable RTP audio packet and bounded playout core for static G.711 PCMU/PCMA, selected-agent local media self-test. SIP signaling, negotiated codec/clock, SRTP, real media transport, full-duplex bridge and actual acceptance remain pending. No carrier or AI requests in local test.
+
+v0.1.82: local SDP negotiation and actual bidirectional loopback UDP RTP transport added to selected-route telephone media self-test. Restricts to IPv4 localhost and fixed G.711; not general SDP or SIP interoperability. Live signaling, SRTP, provider media bridge and production acceptance pending.
