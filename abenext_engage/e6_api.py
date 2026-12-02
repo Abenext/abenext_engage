@@ -4,6 +4,7 @@ import frappe
 from abenext_engage import __version__
 from abenext_engage.e2_api import require_admin
 from abenext_engage.acceptance_policy import phases
+from abenext_engage.testing_matrix import milestones
 from abenext_engage.e6_policy import SETTINGS_FIELDS, DEFAULTS, DOCTYPES, ROUTES, validate_settings
 
 DT="ABX Engage Settings"
@@ -56,4 +57,4 @@ def readiness():
         runtime_present=False
     return {"version":__version__,"installation":encryption_status(),"schemas":checks,"route_count":len(ROUTES),
             "commercial_enabled":False,"live_call_accepted":False,
-            "customer_onboarding_enabled":False,"runtime_present":runtime_present,"phase_checks":phases(),"mode":"Administrator development preview"}
+            "customer_onboarding_enabled":False,"runtime_present":runtime_present,"phase_checks":phases(),"milestones":milestones(),"mode":"Administrator development preview"}

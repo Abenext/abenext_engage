@@ -24,3 +24,5 @@ Messenger Send API reference: https://developers.facebook.com/docs/messenger-pla
 v0.1.78 update: point 8 now has both Messenger and Instagram isolated test send adapters. Instagram validates the exact approved linked Page using the saved Page access token immediately before the test POST. No real provider request made by development. This does not complete production delivery or any other open milestone.
 
 v0.1.80: loopback HTTP test harness exercises actual signed callback request handling, local response and durable replay with fixed synthetic data; website widget is a local test page only. Voice Studio turn race guards improved. SIP/PBX media, live calls, full-duplex, public callbacks, automatic provider AI replies, scheduled calls/reviews, self-service and automatic customer upgrade are not complete.
+
+v0.1.84: consolidated test release, 12-milestone readiness matrix on existing onboarding page, local HTTP/UDP/SIP smoke, isolated approved SIP TLS connectivity test, and upgraded preflight. All remaining production functionality is still tracked; no commercial activation.

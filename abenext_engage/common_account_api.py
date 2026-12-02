@@ -10,6 +10,7 @@ from abenext_engage.gemini_setup import protected_post
 from abenext_engage.common_account_policy import identity,validate
 from abenext_engage.twilio_setup_api import enabled
 from abenext_engage.voice_connection_verify import supported,verify_read,PROVIDERS
+from abenext_engage.sip_tls import approved_target, probe
 
 def gate():
     require_admin()
@@ -37,6 +38,18 @@ def capability():
     require_admin()
     return {"enabled":enabled(),**encryption_status(),"remote_providers":list(PROVIDERS),"live_calls_enabled":False}
 
+def tls_target(name,current):
+    # Operator allowlist only; no arbitrary address, DNS lookup, or private-network probing.
+    if frappe.local.site.lower().rstrip(".")=="abenext.com" or set(frappe.get_installed_apps())!={"frappe","abenext_engage"}:
+        return None
+    flag=frappe.conf.get("abenext_engage_sip_tls_test")
+    if type(flag) is not int or flag!=1:
+        return None
+    try:
+        return approved_target(name,current,frappe.conf.get("abenext_engage_sip_tls_targets"))
+    except (ValueError,TypeError):
+        return None
+
 @frappe.whitelist(methods=["GET"])
 def status(name):
     gate()
@@ -45,7 +58,7 @@ def status(name):
         data=load(name)
         same=data["identity"]==identity(row)
         validate(data["values"])
-        return {"configured":same,"stored":True,"can_verify":same and supported(data["identity"]),"state":"Encrypted configuration stored; provider not verified" if same else "Stored credentials belong to previous connection settings; remove or replace","live_calls_enabled":False}
+        return {"configured":same,"stored":True,"can_verify":same and (supported(data["identity"]) or tls_target(name,data["identity"]) is not None),"state":"Encrypted configuration stored; provider not verified" if same else "Stored credentials belong to previous connection settings; remove or replace","live_calls_enabled":False}
     except FileNotFoundError:
         return {"configured":False,"stored":False,"state":"Credentials not configured","live_calls_enabled":False}
     except Exception:
@@ -101,7 +114,9 @@ def verify(name,confirmation=None):
             current=identity(row)
             if current!=data["identity"]:
                 return {"verified":False,"reason":"Connection settings changed; replace credentials","live_calls_enabled":False}
-            result=verify_read(current,validate(data["values"]))
+            values=validate(data["values"])
+            target=tls_target(name,current)
+            result=probe(target) if target is not None else verify_read(current,values)
             # A concurrent metadata edit must not yield a success for a stale connection.
             if identity(row_for(name))!=current:
                 return {"verified":False,"reason":"Connection changed during verification","live_calls_enabled":False}

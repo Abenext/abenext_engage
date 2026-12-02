@@ -51,3 +51,5 @@ v0.1.81: reusable RTP audio packet and bounded playout core for static G.711 PCM
 v0.1.82: local SDP negotiation and actual bidirectional loopback UDP RTP transport added to selected-route telephone media self-test. Restricts to IPv4 localhost and fixed G.711; not general SDP or SIP interoperability. Live signaling, SRTP, provider media bridge and production acceptance pending.
 
 v0.1.83: synthetic local SIP signaling and registration authentication exercise joins SDP and RTP tests. Closed harness uses a fresh fictional credential, one registration and one dialog, localhost UDP only. External registrar interoperability, TLS/SRTP, general SIP transactions and production provider routing remain pending.
+
+v0.1.84: consolidated test entry points and CLI smoke for installed preview, real loopback HTTP probes, isolated allowlisted SIP TLS connectivity probe. No live registration/dial, provider dispatch, commercial activation or production acceptance. See TESTING_RELEASE.md for deployment and per-milestone gates.

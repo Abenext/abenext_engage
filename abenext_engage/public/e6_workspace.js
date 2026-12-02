@@ -41,6 +41,8 @@
       });
       const phaseRows=id("e6-phase-rows");phaseRows.replaceChildren();
       (data.phase_checks||[]).forEach(item=>{const tr=document.createElement("tr");[item.title,item.developed,item.remaining].forEach(value=>{const td=document.createElement("td");td.textContent=value;tr.append(td);});phaseRows.append(tr);});
+      const matrix=id("e6-milestone-rows");matrix.replaceChildren();
+      (data.milestones||[]).forEach(item=>{const tr=document.createElement("tr"),name=document.createElement("td"),test=document.createElement("td"),gate=document.createElement("td"),link=document.createElement("a");name.textContent=item.number+". "+item.title;link.href="/"+item.route;link.className="manual-link";link.textContent=item.test;test.append(link);gate.textContent=item.remaining;tr.append(name,test,gate);matrix.append(tr);});
       status.textContent=passed+" of "+data.schemas.length+" schema checks passed · "+data.route_count+" declared routes · Runtime "+(data.runtime_present?"present (versions not checked)":"not confirmed")+" · v"+data.version;
     }catch(_){status.textContent="Checks unavailable. No readiness result verified.";}
     finally{id("e6-refresh").disabled=false;}

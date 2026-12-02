@@ -194,3 +194,5 @@
 - v0.1.82: strict single-stream local SDP offer/answer subset, static PCMU/PCMA negotiation and exact loopback endpoint binding; bidirectional UDP RTP transport test with bounded receive timeout, malformed packet rejection and source pinning. Existing Voice Studio media test expanded. No external socket, SIP signaling or live call.
 
 - v0.1.83: bounded fictional localhost SIP request/response harness, SHA-256 Digest auth challenge for REGISTER, strict replay rejection, registration-bound INVITE/ACK/BYE with local SDP and actual RTP frames. Existing selected-agent telephone media test expanded. No external SIP signaling or production registration.
+
+- v0.1.84: consolidated development testing matrix covering 12 milestones, read-only installed-site smoke entry point and real localhost HTTP callback/replay test; optional isolated approved SIP TLS certificate/transport probe (no SIP message, no credentials transmitted). Upgrade preflight reports runtime requirements changes. Production acceptance and substantive live integration work remain pending.

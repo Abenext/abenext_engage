@@ -55,7 +55,7 @@ async function check(remove){
  try{
    if(!remove&&remote){
      const d=await api("verify",{name:row.name,confirmation:"AUTHORIZE_COMMON_PROVIDER_READ"},true);
-     if(g===generation)feedback.textContent=(d.verified?"Provider metadata verified: ":"Not verified: ")+(d.reason||"No result");
+     if(g===generation)feedback.textContent=(d.verified?"Connection check passed: ":"Not verified: ")+(d.reason||"No result");
    }else{
      const d=remove?await api("clear",{name:row.name,confirmation:"REMOVE_COMMON_ACCOUNT_STORAGE"},true):await api("status",{name:row.name});
      if(g===generation){show(d);feedback.textContent=remove?"Credential removal confirmed.":"Local encrypted storage checked. Remote adapter not available or credentials need replacement.";}
