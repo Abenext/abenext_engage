@@ -49,3 +49,5 @@ v0.1.80: local HTTP transport acceptance harness for signed synthetic callbacks 
 v0.1.81: reusable RTP audio packet and bounded playout core for static G.711 PCMU/PCMA, selected-agent local media self-test. SIP signaling, negotiated codec/clock, SRTP, real media transport, full-duplex bridge and actual acceptance remain pending. No carrier or AI requests in local test.
 
 v0.1.82: local SDP negotiation and actual bidirectional loopback UDP RTP transport added to selected-route telephone media self-test. Restricts to IPv4 localhost and fixed G.711; not general SDP or SIP interoperability. Live signaling, SRTP, provider media bridge and production acceptance pending.
+
+v0.1.83: synthetic local SIP signaling and registration authentication exercise joins SDP and RTP tests. Closed harness uses a fresh fictional credential, one registration and one dialog, localhost UDP only. External registrar interoperability, TLS/SRTP, general SIP transactions and production provider routing remain pending.

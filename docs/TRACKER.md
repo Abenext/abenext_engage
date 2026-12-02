@@ -192,3 +192,5 @@
 - v0.1.81: provider-neutral bounded G.711 RTP media packet core (static PCMU/PCMA, 8 kHz, 20 ms), local PCM decode/nearest-level encode, wrap-aware sequence and timestamp validation, bounded reorder/duplicate/loss handling. Selected linked agent local telephone media test in Voice Studio. No SIP signaling, RTP socket or live call.
 
 - v0.1.82: strict single-stream local SDP offer/answer subset, static PCMU/PCMA negotiation and exact loopback endpoint binding; bidirectional UDP RTP transport test with bounded receive timeout, malformed packet rejection and source pinning. Existing Voice Studio media test expanded. No external socket, SIP signaling or live call.
+
+- v0.1.83: bounded fictional localhost SIP request/response harness, SHA-256 Digest auth challenge for REGISTER, strict replay rejection, registration-bound INVITE/ACK/BYE with local SDP and actual RTP frames. Existing selected-agent telephone media test expanded. No external SIP signaling or production registration.
