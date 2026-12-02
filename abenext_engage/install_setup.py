@@ -1,5 +1,8 @@
 """Site encryption bootstrap at authorized installation, not ordinary web requests."""
 import json
+import subprocess
+import sys
+from importlib.metadata import version, PackageNotFoundError
 from pathlib import Path
 import frappe
 from abenext_engage.e1_policy import attempt_lock
@@ -77,3 +80,42 @@ def ensure_ready(confirmation=None):
     if confirmation!="AUTHORIZED_ENGAGE_INSTALL_MAINTENANCE":
         raise RuntimeError("Explicit maintenance authorization required")
     return _initialize()
+
+
+def runtime_health():
+    """Local checks only, never contact an AI provider."""
+    from abenext_engage import __version__
+    from abenext_engage.provider_credentials import private_dir
+    python=private_dir()/"engage-e1-venv/bin/python"
+    try:
+        metadata=version("abenext_engage")
+    except PackageNotFoundError:
+        metadata="missing"
+    result={"version":__version__,"package_version":metadata,"version_match":metadata==__version__,"runtime_present":python.is_file(),"dependencies_ready":False}
+    if result["runtime_present"]:
+        try:
+            check=subprocess.run([str(python),"-c","import starlette,uvicorn,websockets,twilio; assert websockets.__version__ == '15.0.1'"],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,timeout=8)
+            result["dependencies_ready"]=check.returncode==0
+        except (OSError,subprocess.SubprocessError):
+            pass
+    result["ready"]=result["version_match"] and result["runtime_present"] and result["dependencies_ready"]
+    return result
+
+def ensure_runtime(confirmation=None):
+    """Explicit operator maintenance; no package installation from web requests."""
+    if frappe.session.user!="Administrator" or "abenext_engage" not in frappe.get_installed_apps():
+        frappe.throw("Administrator installation maintenance required",frappe.PermissionError)
+    if confirmation!="AUTHORIZED_ENGAGE_INSTALL_MAINTENANCE":
+        raise RuntimeError("Explicit maintenance authorization required")
+    from abenext_engage.provider_credentials import private_dir
+    private=private_dir()
+    venv=private/"engage-e1-venv"
+    if venv.is_symlink():
+        raise RuntimeError("Unsafe runtime path")
+    requirements=Path(frappe.get_app_path("abenext_engage")).parent/"media/requirements.txt"
+    with attempt_lock(private):
+        if not (venv/"bin/python").is_file():
+            subprocess.run([sys.executable,"-m","venv",str(venv)],check=True,timeout=180)
+        subprocess.run([str(venv/"bin/python"),"-m","pip","install","-r",str(requirements)],check=True,timeout=900)
+        subprocess.run([str(venv/"bin/python"),"-m","pip","check"],check=True,timeout=60)
+    return runtime_health()

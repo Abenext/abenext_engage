@@ -9,6 +9,7 @@ from abenext_engage.agent_ai import resolve
 from abenext_engage.provider_credentials import private_dir
 from abenext_engage.gemini_setup import protected_post
 import time
+import math
 from abenext_engage.e1_policy import attempt_lock
 from abenext_engage.provider_credentials import read_cipher, store_cipher
 from abenext_engage.voice_preview_policy import check_output
@@ -24,14 +25,19 @@ def runtime():
 def cooldown_path():
     return private_dir()/"engage-site-voice-preview.last"
 
-def cooldown_ready():
+def cooldown_seconds():
     try:
         last=float(read_cipher(cooldown_path()))
-        return 60<=time.time()-last
+        if not math.isfinite(last):
+            return 60
+        return max(0, min(60, math.ceil(60-(time.time()-last))))
     except FileNotFoundError:
-        return True
+        return 0
     except (ValueError,OSError):
-        return False
+        return 60
+
+def cooldown_ready():
+    return cooldown_seconds()==0
 
 def selected(agent):
     require_admin()

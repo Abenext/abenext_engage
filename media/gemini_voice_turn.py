@@ -56,5 +56,19 @@ if __name__=="__main__":
         raw=sys.stdin.buffer.read(400001)
         if len(raw)>400000:raise ValueError("Payload limit")
         result=asyncio.run(run(json.loads(raw)))
-    except Exception:result={"verified":False}
+    except Exception as exc:
+        # Never expose exception text, provider URLs, keys or audio.
+        from websockets.exceptions import InvalidStatus, ConnectionClosed
+        code="provider_response"
+        if isinstance(exc, TimeoutError):
+            code="timeout"
+        elif isinstance(exc, InvalidStatus):
+            code={401:"authentication",403:"access",404:"model",429:"quota"}.get(exc.response.status_code,"handshake")
+        elif isinstance(exc, ConnectionClosed):
+            code={1008:"policy",1011:"provider_internal"}.get(exc.code,"connection_closed")
+        elif isinstance(exc, OSError):
+            code="network"
+        elif isinstance(exc, ValueError):
+            code={"Unsupported configuration":"configuration","Input limit":"audio_input","Setup failed":"setup","Setup missing":"setup","Session failed":"provider_response","Interrupted":"interrupted","Audio format":"audio_format","Output limit":"output_limit","Incomplete response":"incomplete"}.get(str(exc),"provider_response")
+        result={"verified":False,"error_code":code}
     print(json.dumps(result))

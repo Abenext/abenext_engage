@@ -5,12 +5,50 @@ import subprocess
 import time
 from pathlib import Path
 import frappe
-from abenext_engage.common_voice_api import selected, site_enabled, runtime, cooldown_ready, cooldown_path
+from abenext_engage.common_voice_api import selected, site_enabled, runtime, cooldown_ready, cooldown_path, cooldown_seconds
 from abenext_engage.gemini_setup import protected_post, load
 from abenext_engage.provider_credentials import private_dir, store_cipher
 from abenext_engage.e1_policy import attempt_lock
 
 PAIR=("Anthropic Claude","ElevenLabs","Ollama","Custom AI Provider")
+ERRORS={
+    "authentication":"Provider authentication rejected.",
+    "access":"Provider account or model access rejected.",
+    "model":"Provider model or endpoint unavailable.",
+    "quota":"Provider rate limit or quota reached.",
+    "handshake":"Provider WebSocket handshake rejected.",
+    "policy":"Provider closed session with policy violation. Check model and account settings.",
+    "provider_internal":"Provider reported an internal session error.",
+    "connection_closed":"Provider connection closed before a complete turn.",
+    "timeout":"Provider response timed out.",
+    "network":"Provider network connection failed.",
+    "configuration":"Unsupported model or voice configuration.",
+    "audio_input":"Invalid microphone audio input.",
+    "setup":"Provider did not confirm session setup.",
+    "interrupted":"Provider interrupted the turn.",
+    "audio_format":"Provider returned an unsupported audio format.",
+    "output_limit":"Provider audio exceeded the preview limit.",
+    "incomplete":"Provider turn was incomplete.",
+    "provider_response":"Provider response not confirmed.",
+    "runtime":"Private runtime or adapter execution failed.",
+    "validation":"Microphone request or configuration validation failed."
+}
+
+def failure(code):
+    code=code if isinstance(code,str) and code in ERRORS else "provider_response"
+    # Fixed allowlisted text only. No raw exception, subprocess output or request payload.
+    frappe.logger("abenext_engage",allow_site=True).warning("Microphone preview failure: %s",code)
+    return {"verified":False,"error_code":code,"reason":ERRORS[code]+" Check provider charges before retrying.","retry_after":cooldown_seconds()}
+
+@frappe.whitelist(methods=["GET"])
+def health(agent):
+    doc,settings=selected(agent)
+    from abenext_engage.install_setup import runtime_health
+    result=runtime_health()
+    result["provider"]=settings["ai_provider"]
+    result["retry_after"]=cooldown_seconds()
+    return result
+
 
 def pair_configuration(language,provider):
     from abenext_engage.ai_profile_api import load as load_profile,gate
@@ -65,7 +103,7 @@ def send(agent,audio,confirmation=None,knowledge=None,history=None,context_confi
             raise ValueError("Invalid PCM")
         with attempt_lock(private_dir()):
             if not cooldown_ready():
-                return {"verified":False,"reason":"Site voice cooldown active. Retry after 60 seconds."}
+                return {"verified":False,"reason":"Site voice cooldown active.","retry_after":cooldown_seconds()}
             root=Path(frappe.get_app_path("abenext_engage")).parent/"media"
             provider=settings["ai_provider"]
             if provider=="Google Gemini":
@@ -103,11 +141,17 @@ def send(agent,audio,confirmation=None,knowledge=None,history=None,context_confi
             data=json.loads(result.stdout)
             from abenext_engage.voice_preview_policy import check_output
             if data.get("verified") is not True:
-                raise ValueError("Unconfirmed response")
+                return failure(data.get("error_code","provider_response"))
             check_output({"verified":True,"turns":[data["audio"],data["audio"]]})
-            return {"verified":True,"audio":data["audio"],"input_text":str(data.get("input_text",""))[:4000],"output_text":str(data.get("output_text",""))[:4000]}
+            return {"verified":True,"audio":data["audio"],"input_text":str(data.get("input_text",""))[:4000],"output_text":str(data.get("output_text",""))[:4000],"retry_after":cooldown_seconds()}
+    except subprocess.TimeoutExpired:
+        return failure("timeout")
+    except (subprocess.SubprocessError,OSError):
+        return failure("runtime")
+    except ValueError:
+        return failure("validation")
     except Exception:
-        return {"verified":False,"reason":"Microphone turn not confirmed. Check provider charges and configuration before retrying."}
+        return failure("provider_response")
 
 @frappe.whitelist(methods=["GET"])
 def context_options(agent):
