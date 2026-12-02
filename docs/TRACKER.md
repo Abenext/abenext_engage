@@ -196,3 +196,5 @@
 - v0.1.83: bounded fictional localhost SIP request/response harness, SHA-256 Digest auth challenge for REGISTER, strict replay rejection, registration-bound INVITE/ACK/BYE with local SDP and actual RTP frames. Existing selected-agent telephone media test expanded. No external SIP signaling or production registration.
 
 - v0.1.84: consolidated development testing matrix covering 12 milestones, read-only installed-site smoke entry point and real localhost HTTP callback/replay test; optional isolated approved SIP TLS certificate/transport probe (no SIP message, no credentials transmitted). Upgrade preflight reports runtime requirements changes. Production acceptance and substantive live integration work remain pending.
+
+- v0.1.85: Voice Studio context consent checkboxes display on separate responsive rows; existing input IDs, wording and JavaScript consent behavior preserved. UI-only change, no schema or runtime changes. Real browser verification pending.
