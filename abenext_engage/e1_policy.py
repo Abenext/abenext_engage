@@ -19,6 +19,12 @@ def test_allowed(flag, apps, user):
 def evidence_status(evidence):
     if evidence.get("carrier_status") not in TERMINAL:
         return "Uncertain"
+    if evidence.get("ai_provider")=="Google Gemini":
+        if (evidence.get("carrier_status")=="completed" and not evidence.get("error")
+                and all(type(evidence.get(k)) is int and evidence[k]>0 for k in ("input_frames","audio_frames","completed_turns","acknowledged_frames"))
+                and evidence.get("relay_completed") is True):
+            return "Completed"
+        return "Failed"
     if (evidence.get("carrier_status") == "completed" and evidence.get("audio_frames", 0) > 0
             and evidence.get("latency_ms") and not evidence.get("error")):
         return "Completed"
@@ -34,17 +40,30 @@ def validate_config(c, now=None):
         raise ValueError("Authorization must expire within 24 hours")
     if not all(re.fullmatch(r"\+[1-9]\d{7,14}", c[k]) for k in ("from_number", "to_number")) or c["from_number"] == c["to_number"]:
         raise ValueError("Distinct E.164 test numbers required")
-    if not re.fullmatch(r"AC[0-9a-fA-F]{32}", c["account_sid"]) or min(len(c["auth_token"]), len(c["openai_api_key"])) < 20:
+    if not re.fullmatch(r"AC[0-9a-fA-F]{32}", c["account_sid"]) or not isinstance(c.get("auth_token"),str) or len(c["auth_token"]) < 20:
         raise ValueError("Provider credentials missing")
     u = urlsplit(c["public_base"])
     if u.scheme != "https" or not u.hostname or u.path or u.query or u.fragment or u.username or u.password or u.port not in (None, 443):
         raise ValueError("Dedicated HTTPS origin required")
     if type(c["max_seconds"]) is not int or not 30 <= c["max_seconds"] <= 120 or type(c["port"]) is not int or not 1024 <= c["port"] <= 65535:
         raise ValueError("Invalid duration or port")
-    if c["model"] not in {"gpt-realtime", "gpt-realtime-2.1", "gpt-realtime-2.1-mini"} or c["voice"] not in {"marin", "cedar", "alloy", "coral", "sage", "verse"}:
-        raise ValueError("Unsupported proof model or voice")
+    provider=c.get("ai_provider","OpenAI")
     from abenext_engage.call_artifacts import recording_policy
-    recording_policy(c)
+    recording, _ = recording_policy(c)
+    if provider=="Google Gemini":
+        from abenext_engage.gemini_policy import validate_key
+        from abenext_engage.gemini_telephone_session import setup, MAX_SECONDS
+        if c.get("gemini_telephone_authorized") is not True or recording or c["max_seconds"]>MAX_SECONDS:
+            raise ValueError("Explicit Gemini proof authorization, recording off and bounded duration required")
+        validate_key(c.get("gemini_api_key"))
+        setup(c["model"],c["voice"],c.get("language","English + Urdu"))
+    elif provider=="OpenAI":
+        if not isinstance(c.get("openai_api_key"),str) or len(c["openai_api_key"])<20:
+            raise ValueError("Provider credentials missing")
+        if c["model"] not in {"gpt-realtime", "gpt-realtime-2.1", "gpt-realtime-2.1-mini"} or c["voice"] not in {"marin", "cedar", "alloy", "coral", "sage", "verse"}:
+            raise ValueError("Unsupported proof model or voice")
+    else:
+        raise ValueError("Unsupported proof provider")
     return c
 
 

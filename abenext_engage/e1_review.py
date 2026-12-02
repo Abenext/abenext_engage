@@ -36,6 +36,10 @@ def summarize(raw):
     return {
         "artifact_metadata": artifacts,
         "evidence_available": True,
+        "ai_provider": data.get("ai_provider") if data.get("ai_provider") in ("OpenAI","Google Gemini") else "unknown",
+        "input_frames":number(data.get("input_frames"),1_000_000),
+        "completed_turns":number(data.get("completed_turns"),1000),
+        "acknowledged_frames":number(data.get("acknowledged_frames"),1_000_000),
         "direction": data.get("direction") if data.get("direction") in ("inbound","outbound") else "unknown",
         "carrier_status": status,
         "duration_seconds": number(duration, 3600),
@@ -70,7 +74,11 @@ def database_evidence(data):
     duration=data.get("duration_seconds")
     if isinstance(duration,str) and duration.isascii() and duration.isdecimal() and len(duration)<=5:
         duration=int(duration)
-    return {"direction":data.get("direction") if data.get("direction") in ("inbound","outbound") else "unknown","carrier_status":status if isinstance(status,str) and status in TERMINAL else "unknown",
+    return {"ai_provider":data.get("ai_provider") if data.get("ai_provider") in ("OpenAI","Google Gemini") else "unknown",
+            "input_frames":number(data.get("input_frames"),1_000_000),
+            "completed_turns":number(data.get("completed_turns"),1000),
+            "acknowledged_frames":number(data.get("acknowledged_frames"),1_000_000),
+            "direction":data.get("direction") if data.get("direction") in ("inbound","outbound") else "unknown","carrier_status":status if isinstance(status,str) and status in TERMINAL else "unknown",
             "audio_frames":number(data.get("audio_frames"),1_000_000),
             "duration_seconds":number(duration,3600),
             "interruptions":number(data.get("interruptions"),10000),

@@ -51,6 +51,8 @@ class Bridge:
         self.events=0
         self.sent=0
         self.received=0
+        self.acknowledged=0
+        self.stop_requested=False
 
     def _event(self):
         self.events+=1
@@ -63,9 +65,13 @@ class Bridge:
             raise ValueError("Stream mismatch")
         kind=event.get("event")
         if kind=="stop" or (kind=="dtmf" and event.get("dtmf",{}).get("digit")=="0"):
+            self.stop_requested=kind=="dtmf"
             return None
         if kind=="mark":
-            self.pending.discard(event.get("mark",{}).get("name"))
+            mark=event.get("mark",{}).get("name")
+            if isinstance(mark,str) and mark in self.pending:
+                self.pending.remove(mark)
+                self.acknowledged+=1
             return []
         if kind!="media":
             return []
@@ -110,6 +116,17 @@ class Bridge:
                 raise ValueError("Session turn limit")
         return result
 
+async def configure(ai,configuration):
+    await ai.send(json.dumps(configuration))
+    async with asyncio.timeout(12):
+        for _ in range(32):
+            event=json.loads(await ai.recv())
+            if "error" in event or "goAway" in event:
+                raise ValueError("Provider setup failed")
+            if "setupComplete" in event:
+                return
+    raise ValueError("Provider setup not confirmed")
+
 async def relay(carrier,ai,bridge,configuration,seconds=MAX_SECONDS):
     """Injected sockets; caller owns verified carrier handshake and cleanup.
     No retries, no persistent audio/transcripts, no carrier API actions.
@@ -117,16 +134,7 @@ async def relay(carrier,ai,bridge,configuration,seconds=MAX_SECONDS):
     if type(seconds) is not int or not 1<=seconds<=MAX_SECONDS:
         raise ValueError("Invalid deadline")
     async with asyncio.timeout(seconds):
-        await ai.send(json.dumps(configuration))
-        async with asyncio.timeout(12):
-            for _ in range(32):
-                event=json.loads(await ai.recv())
-                if "error" in event or "goAway" in event:
-                    raise ValueError("Provider setup failed")
-                if "setupComplete" in event:
-                    break
-            else:
-                raise ValueError("Provider setup not confirmed")
+        await configure(ai,configuration)
         async def upstream():
             while True:
                 events=bridge.carrier(await carrier.receive_json())

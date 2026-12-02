@@ -25,7 +25,8 @@ def twiml(c, nonce):
     root = Element("Response")
     recording, _ = recording_policy(c)
     disclosure = "Private test audio tracks may be retained." if recording else "No audio recording."
-    SubElement(root, "Say").text = ("This is an authorized Abenext AI voice test. AI processes audio and a private test transcript is retained. " + disclosure + " Press zero or hang up to stop.")
+    transcript = "No transcript is stored by this app." if c.get("ai_provider")=="Google Gemini" else "A private test transcript is retained."
+    SubElement(root, "Say").text = ("This is an authorized Abenext AI voice test. AI processes audio. " + transcript + " " + disclosure + " Press zero or hang up to stop.")
     stream = SubElement(SubElement(root, "Connect"), "Stream", url="wss://" + urlsplit(c["public_base"]).netloc + "/engage-e1/media")
     SubElement(stream, "Parameter", name="proof", value=nonce)
     SubElement(root, "Hangup")
@@ -95,6 +96,9 @@ def write_evidence(path, data):
 
 
 def ai_connection(c):
+    if c.get("ai_provider")=="Google Gemini":
+        from abenext_engage.gemini_telephone_session import connection
+        return connection(c["gemini_api_key"])
     from websockets.asyncio.client import connect
 
     class FixedOriginConnect(connect):
@@ -107,6 +111,9 @@ def ai_connection(c):
 
 
 async def configure(ai, c):
+    if c.get("ai_provider")=="Google Gemini":
+        from abenext_engage.gemini_telephone_session import configure as gemini_configure, setup
+        return await gemini_configure(ai,setup(c["model"],c["voice"],c.get("language","English + Urdu")))
     await ai.send(json.dumps(session(c)))
     async with asyncio.timeout(15):
         while True:
@@ -164,6 +171,7 @@ async def run(c, result, inbound=False):
     incoming_gate = InboundGate(c, validator) if inbound else None
     incoming_ready = False
     data["direction"] = "inbound" if inbound else "outbound"
+    data["ai_provider"] = c.get("ai_provider","OpenAI")
 
     def save():
         write_evidence(result, data)
@@ -212,6 +220,18 @@ async def run(c, result, inbound=False):
                 return
             claimed = True
             stream = start["streamSid"]
+            if c.get("ai_provider")=="Google Gemini":
+                from abenext_engage.gemini_telephone_session import Bridge, relay, setup
+                bridge=Bridge(stream)
+                try:
+                    async with ai_connection(c) as ai:
+                        await relay(ws,ai,bridge,setup(c["model"],c["voice"],c.get("language","English + Urdu")),seconds=c["max_seconds"])
+                    data["relay_completed"]=True
+                finally:
+                    data.update(input_frames=bridge.received,audio_frames=bridge.sent,
+                                completed_turns=bridge.turns,acknowledged_frames=bridge.acknowledged,
+                                interruptions=bridge.interruptions,stop_requested=bridge.stop_requested)
+                return
             speech_end = None
             playing = None
             marks = {}
@@ -316,7 +336,8 @@ async def run(c, result, inbound=False):
                         task.cancel()
                     await asyncio.gather(*tasks, return_exceptions=True)
         except WebSocketDisconnect:
-            pass
+            if claimed and c.get("ai_provider")=="Google Gemini":
+                data["error"]="Carrier disconnected without confirmed stop"
         except Exception as exc:
             if claimed:
                 data["error"] = type(exc).__name__
