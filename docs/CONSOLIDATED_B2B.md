@@ -45,3 +45,5 @@ v0.1.78: all four external messaging channels have isolated fixed-text transport
 v0.1.79: five-channel synthetic inbox preview persists bounded metadata and replays, using saved channel/source revisions and local retrieval only. No real callback ingress or automatic provider replies. Public widget and live acceptance remain pending.
 
 v0.1.80: local HTTP transport acceptance harness for signed synthetic callbacks and website test widget, fixed local response, durable replay protection; no public ingress or external AI/delivery. Voice Studio prevents agent/consent switching during an active turn. All remaining live milestones require separate implementation/acceptance.
+
+v0.1.81: reusable RTP audio packet and bounded playout core for static G.711 PCMU/PCMA, selected-agent local media self-test. SIP signaling, negotiated codec/clock, SRTP, real media transport, full-duplex bridge and actual acceptance remain pending. No carrier or AI requests in local test.

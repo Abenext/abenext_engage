@@ -145,3 +145,27 @@ def telephone_readiness(agent):
         return {"ready":False,"provider":plan["provider"],"family":plan["family"],"ai_provider":plan["ai_provider"],"credentials_configured":stored,"remote_metadata_adapter":plan["remote_metadata_adapter"],"isolated_proof_exists":plan["isolated_proof_exists"],"reason":plan["reason"],"live_enabled":False}
     except ValueError:
         return {"ready":False,"reason":"Saved telephone route selection unavailable.","live_enabled":False}
+
+
+@frappe.whitelist(methods=["POST"])
+def telephone_media_test(agent,confirmation=None):
+    """Selected-route synthetic RTP codec and playout test; no calls or network."""
+    doc,settings=selected(agent)
+    if not site_enabled() or not protected_post() or confirmation!="AUTHORIZE_LOCAL_RTP_TEST":
+        frappe.throw("Protected telephone media test authorization required",frappe.PermissionError)
+    from abenext_engage.telephone_contract import route
+    from abenext_engage.provider_api import DT as PROVIDER_DT
+    from abenext_engage.rtp_media import self_test
+    try:
+        connection=doc.get("provider_connection")
+        if not connection:
+            raise ValueError("Select saved route")
+        row=frappe.db.get_value(PROVIDER_DT,connection,["name","voice_provider","connection_type","status"],as_dict=True)
+        if not row:
+            raise ValueError("Missing route")
+        selection={"provider_connection":connection,"ai_provider":settings["ai_provider"],"status":doc.status}
+        inbound=route(row,selection,"inbound")
+        outbound=route(row,selection,"outbound")
+        return {"passed":True,"provider":inbound["provider"],"family":outbound["family"],"media":self_test(),"network_requests":0,"live_enabled":False}
+    except Exception:
+        return {"passed":False,"reason":"Select a saved linked telephone route and verify local media test readiness.","live_enabled":False}

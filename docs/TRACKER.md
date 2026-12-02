@@ -188,3 +188,5 @@
 - v0.1.79: private durable synthetic messaging inbox, replay identity and conflict checks, revision-bound local route processing, bounded metadata-only storage. Existing Chat action saves a test event and returns existing state on replay. Hardened malformed callback decoding. No public HTTP ingress, real message storage or external delivery.
 
 - v0.1.80: isolated loopback HTTP callback and fixed fictional browser widget harness, signed Meta/Telegram fixture requests, bounded durable replay handling, local FAQ reply only, no provider network. Voice Studio stale permission/response guards. Eight-point acceptance register updated; production gates unchanged.
+
+- v0.1.81: provider-neutral bounded G.711 RTP media packet core (static PCMU/PCMA, 8 kHz, 20 ms), local PCM decode/nearest-level encode, wrap-aware sequence and timestamp validation, bounded reorder/duplicate/loss handling. Selected linked agent local telephone media test in Voice Studio. No SIP signaling, RTP socket or live call.
