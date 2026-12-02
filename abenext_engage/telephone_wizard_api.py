@@ -1,5 +1,4 @@
 """Isolated administrator GUI, exact operator-approved route, no arbitrary dial."""
-import hashlib
 import hmac
 import json
 import os
@@ -22,8 +21,7 @@ def gate():
 def marker():
     return private_dir()/"engage-telephone-gui.attempt"
 
-def fingerprint(config):
-    return hashlib.sha256(json.dumps(config,sort_keys=True,separators=(",",":")).encode()).hexdigest()
+from abenext_engage.queued_call_policy import fingerprint
 
 @frappe.whitelist(methods=["GET"])
 def status(agent):
@@ -75,4 +73,4 @@ def run_queued(agent,direction):
     if not hmac.compare_digest(record["digest"],fingerprint(payload(agent))):
         raise RuntimeError("Authorized route changed")
     # The underlying runner repeats site gate, policy checks and durable DB reservation.
-    return run_saved_agent(agent,direction,confirmation="AUTHORIZE_SAVED_AGENT_ISOLATED_CALL")
+    return run_saved_agent(agent,direction,confirmation="AUTHORIZE_SAVED_AGENT_ISOLATED_CALL",expected_digest=record["digest"],authorization_expires=record["expires"])

@@ -34,11 +34,11 @@ def incoming(confirmation=None):
     return _run(True)
 
 
-def run_saved_agent(agent, direction, confirmation=None):
+def run_saved_agent(agent, direction, confirmation=None, expected_digest=None, authorization_expires=None):
     """CLI only; no dialing from the GUI. Same durable isolated attempt gate."""
     if direction not in ("inbound","outbound") or confirmation!="AUTHORIZE_SAVED_AGENT_ISOLATED_CALL":
         raise RuntimeError("Explicit direction and isolated call authorization required")
-    return _run(direction=="inbound",agent=agent)
+    return _run(direction=="inbound",agent=agent,expected_digest=expected_digest,authorization_expires=authorization_expires)
 
 def preflight_saved_agent(agent, confirmation=None):
     """CLI only. Uses saved credentials without writing a plaintext config."""
@@ -53,7 +53,7 @@ def preflight_saved_agent(agent, confirmation=None):
         output=subprocess.check_output([str(python),str(media),"--preflight","-"],input=json.dumps(payload(agent)),text=True,timeout=60,stderr=subprocess.DEVNULL)
         return json.loads(output)
 
-def _run(inbound,agent=None):
+def _run(inbound,agent=None,expected_digest=None,authorization_expires=None):
     test_gate()
     private = Path(frappe.get_site_path("private")).resolve()
     config = private / "engage-e1.json"
@@ -66,6 +66,9 @@ def _run(inbound,agent=None):
         if agent is not None:
             from abenext_engage.telephone_agent_setup import payload
             saved=payload(agent)
+            if expected_digest is not None:
+                from abenext_engage.queued_call_policy import verify_authorization
+                verify_authorization(saved,expected_digest,authorization_expires)
             if inbound and saved.get("inbound_authorized") is not True:
                 raise RuntimeError("Separate inbound authorization required")
             raw=json.dumps(saved)

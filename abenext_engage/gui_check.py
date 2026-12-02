@@ -11,7 +11,8 @@ ASSETS=("engage.css","voice_turn.js","telephone_wizard.js","gui_check.js")
 @frappe.whitelist(methods=["GET"])
 def server_check():
     require_admin()
-    checks={}
+    from abenext_engage import __version__
+    checks={name:False for name in ("schema_and_templates","studio_controls","initial_call_lock","source_assets","runtime","encryption")}
     try:
         report=verify()
         checks["schema_and_templates"]=report["structural_check"]=="passed"
@@ -27,4 +28,4 @@ def server_check():
         checks["encryption"]=status()["encryption_key_format_valid"]
     except Exception:
         checks["runtime"]=False
-    return {"passed":len(checks)==6 and all(checks.values()),"checks":checks,"external_requests":0,"live_acceptance":False}
+    return {"version":__version__,"passed":all(checks.values()),"checks":checks,"external_requests":0,"live_acceptance":False}
