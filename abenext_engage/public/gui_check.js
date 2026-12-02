@@ -1,0 +1,8 @@
+(() => {
+"use strict";
+const id=x=>document.getElementById(x),run=id("gui-check-run"),status=id("gui-check-status"),results=id("gui-check-results");
+if(!run)return;
+const required=["studio-agent","turn-start","turn-stop","turn-rtp-test","telephone-wizard-check","telephone-wizard-in","telephone-wizard-out","telephone-wizard-consent","telephone-wizard-artifacts"];
+function render(checks){results.replaceChildren();for(const [name,value] of Object.entries(checks)){const p=document.createElement("p");p.textContent=(value?"Passed: ":"Failed: ")+name.replaceAll("_"," ");results.append(p);}}
+run.addEventListener("click",async()=>{run.disabled=true;status.textContent="Checking local server and browser controls…";const checks={browser_control_ids:required.every(x=>document.querySelectorAll("#"+x).length===1),browser_checkbox_types:["telephone-wizard-consent","telephone-wizard-artifacts"].every(x=>id(x)?.type==="checkbox"),browser_csrf_present:!!document.querySelector('meta[name="engage-csrf"]')?.content,browser_layout:document.documentElement.scrollWidth<=window.innerWidth+2};try{const res=await fetch("/api/method/abenext_engage.gui_check.server_check",{credentials:"same-origin",cache:"no-store"});const d=(await res.json()).message;if(!res.ok||!d?.checks)throw Error();for(const [name,value] of Object.entries(d.checks))checks["server_"+name]=value===true;checks.server_report=d.passed===true;}catch(_){checks.server_report=false;}finally{render(checks);status.textContent=Object.values(checks).every(Boolean)?"Local GUI checks passed. No external call sent.":"GUI checks require review. No external call sent.";run.disabled=false;}});
+})();

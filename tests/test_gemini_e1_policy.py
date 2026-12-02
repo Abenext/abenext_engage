@@ -14,7 +14,7 @@ class GeminiProofTest(unittest.TestCase):
     def test_policy(self):
         now=dt.datetime(2030,1,1,tzinfo=dt.timezone.utc)
         self.assertEqual(validate_config(config(),now)["ai_provider"],"Google Gemini")
-        for change in ({"gemini_telephone_authorized":False},{"recording_enabled":True,"recording_consent_confirmed":True},
+        for change in ({"gemini_telephone_authorized":False},{"recording_enabled":True,"recording_consent_confirmed":True,"gemini_artifacts_authorized":False},
                        {"max_seconds":91},{"ai_provider":"unknown"},{"gemini_api_key":"bad"}):
             with self.assertRaises(ValueError):
                 validate_config({**config(),**change},now)

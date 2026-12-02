@@ -1,4 +1,4 @@
-"""Fresh isolated Frappe test installation only. No upgrade or production path."""
+"""Verified fresh ZIP install for isolated tests or explicitly authorized client previews. No commercial activation."""
 import argparse
 import fcntl
 import hashlib
@@ -14,7 +14,7 @@ import zipfile
 from pathlib import Path, PurePosixPath
 
 APP = "abenext_engage"
-VERSION = "0.1.94"
+VERSION = "0.1.95"
 NAME = "Abenext_Engage_Dev_v" + VERSION + ".zip"
 
 
@@ -54,7 +54,9 @@ def main():
     p.add_argument("--sha256", required=True)
     p.add_argument("--commit", required=True)
     p.add_argument("--check", action="store_true")
-    p.add_argument("--confirm-isolated-test", action="store_true")
+    mode=p.add_mutually_exclusive_group()
+    mode.add_argument("--confirm-isolated-test", action="store_true")
+    mode.add_argument("--confirm-client-preview", action="store_true")
     a = p.parse_args()
     bench = Path(a.bench).resolve(strict=True)
     archive = Path(sys.argv[0]).absolute()
@@ -84,8 +86,11 @@ def main():
         if version.split(".")[0] not in {"15", "16"}:
             raise ValueError("Frappe v15/v16 only")
         installed = json.loads(capture("bench", "--site", a.site, "execute", "frappe.get_installed_apps").splitlines()[-1])
-        if set(installed) != {"frappe"}:
-            raise ValueError("Clean Frappe-only test site required")
+        if a.confirm_client_preview:
+            if not isinstance(installed,list) or "frappe" not in installed or APP in installed:
+                raise ValueError("Fresh Frappe client preview site required")
+        elif set(installed) != {"frappe"}:
+            raise ValueError("Clean Frappe-only test site required; client preview requires explicit mode")
         subprocess.run([str(python), "-c", "import sys,frappe; frappe.init(site=sys.argv[1],sites_path='.'); frappe.connect(); assert not frappe.db.exists('DocType','ABX Engage Call Log'); assert not frappe.db.exists('DocType','ABX Engage Agent'); assert not frappe.db.exists('DocType','ABX Engage Voice Provider'); assert not frappe.db.exists('DocType','ABX Engage Contact'); assert not frappe.db.exists('DocType','ABX Engage Call Review'); assert not frappe.db.exists('DocType','ABX Engage Commitment'); assert not frappe.db.exists('DocType','ABX Engage Follow Up'); assert not frappe.db.exists('DocType','ABX Engage Automation Rule'); assert not frappe.db.exists('DocType','ABX Engage Knowledge'); assert not frappe.db.exists('DocType','ABX Engage Conversation'); assert not frappe.db.exists('DocType','ABX Engage Plan Draft'); assert not frappe.db.exists('DocType','ABX Engage Settings'); assert not frappe.db.exists('DocType','ABX Engage AI Settings'); assert not frappe.db.exists('DocType','ABX Engage Execution'); assert not frappe.db.exists('Module Def','ABX Engage'); frappe.destroy()", a.site], cwd=sites, env=env, check=True)
         if any((apps / "frappe/frappe/www" / n).exists() for n in ("engage.html", "engage.py", "engage", "engage_providers.html", "engage_providers.py", "engage_agents.html", "engage_agents.py", "engage_studio.html", "engage_studio.py", "engage_history.html", "engage_history.py", "engage_contacts.html", "engage_contacts.py", "engage_reviews.html", "engage_reviews.py", "engage_commitments.html", "engage_commitments.py", "engage_followups.html", "engage_followups.py", "engage_automation.html", "engage_automation.py", "engage_queue.html", "engage_queue.py", "engage_knowledge.html", "engage_knowledge.py", "engage_chat.html", "engage_chat.py", "engage_conversations.html", "engage_conversations.py", "engage_reports.html", "engage_reports.py", "engage_billing.html", "engage_billing.py", "engage_plans.html", "engage_plans.py", "engage_licensing.html", "engage_licensing.py", "engage_settings.html", "engage_settings.py", "engage_onboarding.html", "engage_onboarding.py", "engage_ai_settings.html", "engage_ai_settings.py", "engage_execution.html", "engage_execution.py")):
             raise ValueError("Route collision")
@@ -96,8 +101,8 @@ def main():
         if a.check:
             print("PASS: commit, manifest, checksum, clean site, framework", version)
             return
-        if not a.confirm_isolated_test:
-            raise ValueError("Explicit isolated test authorization required")
+        if not (a.confirm_isolated_test or a.confirm_client_preview):
+            raise ValueError("Explicit installation authorization required")
         private = site / "private"
         private.mkdir(exist_ok=True)
         if private.is_symlink():
@@ -141,13 +146,17 @@ def main():
             cmd("bench", "--site", a.site, "execute", "abenext_engage.install_setup.ensure_ready", "--kwargs", '{"confirmation":"AUTHORIZED_ENGAGE_INSTALL_MAINTENANCE"}')
             cmd("bench", "build", "--app", APP)
             cmd("bench", "--site", a.site, "set-config", "abenext_engage_e1_test", "0", "--parse")
+            cmd("bench", "--site", a.site, "set-config", "abenext_engage_isolated_telephone_gui", "0", "--parse")
+            if a.confirm_client_preview:
+                cmd("bench", "--site", a.site, "execute", "abenext_engage.install_setup.enable_client_preview", "--kwargs", '{"confirmation":"AUTHORIZED_ENGAGE_CLIENT_PREVIEW"}')
             cmd("bench", "--site", a.site, "clear-cache")
             cmd("bench", "--site", a.site, "execute", "abenext_engage.release_check.verify")
+            cmd("bench", "--site", a.site, "execute", "abenext_engage.gui_check.server_check")
             cmd(python, "-m", "unittest", "discover", "-s", apps / APP / "tests", "-v")
             for n, value in files.items():
                 if n.startswith(APP + "/") and sha((apps / n).read_bytes()) != sha(value):
                     raise RuntimeError("Installed source mismatch")
-            log("VERIFIED: installer checks passed; live UI and call acceptance pending")
+            log("VERIFIED: installer and server GUI structural checks passed; authenticated browser and live call acceptance pending")
             if archive.is_symlink() or sha(archive.read_bytes()) != a.sha256.lower():
                 raise RuntimeError("Archive changed; cleanup refused")
             shutil.rmtree(tmp)

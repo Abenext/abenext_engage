@@ -1,0 +1,30 @@
+"""Read-only administrator GUI checks; no provider connection or call."""
+from pathlib import Path
+import frappe
+from abenext_engage.e2_api import require_admin
+from abenext_engage.release_check import verify
+from abenext_engage.install_setup import runtime_health,status
+
+CONTROLS=("studio-agent","turn-start","turn-stop","turn-rtp-test","telephone-wizard-check","telephone-wizard-in","telephone-wizard-out","telephone-wizard-consent","telephone-wizard-artifacts","gui-check-run")
+ASSETS=("engage.css","voice_turn.js","telephone_wizard.js","gui_check.js")
+
+@frappe.whitelist(methods=["GET"])
+def server_check():
+    require_admin()
+    checks={}
+    try:
+        report=verify()
+        checks["schema_and_templates"]=report["structural_check"]=="passed"
+        rendered=frappe.render_template((Path(frappe.get_app_path("abenext_engage"))/"www/engage_studio.html").read_text(),frappe._dict(test_enabled=False,attempts=[]))
+        checks["studio_controls"]=all(rendered.count('id="'+name+'"')==1 for name in CONTROLS)
+        checks["initial_call_lock"]=all('id="'+name+'" class="directory-open" disabled' in rendered for name in ("telephone-wizard-in","telephone-wizard-out"))
+    except Exception:
+        checks["schema_and_templates"]=False
+    try:
+        root=Path(frappe.get_app_path("abenext_engage"))/"public"
+        checks["source_assets"]=all((root/name).is_file() for name in ASSETS)
+        checks["runtime"]=runtime_health()["ready"]
+        checks["encryption"]=status()["encryption_key_format_valid"]
+    except Exception:
+        checks["runtime"]=False
+    return {"passed":len(checks)==6 and all(checks.values()),"checks":checks,"external_requests":0,"live_acceptance":False}

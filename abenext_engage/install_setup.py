@@ -119,3 +119,16 @@ def ensure_runtime(confirmation=None):
         subprocess.run([str(venv/"bin/python"),"-m","pip","install","-r",str(requirements)],check=True,timeout=900)
         subprocess.run([str(venv/"bin/python"),"-m","pip","check"],check=True,timeout=60)
     return runtime_health()
+
+
+def enable_client_preview(confirmation=None):
+    """Explicit operator-only preview setup; does not enable telephony or send data."""
+    if frappe.session.user!="Administrator" or "abenext_engage" not in frappe.get_installed_apps() or confirmation!="AUTHORIZED_ENGAGE_CLIENT_PREVIEW":
+        raise RuntimeError("Explicit client preview setup authorization required")
+    if not status()["encryption_key_format_valid"]:
+        raise RuntimeError("Valid site encryption required")
+    # Enable only local configuration and consent-based previews; no automatic external requests.
+    from frappe.installer import update_site_config
+    for flag in ("abenext_engage_twilio_setup","abenext_engage_gemini_setup","abenext_engage_site_voice_preview"):
+        update_site_config(flag,1)
+    return {"preview_configured":True,"live_calls_enabled":False}

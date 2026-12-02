@@ -21,7 +21,7 @@ def build(policy, agent, connection, settings, carrier, key, now=None):
              "gemini_artifacts_authorized","recording_enabled","recording_consent_confirmed","transcript_enabled","transcript_consent_confirmed","automatic_greeting")
     result={k:policy[k] for k in allowed if k in policy}
     result.update(ai_provider="Google Gemini",account_sid=carrier["sid"],auth_token=carrier["token"],gemini_api_key=key,
-                  model=settings["ai_model"],voice=settings["ai_voice"],language=agent["language"])
+                  model=settings["ai_model"],voice=settings["ai_voice"],language=agent["language"],recording_enabled=policy.get("recording_enabled",False))
     if policy.get("agent_context_authorized") is True:
         result.update(greeting=agent.get("greeting",""),instructions=agent.get("instructions",""))
     elif result.get("automatic_greeting"):
