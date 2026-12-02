@@ -176,3 +176,5 @@
 - v0.1.73: site-authorized fictional channel AI reply reuses selected text adapter and existing Conversation History. Two bounded concurrent provider slots, per-conversation serialization, durable pre-request event reservations and small non-resetting preview budget; no external sends or guest ingress. Offline mock tests added; installed provider/concurrency acceptance pending.
 
 - v0.1.74: corrected paired microphone provider dispatch; selected-agent AI review draft in existing Call Reviews form for authorized, unexpired isolated test transcripts. Explicit consent and single-attempt reservation; manual outcome/save, no automatic commitments or live activation. Actual provider/browser acceptance pending.
+
+- v0.1.75: existing Messaging Channels Verify Connection uses fixed-origin read-only WhatsApp phone-number, Messenger token identity, Facebook Login Instagram account and Telegram getMe checks; website local route check only. No webhook provisioning, public widget or delivery. Mock regression tests; real credentials and installed-site acceptance pending.

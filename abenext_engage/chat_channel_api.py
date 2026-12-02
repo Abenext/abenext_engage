@@ -228,3 +228,24 @@ def preview_ai(channel,peer,event,question,expected_revision,confirmation=None):
     except Exception:
         frappe.db.rollback()
         return {"saved":False,"reason":"AI exchange not confirmed. Check route, session limit, preview budget and charges. Do not reuse an uncertain event or automatically retry."}
+
+
+@frappe.whitelist(methods=["POST"])
+def verify_connection(channel,expected_revision,confirmation=None):
+    """Read-only account check using saved credentials. No webhook setup or dispatch."""
+    gate()
+    if not protected_post() or confirmation!="AUTHORIZE_CHANNEL_ACCOUNT_READ":
+        frappe.throw("Explicit protected account-read authorization required",frappe.PermissionError)
+    from abenext_engage.channel_verify import verify
+    try:
+        with attempt_lock(private_dir()):
+            data,revision=load(channel)
+            if revision!=expected_revision:
+                return {"verified":False,"reason":"Configuration changed; reload first.","live_enabled":False}
+            links(data)
+            result=verify(data)
+            if load(channel)[1]!=revision:
+                return {"verified":False,"reason":"Configuration changed during verification.","live_enabled":False}
+            return {**result,"live_enabled":False}
+    except Exception:
+        return {"verified":False,"reason":"Connection check unavailable; review saved settings.","live_enabled":False}
