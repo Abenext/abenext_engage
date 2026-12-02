@@ -65,6 +65,36 @@
     if(!Array.isArray(records?.rows)||!options||typeof options!=="object")throw Error("Invalid result");
     rows=records.rows;links=options;truncated=Boolean(records.truncated);loaded=true;render();
   }
+  if(kind==="reviews"&&id("review-ai-generate")){
+    const generate=id("review-ai-generate"),reviewStatus=id("review-ai-status");
+    let reviewReady=false,reviewBusy=false;
+    const updateReview=()=>{generate.disabled=!reviewReady||reviewBusy||busy||!csrf||!id("e2-call_log").value||!id("e2-agent").value;};
+    async function reviewRequest(method,body){
+      const opts={credentials:"same-origin",cache:"no-store",headers:{"Accept":"application/json"}};
+      if(body){opts.method="POST";opts.headers["Content-Type"]="application/json";opts.headers["X-Frappe-CSRF-Token"]=csrf;opts.body=JSON.stringify(body);}
+      const response=await fetch("/api/method/abenext_engage.ai_review_api."+method,opts),data=await response.json();
+      if(!response.ok||data.exc||data.exception||!("message" in data))throw Error("Unavailable");
+      return data.message;
+    }
+    reviewRequest("capability").then(data=>{reviewReady=data.enabled===true;reviewStatus.textContent=data.reason;}).catch(()=>{reviewStatus.textContent="AI review unavailable.";}).finally(updateReview);
+    form.addEventListener("change",updateReview);
+    new MutationObserver(updateReview).observe(dialog,{attributes:true,attributeFilter:["open"]});
+    generate.addEventListener("click",async()=>{
+      if(generate.disabled||!window.confirm("Authorize sending the isolated fictional call transcript to the selected AI provider? Charges and provider retention may apply. Existing notes are replaced only if a valid draft returns."))return;
+      const call=id("e2-call_log").value,agent=id("e2-agent").value,notes=id("e2-summary").value;
+      reviewBusy=true;busy=true;id("e2-save").disabled=true;updateReview();
+      reviewStatus.textContent="Generating one authorized review draft…";
+      try{
+        const data=await reviewRequest("generate",{call_log:call,agent,confirmation:"AUTHORIZE_ISOLATED_AI_REVIEW"});
+        if(!data.verified){reviewStatus.textContent=data.reason||"Review not confirmed.";return;}
+        if(dialog.open&&call===id("e2-call_log").value&&agent===id("e2-agent").value&&notes===id("e2-summary").value){
+          id("e2-summary").value=data.summary;id("e2-status").value="Draft";
+          reviewStatus.textContent="Draft generated. Check accuracy and choose the outcome manually before saving.";
+        }else reviewStatus.textContent="Form changed during generation. Draft not applied.";
+      }catch(_){reviewStatus.textContent="Result not confirmed. Check provider charges before another request.";}
+      finally{reviewBusy=false;busy=false;id("e2-save").disabled=!loaded;updateReview();}
+    });
+  }
   id("e2-new").addEventListener("click",()=>open());
   id("e2-search").addEventListener("input",render);
   dialog.addEventListener("cancel",e=>{if(busy)e.preventDefault();});

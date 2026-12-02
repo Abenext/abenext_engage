@@ -10,7 +10,7 @@ This is an incremental development commit, not acceptance of all 17 items. Maint
 | 4 Agent telephone | Common route planning contract and selected-agent route readiness now available; actual provider media bridges and approved consent/limits pending. |
 | 5 History | Existing sanitized isolated evidence; common event reducer and isolated direction evidence; production persistence and integration pending. |
 | 6 Recording/transcript | Existing isolated artifacts and explicit expired-artifact removal CLI; real recording and retention acceptance pending. |
-| 7 Reviews | Existing draft workflow now supports optional terminal isolated Call Log linkage; AI-generated review and live linkage pending. |
+| 7 Reviews | Existing draft workflow now supports optional terminal isolated Call Log linkage; Selected text-capable agent AI summary draft added v0.1.74; isolated unexpired transcript, explicit authorization and manual outcome/save. Actual provider acceptance and live linkage pending. |
 | 8 Commitments/followups | Existing internal workflow plus create-follow-up action from pending commitment; verified live linkage pending. |
 | 9 Scheduled calls | Simulation only; no real automatic dialing. |
 | 10 Knowledge | Existing offline retrieval plus optional reviewed knowledge excerpt in selected-agent microphone preview. Real grounding acceptance pending. |

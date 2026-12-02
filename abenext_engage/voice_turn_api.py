@@ -73,7 +73,7 @@ def send(agent,audio,confirmation=None,knowledge=None,history=None,context_confi
                 key=load()
             elif provider in PAIR:
                 script=root/"speech_pair_turn.py"
-                pair=pair_configuration(doc.language)
+                pair=pair_configuration(doc.language,provider)
                 key=""
             else:
                 from abenext_engage.ai_profile_api import load as load_profile

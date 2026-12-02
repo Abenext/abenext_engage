@@ -1,0 +1,5 @@
+# AI Call Review preview v0.1.74
+
+Existing Call Reviews form gains Generate AI Review. Requires an isolated E1-enabled Frappe-only site (never abenext.com), integer abenext_engage_ai_review_test=1, configured selected-agent text provider, private runtime, terminal single Call Log and unexpired fictional transcript. Administrator HTTPS JSON/CSRF and explicit consent are required. Uses existing OpenAI, Claude, Ollama or Custom AI text adapters. No real customer transcript, raw recording, phone numbers from carrier metadata, tools or external dispatch. The bounded transcript may itself contain spoken sensitive content, so use only fictional test calls.
+
+One persistent private attempt marker per call prevents automatic repeat after uncertainty. Existing voice cooldown applies. The returned text fills the current review draft only; the operator must manually check it, choose outcome and save. No automatic commitments, followups or scheduling. Provider/browser/installed-site acceptance pending. No new schema. Paired voice API provider argument regression also corrected; actual voice acceptance pending.
