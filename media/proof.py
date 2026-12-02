@@ -25,7 +25,7 @@ def twiml(c, nonce):
     root = Element("Response")
     recording, _ = recording_policy(c)
     disclosure = "Private test audio tracks may be retained." if recording else "No audio recording."
-    transcript = "No transcript is stored by this app." if c.get("ai_provider")=="Google Gemini" else "A private test transcript is retained."
+    transcript = "A private test transcript is retained." if c.get("ai_provider")!="Google Gemini" or c.get("transcript_enabled") else "No transcript is stored by this app."
     SubElement(root, "Say").text = ("This is an authorized Abenext AI voice test. AI processes audio. " + transcript + " " + disclosure + " Press zero or hang up to stop.")
     stream = SubElement(SubElement(root, "Connect"), "Stream", url="wss://" + urlsplit(c["public_base"]).netloc + "/engage-e1/media")
     SubElement(stream, "Parameter", name="proof", value=nonce)
@@ -113,7 +113,7 @@ def ai_connection(c):
 async def configure(ai, c):
     if c.get("ai_provider")=="Google Gemini":
         from abenext_engage.gemini_telephone_session import configure as gemini_configure, setup
-        return await gemini_configure(ai,setup(c["model"],c["voice"],c.get("language","English + Urdu")))
+        return await gemini_configure(ai,setup(c["model"],c["voice"],c.get("language","English + Urdu"),c.get("greeting",""),c.get("instructions","")))
     await ai.send(json.dumps(session(c)))
     async with asyncio.timeout(15):
         while True:
@@ -222,12 +222,14 @@ async def run(c, result, inbound=False):
             stream = start["streamSid"]
             if c.get("ai_provider")=="Google Gemini":
                 from abenext_engage.gemini_telephone_session import Bridge, relay, setup
-                bridge=Bridge(stream)
+                bridge=Bridge(stream,tracks=tracks,retain_transcript=c.get("transcript_enabled") is True)
                 try:
                     async with ai_connection(c) as ai:
-                        await relay(ws,ai,bridge,setup(c["model"],c["voice"],c.get("language","English + Urdu")),seconds=c["max_seconds"])
+                        await relay(ws,ai,bridge,setup(c["model"],c["voice"],c.get("language","English + Urdu"),c.get("greeting",""),c.get("instructions","")),seconds=c["max_seconds"],greet=c.get("automatic_greeting") is True)
                     data["relay_completed"]=True
                 finally:
+                    bridge.flush_transcript()
+                    data["transcript"]=bridge.transcript
                     data.update(input_frames=bridge.received,audio_frames=bridge.sent,
                                 completed_turns=bridge.turns,acknowledged_frames=bridge.acknowledged,
                                 interruptions=bridge.interruptions,stop_requested=bridge.stop_requested)

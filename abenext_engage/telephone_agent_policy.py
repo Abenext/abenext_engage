@@ -17,8 +17,13 @@ def build(policy, agent, connection, settings, carrier, key, now=None):
     if policy.get("model")!=settings.get("ai_model") or policy.get("voice")!=settings.get("ai_voice") or policy.get("language")!=agent.get("language"):
         raise ValueError("Saved AI selection changed; new authorization required")
     allowed=("mode","authorized","consent_confirmed","provider_budget_confirmed","expires_utc","from_number","to_number",
-             "public_base","max_seconds","port","gemini_telephone_authorized","inbound_authorized","artifact_retention_days")
+             "public_base","max_seconds","port","gemini_telephone_authorized","inbound_authorized","artifact_retention_days",
+             "gemini_artifacts_authorized","recording_enabled","recording_consent_confirmed","transcript_enabled","transcript_consent_confirmed","automatic_greeting")
     result={k:policy[k] for k in allowed if k in policy}
     result.update(ai_provider="Google Gemini",account_sid=carrier["sid"],auth_token=carrier["token"],gemini_api_key=key,
-                  model=settings["ai_model"],voice=settings["ai_voice"],language=agent["language"],recording_enabled=False)
+                  model=settings["ai_model"],voice=settings["ai_voice"],language=agent["language"])
+    if policy.get("agent_context_authorized") is True:
+        result.update(greeting=agent.get("greeting",""),instructions=agent.get("instructions",""))
+    elif result.get("automatic_greeting"):
+        raise ValueError("Saved agent greeting requires separate context authorization")
     return validate_config(result,now)

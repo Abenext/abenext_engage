@@ -45,9 +45,19 @@ def generate(call_log,agent,confirmation=None):
             if frappe.db.count(DT)!=1 or frappe.db.get_value(DT,call_log,"status") not in ("Completed","Failed"):
                 raise ValueError("Terminal isolated proof required")
             evidence=read_private_json(exact_paths(private,call_log)["evidence"])
-            doc,config=selected_profile(agent)
+            from abenext_engage.common_voice_api import selected
+            doc,settings=selected(agent)
+            if settings["ai_provider"]=="Google Gemini":
+                from abenext_engage.gemini_setup import gate,load
+                from abenext_engage.gemini_review_policy import review_model
+                gate()
+                model=review_model(frappe.conf.get("abenext_engage_gemini_review_model"))
+                config={"provider":"Google Gemini","model":model,"key":load()}
+                script=Path(frappe.get_app_path("abenext_engage")).parent/"media/gemini_review.py"
+            else:
+                doc,config=selected_profile(agent)
+                script=Path(frappe.get_app_path("abenext_engage")).parent/"media/selected_chat.py"
             request=payload(evidence,config["model"],doc.language)
-            script=Path(frappe.get_app_path("abenext_engage")).parent/"media/selected_chat.py"
             if not runtime().is_file() or not script.is_file() or not cooldown_ready():
                 raise ValueError("Runtime or cooldown unavailable")
             # Reserve one attempt per isolated call before contacting provider.

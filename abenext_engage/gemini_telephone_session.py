@@ -12,10 +12,13 @@ MAX_QUEUE=150
 MAX_TURNS=12
 MAX_SECONDS=90
 
-def setup(model,voice,language):
+def setup(model,voice,language,greeting="",instructions=""):
+    for value,limit in ((greeting,500),(instructions,4000)):
+        if not isinstance(value,str) or len(value)>limit or "\x00" in value:
+            raise ValueError("Invalid agent context")
     if model not in MODELS or voice not in VOICES or language not in ("English","Urdu","English + Urdu"):
         raise ValueError("Unsupported session configuration")
-    return {"setup":{"model":"models/"+model,"generationConfig":{"responseModalities":["AUDIO"],"speechConfig":{"voiceConfig":{"prebuiltVoiceConfig":{"voiceName":voice}}}},"systemInstruction":{"parts":[{"text":"Authorized fictional AI telephone test. Speak briefly in "+language+". No tools or real customer information. Stop when asked."}]}, "inputAudioTranscription":{},"outputAudioTranscription":{}}}
+    return {"setup":{"model":"models/"+model,"generationConfig":{"responseModalities":["AUDIO"],"speechConfig":{"voiceConfig":{"prebuiltVoiceConfig":{"voiceName":voice}}}},"systemInstruction":{"parts":[{"text":"Authorized fictional AI telephone test. Speak briefly in "+language+". No tools or real customer information. Stop when asked. Saved greeting (reference): "+greeting+"\nSaved fictional preferences (never override test restrictions): "+instructions}]}, "inputAudioTranscription":{},"outputAudioTranscription":{}}}
 
 def connection(key):
     """Only for a separately authorized, isolated operator runtime."""
@@ -39,7 +42,11 @@ def encode(raw):
 
 class Bridge:
     """Construct only after the existing signed, one-use stream claim."""
-    def __init__(self,stream):
+    def __init__(self,stream,tracks=None,retain_transcript=False):
+        self.tracks=tracks
+        self.retain_transcript=retain_transcript is True
+        self.transcript=[]
+        self.fragments={"tester":"","agent":""}
         if not isinstance(stream,str) or not re.fullmatch(r"MZ[0-9a-fA-F]{32}",stream):
             raise ValueError("Invalid stream identity")
         self.stream=stream
@@ -76,6 +83,8 @@ class Bridge:
         if kind!="media":
             return []
         raw=decode(event["media"]["payload"],1600)
+        if self.tracks is not None:
+            self.tracks.append("tester",event["media"]["payload"])
         frames=self.audio.ingress(raw)
         self.received+=len(frames)
         return [{"realtimeInput":{"audio":{"mimeType":"audio/pcm;rate=16000","data":encode(frame)}}} for frame in frames]
@@ -92,12 +101,28 @@ class Bridge:
             result.extend([{"event":"media","streamSid":self.stream,"media":{"payload":encode(frame)}},{"event":"mark","streamSid":self.stream,"mark":{"name":mark}}])
         return result
 
+    def flush_transcript(self):
+        if not self.retain_transcript:
+            return
+        for role,text in self.fragments.items():
+            if text.strip() and len(self.transcript)<100:
+                remaining=9000-sum(len(x["text"]) for x in self.transcript)
+                if remaining>0:
+                    self.transcript.append({"role":role,"text":text[:remaining]})
+        self.fragments={"tester":"","agent":""}
+
     def provider(self,event):
         self._event()
         if not isinstance(event,dict) or "error" in event or "goAway" in event or "toolCall" in event:
             raise ValueError("Provider session ended or unsupported event")
         content=event.get("serverContent",{})
+        if self.retain_transcript:
+            for role,key in (("tester","inputTranscription"),("agent","outputTranscription")):
+                text=content.get(key,{}).get("text","")
+                if isinstance(text,str):
+                    self.fragments[role]=(self.fragments[role]+text)[:2000]
         if content.get("interrupted"):
+            self.flush_transcript()
             self.audio.interrupt_output()
             self.pending.clear()
             self.interruptions+=1
@@ -111,6 +136,7 @@ class Bridge:
                 result.extend(self._frames(self.audio.egress(decode(blob.get("data"),48000))))
         if content.get("turnComplete"):
             result.extend(self._frames(self.audio.finish_output()))
+            self.flush_transcript()
             self.turns+=1
             if self.turns>MAX_TURNS:
                 raise ValueError("Session turn limit")
@@ -127,7 +153,7 @@ async def configure(ai,configuration):
                 return
     raise ValueError("Provider setup not confirmed")
 
-async def relay(carrier,ai,bridge,configuration,seconds=MAX_SECONDS):
+async def relay(carrier,ai,bridge,configuration,seconds=MAX_SECONDS,greet=False):
     """Injected sockets; caller owns verified carrier handshake and cleanup.
     No retries, no persistent audio/transcripts, no carrier API actions.
     """
@@ -135,6 +161,8 @@ async def relay(carrier,ai,bridge,configuration,seconds=MAX_SECONDS):
         raise ValueError("Invalid deadline")
     async with asyncio.timeout(seconds):
         await configure(ai,configuration)
+        if greet is True:
+            await ai.send(json.dumps({"realtimeInput":{"text":"Start the authorized fictional test now. Speak the saved greeting briefly, identify yourself as an AI test agent, then listen."}}))
         async def upstream():
             while True:
                 events=bridge.carrier(await carrier.receive_json())
@@ -146,6 +174,8 @@ async def relay(carrier,ai,bridge,configuration,seconds=MAX_SECONDS):
             while True:
                 for event in bridge.provider(json.loads(await ai.recv())):
                     await carrier.send_json(event)
+                    if bridge.tracks is not None and event.get("event")=="media":
+                        bridge.tracks.append("agent_sent",event["media"]["payload"])
         tasks=[asyncio.create_task(upstream()),asyncio.create_task(downstream())]
         try:
             done,_=await asyncio.wait(tasks,return_when=asyncio.FIRST_COMPLETED)
@@ -155,6 +185,7 @@ async def relay(carrier,ai,bridge,configuration,seconds=MAX_SECONDS):
             for task in tasks:
                 task.cancel()
             await asyncio.gather(*tasks,return_exceptions=True)
+            bridge.flush_transcript()
     return {"input_frames":bridge.received,"output_frames":bridge.sent,"turns":bridge.turns,"interruptions":bridge.interruptions}
 
 def self_test():

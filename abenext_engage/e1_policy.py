@@ -53,10 +53,17 @@ def validate_config(c, now=None):
     if provider=="Google Gemini":
         from abenext_engage.gemini_policy import validate_key
         from abenext_engage.gemini_telephone_session import setup, MAX_SECONDS
-        if c.get("gemini_telephone_authorized") is not True or recording or c["max_seconds"]>MAX_SECONDS:
-            raise ValueError("Explicit Gemini proof authorization, recording off and bounded duration required")
+        if c.get("gemini_telephone_authorized") is not True or c["max_seconds"]>MAX_SECONDS:
+            raise ValueError("Explicit Gemini proof authorization and bounded duration required")
+        for flag in ("transcript_enabled","transcript_consent_confirmed","automatic_greeting"):
+            if type(c.get(flag,False)) is not bool:
+                raise ValueError("Invalid artifact or greeting policy")
+        if (recording or c.get("transcript_enabled")) and c.get("gemini_artifacts_authorized") is not True:
+            raise ValueError("Separate artifact authorization required")
+        if c.get("transcript_enabled") and c.get("transcript_consent_confirmed") is not True:
+            raise ValueError("Separate transcript consent required")
         validate_key(c.get("gemini_api_key"))
-        setup(c["model"],c["voice"],c.get("language","English + Urdu"))
+        setup(c["model"],c["voice"],c.get("language","English + Urdu"),c.get("greeting",""),c.get("instructions",""))
     elif provider=="OpenAI":
         if not isinstance(c.get("openai_api_key"),str) or len(c["openai_api_key"])<20:
             raise ValueError("Provider credentials missing")

@@ -1,0 +1,13 @@
+(() => {
+"use strict";
+const id=x=>document.getElementById(x),agent=id("studio-agent"),check=id("telephone-wizard-check"),status=id("telephone-wizard-status"),consent=id("telephone-wizard-consent"),artifacts=id("telephone-wizard-artifacts"),incoming=id("telephone-wizard-in"),outgoing=id("telephone-wizard-out");
+if(!check||!agent)return;
+const csrf=document.querySelector('meta[name="engage-csrf"]')?.content;
+let route=null,busy=false,revision=0;
+function sync(){const ok=!!(route?.ready&&consent.checked&&(!(route.recording||route.transcript)||artifacts.checked)&&csrf&&!busy);incoming.disabled=!ok||!route?.inbound;outgoing.disabled=!ok||!route?.outbound;check.disabled=busy;consent.disabled=busy;artifacts.disabled=busy;}
+function reset(){revision++;route=null;consent.checked=false;artifacts.checked=false;status.textContent="Check the selected telephone setup.";sync();}
+agent.addEventListener("change",reset);consent.addEventListener("change",sync);artifacts.addEventListener("change",sync);
+check.addEventListener("click",async()=>{reset();if(!agent.value)return;const r=revision;busy=true;sync();try{const res=await fetch("/api/method/abenext_engage.telephone_wizard_api.status?"+new URLSearchParams({agent:agent.value}),{credentials:"same-origin",cache:"no-store"});const d=(await res.json()).message;if(r!==revision)return;route=res.ok?d:null;status.textContent=(d?.reason||"Setup unavailable")+(d?.ready?" · "+d.from_number+" ↔ "+d.test_number+" · "+d.language+" · "+d.model+" · "+d.voice+" · Greeting "+(d.greeting?"on":"off")+" · Recording "+(d.recording?"on":"off")+" · Transcript "+(d.transcript?"on":"off")+" · "+d.max_seconds+" seconds max":"");}catch(_){if(r===revision)status.textContent="Setup unavailable.";}finally{busy=false;sync();}});
+async function start(direction){const btn=direction==="inbound"?incoming:outgoing;if(btn.disabled)return;const r=revision,selected=agent.value;busy=true;route=null;sync();try{const res=await fetch("/api/method/abenext_engage.telephone_wizard_api.start",{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json","X-Frappe-CSRF-Token":csrf},body:JSON.stringify({agent:selected,direction,confirmation:"AUTHORIZE_GUI_ISOLATED_CALL",artifact_confirmation:artifacts.checked?"AUTHORIZE_GUI_CALL_ARTIFACTS":null})});const d=(await res.json()).message;if(r===revision)status.textContent=d?.reason||"Attempt not confirmed; reconcile before retrying.";}catch(_){if(r===revision)status.textContent="Attempt not confirmed; reconcile before retrying.";}finally{busy=false;consent.checked=false;artifacts.checked=false;sync();}}
+incoming.addEventListener("click",()=>start("inbound"));outgoing.addEventListener("click",()=>start("outbound"));sync();
+})();
