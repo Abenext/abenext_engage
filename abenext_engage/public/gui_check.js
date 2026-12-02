@@ -2,7 +2,7 @@
 "use strict";
 const id=x=>document.getElementById(x),run=id("gui-check-run"),status=id("gui-check-status"),results=id("gui-check-results");
 if(!run)return;
-const version="0.1.96",required=["studio-agent","turn-start","turn-stop","turn-rtp-test","telephone-wizard-check","telephone-wizard-in","telephone-wizard-out","telephone-wizard-consent","telephone-wizard-artifacts"];
+const version="0.1.97",required=["studio-agent","turn-start","turn-stop","turn-rtp-test","telephone-wizard-check","telephone-wizard-in","telephone-wizard-out","telephone-wizard-consent","telephone-wizard-artifacts"];
 const assets=["engage.css","voice_turn.js","telephone_wizard.js","gui_check.js"];
 function render(checks){results.replaceChildren();for(const [name,value] of Object.entries(checks)){const p=document.createElement("p");p.textContent=(value?"Passed: ":"Failed: ")+name.replaceAll("_"," ");results.append(p);}}
 async function get(url){const res=await fetch(url,{credentials:"same-origin",cache:"no-store",redirect:"error",signal:AbortSignal.timeout(12000)});if(!res.ok)throw Error("Request failed");return res;}

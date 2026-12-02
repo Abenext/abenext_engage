@@ -21,6 +21,9 @@ ERRORS={
     "provider_internal":"Provider reported an internal session error.",
     "connection_closed":"Provider connection closed before a complete turn.",
     "timeout":"Provider response timed out.",
+    "setup_timeout":"Gemini session setup timed out.",
+    "audio_response_timeout":"Gemini did not return audio after the recorded speech was submitted.",
+    "completion_timeout":"Gemini returned audio but did not complete the response.",
     "network":"Provider network connection failed.",
     "configuration":"Unsupported model or voice configuration.",
     "audio_input":"Invalid microphone audio input.",
@@ -31,6 +34,7 @@ ERRORS={
     "incomplete":"Provider turn was incomplete.",
     "provider_response":"Provider response not confirmed.",
     "runtime":"Private runtime or adapter execution failed.",
+    "runtime_timeout":"Private audio runtime exceeded its request deadline.",
     "validation":"Microphone request or configuration validation failed."
 }
 
@@ -145,7 +149,7 @@ def send(agent,audio,confirmation=None,knowledge=None,history=None,context_confi
             check_output({"verified":True,"turns":[data["audio"],data["audio"]]})
             return {"verified":True,"audio":data["audio"],"input_text":str(data.get("input_text",""))[:4000],"output_text":str(data.get("output_text",""))[:4000],"retry_after":cooldown_seconds()}
     except subprocess.TimeoutExpired:
-        return failure("timeout")
+        return failure("runtime_timeout")
     except (subprocess.SubprocessError,OSError):
         return failure("runtime")
     except ValueError:

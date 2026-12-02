@@ -9,6 +9,23 @@ sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
 from abenext_engage.gemini_policy import validate_key, MODELS, VOICES
 from abenext_engage.voice_preview_policy import MAX_PCM,wav_base64
 
+class StageTimeout(TimeoutError):
+    def __init__(self,stage):
+        self.stage=stage
+
+def audio_events(pcm):
+    """One manually bounded prerecorded utterance; no automatic VAD."""
+    yield {"realtimeInput":{"activityStart":{}}}
+    for i in range(0,len(pcm),3200):
+        yield {"realtimeInput":{"audio":{"mimeType":"audio/pcm;rate=16000","data":base64.b64encode(pcm[i:i+3200]).decode("ascii")}}}
+    yield {"realtimeInput":{"activityEnd":{}}}
+
+async def receive(ws,stage,seconds):
+    try:
+        return json.loads(await asyncio.wait_for(ws.recv(),seconds))
+    except TimeoutError:
+        raise StageTimeout(stage) from None
+
 async def run(p):
     from websockets.asyncio.client import connect
     class FixedOrigin(connect):
@@ -23,19 +40,18 @@ async def run(p):
     async with asyncio.timeout(35):
         async with FixedOrigin(url,proxy=None,open_timeout=10,close_timeout=3,max_size=262144) as ws:
             instructions="Administrator fictional voice preview. No tools or customer data. Answer briefly in "+p["language"]+". Agent greeting: "+p["greeting"]+"\nAgent instructions: "+p["instructions"]
-            await ws.send(json.dumps({"setup":{"model":"models/"+p["model"],"generationConfig":{"responseModalities":["AUDIO"],"speechConfig":{"voiceConfig":{"prebuiltVoiceConfig":{"voiceName":p["voice"]}}}},"systemInstruction":{"parts":[{"text":instructions}]},"inputAudioTranscription":{},"outputAudioTranscription":{}}}))
+            await ws.send(json.dumps({"setup":{"model":"models/"+p["model"],"generationConfig":{"responseModalities":["AUDIO"],"speechConfig":{"voiceConfig":{"prebuiltVoiceConfig":{"voiceName":p["voice"]}}}},"systemInstruction":{"parts":[{"text":instructions}]},"inputAudioTranscription":{},"outputAudioTranscription":{},"realtimeInputConfig":{"automaticActivityDetection":{"disabled":True}}}}))
             for _ in range(32):
-                event=json.loads(await ws.recv())
+                event=await receive(ws,"setup_timeout",8)
                 if "setupComplete" in event:break
                 if "error" in event:raise ValueError("Setup failed")
             else:raise ValueError("Setup missing")
-            for i in range(0,len(pcm),3200):
-                await ws.send(json.dumps({"realtimeInput":{"audio":{"mimeType":"audio/pcm;rate=16000","data":base64.b64encode(pcm[i:i+3200]).decode("ascii")}}}))
-            await ws.send(json.dumps({"realtimeInput":{"audioStreamEnd":True}}))
+            for message in audio_events(pcm):
+                await ws.send(json.dumps(message))
             output=bytearray()
             inp,out=[],[]
             for _ in range(2048):
-                event=json.loads(await ws.recv())
+                event=await receive(ws,"audio_response_timeout" if not output else "completion_timeout",18)
                 if "error" in event or "goAway" in event:raise ValueError("Session failed")
                 c=event.get("serverContent",{})
                 if c.get("interrupted"):raise ValueError("Interrupted")
@@ -60,7 +76,9 @@ if __name__=="__main__":
         # Never expose exception text, provider URLs, keys or audio.
         from websockets.exceptions import InvalidStatus, ConnectionClosed
         code="provider_response"
-        if isinstance(exc, TimeoutError):
+        if isinstance(exc, StageTimeout):
+            code=exc.stage
+        elif isinstance(exc, TimeoutError):
             code="timeout"
         elif isinstance(exc, InvalidStatus):
             code={401:"authentication",403:"access",404:"model",429:"quota"}.get(exc.response.status_code,"handshake")

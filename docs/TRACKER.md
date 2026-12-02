@@ -222,3 +222,5 @@
 - v0.1.95 installer hardening: false GUI report blocks successful ZIP cleanup; conventional website route collisions in installed apps block fresh client preview. Dynamic route hooks still require operator review.
 
 - v0.1.96: GUI checks now report each server check independently, check actual same-origin asset HTTP content types and frontend/backend version match with bounded requests. Queued isolated call authorization now revalidated against the exact runtime payload inside the durable attempt lock; pure regression tests added. No live call or client deployment performed; CI workflow run not available for preceding release.
+
+- v0.1.97: prerecorded Gemini microphone preview switches to documented manual activity boundaries (activityStart / audio / activityEnd; automatic VAD disabled). Distinct bounded setup, audio response, completion and subprocess timeout messages; no automatic retry, no deadline extension or telephone relay change. Offline regression tests added. Root cause of the reported provider timeout not yet confirmed; server/live acceptance pending.
