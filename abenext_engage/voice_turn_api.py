@@ -80,7 +80,7 @@ def send(agent,audio,confirmation=None,knowledge=None,history=None,context_confi
                 script=root/("deepgram_voice_turn.py" if provider=="Deepgram" else "openai_voice_turn.py")
                 profile=load_profile(provider)
                 key=profile["key"]
-            payload={"key":key,"model":settings["ai_model"],"voice":settings["ai_voice"],"language":str(doc.language)[:40],"greeting":str(doc.greeting or "")[:2000],"instructions":str(doc.instructions or "")[:6000],"audio":audio}
+            payload={"key":key,"model":settings["ai_model"],"voice":settings["ai_voice"],"language":str(doc.language)[:40],"greeting":str(doc.greeting or "")[:2000],"instructions":str(doc.instructions or "")[:4000],"audio":audio}
             from abenext_engage.voice_context_policy import context_text
             source=None
             if knowledge:

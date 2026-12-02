@@ -186,3 +186,5 @@
 - v0.1.78: isolated Instagram Facebook Login fixed-text adapter with operator-approved Page/IG/recipient binding, Page token identity and linked account check immediately before POST. Existing channels preserved, stricter integer E1 flag check. Mock transport and failure-path tests. No public webhooks or production sends.
 
 - v0.1.79: private durable synthetic messaging inbox, replay identity and conflict checks, revision-bound local route processing, bounded metadata-only storage. Existing Chat action saves a test event and returns existing state on replay. Hardened malformed callback decoding. No public HTTP ingress, real message storage or external delivery.
+
+- v0.1.80: isolated loopback HTTP callback and fixed fictional browser widget harness, signed Meta/Telegram fixture requests, bounded durable replay handling, local FAQ reply only, no provider network. Voice Studio stale permission/response guards. Eight-point acceptance register updated; production gates unchanged.
