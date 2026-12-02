@@ -202,6 +202,7 @@ def telephone_media_test(agent,confirmation=None):
     from abenext_engage.rtp_media import self_test
     from abenext_engage.rtp_loopback import transport_test
     from abenext_engage.sip_local import signaling_test
+    from abenext_engage.gemini_telephone_audio import self_test as gemini_audio_test
     try:
         connection=doc.get("provider_connection")
         if not connection:
@@ -212,6 +213,6 @@ def telephone_media_test(agent,confirmation=None):
         selection={"provider_connection":connection,"ai_provider":settings["ai_provider"],"status":doc.status}
         inbound=route(row,selection,"inbound")
         outbound=route(row,selection,"outbound")
-        return {"passed":True,"provider":inbound["provider"],"family":outbound["family"],"media":self_test(),"transport":transport_test(),"signaling":signaling_test(),"external_requests":0,"live_enabled":False}
+        return {"passed":True,"provider":inbound["provider"],"family":outbound["family"],"media":self_test(),"transport":transport_test(),"signaling":signaling_test(),"gemini_audio":gemini_audio_test(),"external_requests":0,"live_enabled":False}
     except Exception:
         return {"passed":False,"reason":"Select a saved linked telephone route and verify local media test readiness.","live_enabled":False}

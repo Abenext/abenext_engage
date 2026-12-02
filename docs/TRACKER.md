@@ -206,3 +206,5 @@
 - v0.1.88: global Engage workspace checkbox theme using existing brand CTA color, 18px controls, checked/indeterminate states, muted pink checked-disabled state, keyboard focus and native forced-colors fallback. Existing input semantics, authorization and disabled behavior unchanged. Actual desktop/mobile browser verification pending.
 
 - v0.1.89: bounded Gemini error classifications, allowlisted site logs, local runtime health, operator dependency maintenance, server-derived microphone cooldown countdown and explicit consent recovery. Fresh isolated installer remains restricted. Live provider and browser acceptance pending.
+
+- v0.1.90: local Twilio PCMU/8k to Gemini PCM16/16k and Gemini PCM16/24k to PCMU/8k conversion, chunk buffering, partial output padding/discard, offline regression tests and Voice Studio local media self-test integration. Prototype resampling only; no provider session, live relay, telephone authorization or commercial activation. CI and installed-site acceptance pending.
