@@ -202,3 +202,5 @@
 - v0.1.86: fix Voice Studio Stop Playback deleting the generated audio. Stop pauses and rewinds; Replay Voice reuses the browser Blob without provider request or charge. Previous sample retained on failed regeneration; consent triggers fresh capability check, cooldown and server authorization unchanged. New sample/agent change/page exit releases old Blob. Browser visual/audio acceptance pending.
 
 - v0.1.87: shared color-coded feedback for existing workspace paragraph status messages, blue progress, explicit playback play/pause/stop/end status and button state. Conservative text classification leaves unrecognized status neutral and mixed status warning where recognized; not a semantic rewrite of all modules. No schema/provider changes. Browser screenshot acceptance pending.
+
+- v0.1.88: global Engage workspace checkbox theme using existing brand CTA color, 18px controls, checked/indeterminate states, muted pink checked-disabled state, keyboard focus and native forced-colors fallback. Existing input semantics, authorization and disabled behavior unchanged. Actual desktop/mobile browser verification pending.
