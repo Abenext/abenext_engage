@@ -45,3 +45,7 @@ Durable consent stage is checked inside ticket issuance (stage 1 AI audio; stage
 ## Phase 11 — admission and stop building blocks
 
 Admission requires a trusted internal snapshot loader, independent owner acceptance, fresh signed grant of at most five minutes, exact site/route/settings and unchanged snapshot. It has no default grant or production loader. Stop flag immediately blocks new webhook/media admissions and cancels local relay on polling; carrier termination and terminal reconciliation are NOT confirmed by audio cancellation. Locked service entrypoint unchanged. Do not enable production until approved central implementation and real acceptance, independent terminal reconciliation, verified runtime loader, key custody and carrier stop are complete.
+
+## Phase 12 — telephone test preparation (existing site)
+
+Separate Telephone Testing Mode validates an authorized test plan and performs bounded provider-readiness checks without requiring a central grant. It does not create calls, alter webhooks, send recipient number or audio to providers, store artifacts, or authorize production dispatch. The test number is used locally for validation only. The existing E1 isolated-site gate is unchanged. Incoming/Outgoing/Stop Test controls intentionally disabled pending separate operator-approved test runtime, durable one-attempt reservation, signed test callback namespace and carrier stop/terminal evidence. No central deployment or production activation. No real test evidence yet.
