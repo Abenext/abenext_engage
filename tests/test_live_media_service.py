@@ -22,6 +22,9 @@ class MediaTests(unittest.TestCase):
     def receipt(self,allowed=True):
         return ConsentReceipt(self.sid,self.digest,allowed)
     def test_consent_then_one_use(self):
+        with self.assertRaises(Denied):
+            prepare_media(self.ledger,self.request,self.sid,self.digest,self.receipt(),self.settings,"https://voice.example.invalid")
+        self.ledger.advance_consent(self.request,self.sid,self.digest,1)
         xml=prepare_media(self.ledger,self.request,self.sid,self.digest,self.receipt(),self.settings,"https://voice.example.invalid")
         token=fromstring(xml).find("./Connect/Stream/Parameter").get("value")
         with self.assertRaises(Denied): self.ledger.claim_media(token,"CA"+"e"*32,self.digest)
@@ -34,6 +37,7 @@ class MediaTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             prepare_media(self.ledger,self.request,self.sid,self.digest,ConsentReceipt(self.sid,self.digest,True,True),self.settings,"https://voice.example.invalid")
     def test_expiry(self):
+        self.ledger.advance_consent(self.request,self.sid,self.digest,1,now=100)
         token=self.ledger.issue_media(self.request,self.sid,self.digest,now=100)
         with self.assertRaises(Denied): self.ledger.claim_media(token,self.sid,self.digest,now=160)
     def test_start_identity(self):

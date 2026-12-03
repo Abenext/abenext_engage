@@ -50,7 +50,7 @@ def prepare_media(ledger,request,sid,digest,receipt,settings,public_origin,*,art
     # Artifact storage/expiry/summary service not yet implemented. Fail closed.
     if any(options[k] for k in ("recording","transcript","automatic_summary")) and artifact_service is not True:
         raise ValueError("Artifact service not accepted")
-    token=ledger.issue_media(request,sid,digest)
+    token=ledger.issue_media(request,sid,digest,required_stage=2 if any(options[k] for k in ("recording","transcript","automatic_summary")) else 1)
     root=Element("Response")
     SubElement(root,"Say").text="You are speaking with an AI assistant. Press zero or hang up to end the call."
     stream=SubElement(SubElement(root,"Connect"),"Stream",url="wss://"+urlsplit(public_origin).netloc+MEDIA)

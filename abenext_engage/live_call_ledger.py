@@ -149,20 +149,24 @@ class Ledger:
             db.execute("UPDATE attempts SET state='terminal',terminal=? WHERE request=?",(status,request))
             return True
 
-    def issue_media(self,request,sid,digest,*,now=None):
-        """Only a trusted consent handler may request this one-use ticket."""
+    def issue_media(self,request,sid,digest,*,required_stage=1,now=None):
+        """Require persisted consent before issuing a one-use media ticket."""
         now=time.time() if now is None else now
         if not isinstance(digest,str) or not DIGEST.fullmatch(digest):
             raise Denied("Invalid route digest")
+        if type(required_stage) is not int or required_stage not in (1,2):
+            raise Denied("Invalid required consent stage")
         token=secrets.token_hex(32)
         with self.transaction() as db:
-            row=db.execute("SELECT state,sid,digest FROM attempts WHERE request=?",(request,)).fetchone()
-            if not row or row["state"]!="submitted" or row["sid"]!=sid or not hmac.compare_digest(row["digest"],digest):
+            row=db.execute("""SELECT a.state,a.sid,a.digest,c.consent_stage,c.expires,c.media_closed
+                FROM attempts a JOIN live_context c ON a.request=c.request WHERE a.request=?""",(request,)).fetchone()
+            if (not row or row["state"]!="submitted" or row["sid"]!=sid or not hmac.compare_digest(row["digest"],digest)
+                    or row["consent_stage"]!=required_stage or row["media_closed"] or not now<row["expires"]):
                 raise Denied("Media reservation mismatch")
             if db.execute("SELECT 1 FROM media_tickets WHERE request=?",(request,)).fetchone():
                 raise Denied("Media ticket already issued")
             db.execute("INSERT INTO media_tickets(request,token_hash,expires) VALUES(?,?,?)",
-                       (request,hashlib.sha256(token.encode("ascii")).hexdigest(),now+60))
+                       (request,hashlib.sha256(token.encode("ascii")).hexdigest(),min(now+60,row["expires"])))
         return token
 
     def claim_media(self,token,sid,digest,*,now=None):
