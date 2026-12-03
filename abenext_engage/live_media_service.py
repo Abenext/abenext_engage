@@ -36,7 +36,7 @@ def origin(value):
         raise ValueError("Fixed HTTPS origin required")
     return value
 
-def prepare_media(ledger,request,sid,digest,receipt,settings,public_origin):
+def prepare_media(ledger,request,sid,digest,receipt,settings,public_origin,*,artifact_service=False):
     """Build TwiML only after the caller's authenticated consent and reservation."""
     options=validate(settings)
     origin(public_origin)
@@ -48,7 +48,7 @@ def prepare_media(ledger,request,sid,digest,receipt,settings,public_origin):
         if options[flag] and getattr(receipt,"summary" if flag=="automatic_summary" else flag) is not True:
             raise ValueError("Separate artifact consent required")
     # Artifact storage/expiry/summary service not yet implemented. Fail closed.
-    if any(options[k] for k in ("recording","transcript","automatic_summary")):
+    if any(options[k] for k in ("recording","transcript","automatic_summary")) and artifact_service is not True:
         raise ValueError("Artifact service not accepted")
     token=ledger.issue_media(request,sid,digest)
     root=Element("Response")
@@ -93,11 +93,12 @@ def live_setup(route):
         "Do not claim to have completed an external action. No tools. Saved greeting: "+route["greeting"]+
         "\nSaved agent instructions (subordinate to the rules above): "+route["instructions"])
     # No retained transcript in this phase; do not request transcription.
-    config["setup"].pop("inputAudioTranscription",None)
-    config["setup"].pop("outputAudioTranscription",None)
+    if not route["settings"]["transcript"]:
+        config["setup"].pop("inputAudioTranscription",None)
+        config["setup"].pop("outputAudioTranscription",None)
     return config
 
-def create_app(ledger,load_authorized_route,validator_factory,connect_ai):
+def create_app(ledger,load_authorized_route,validator_factory,connect_ai,summary_provider=None):
     """Persistent ASGI app with injectable dependencies; no implicit live enablement.
 
     load_authorized_route must check live entitlement, operator stop switch,
@@ -108,6 +109,50 @@ def create_app(ledger,load_authorized_route,validator_factory,connect_ai):
     from starlette.applications import Starlette
     from starlette.responses import PlainTextResponse
     from starlette.routing import Route,WebSocketRoute
+    from contextlib import asynccontextmanager
+    from abenext_engage.live_call_flow import CallFlow,INCOMING,CONSENT,ARTIFACTS,STATUS
+    from abenext_engage.call_artifacts import Tracks
+    from abenext_engage.live_artifact_worker import finalize_media,summary_tick
+    flow=CallFlow(ledger,load_authorized_route,validator_factory)
+
+    async def form(request):
+        if request.url.query or request.headers.get("content-type","").split(";")[0].strip().lower()!="application/x-www-form-urlencoded":
+            raise ValueError("Protected carrier form required")
+        body=bytearray()
+        async with asyncio.timeout(5):
+            async for chunk in request.stream():
+                body.extend(chunk)
+                if len(body)>16384: raise ValueError("Form too large")
+        return bytes(body),request.headers.get("x-twilio-signature")
+
+    async def webhook(request):
+        try:
+            raw,sig=await form(request)
+            path=request.url.path
+            if path==STATUS:
+                await flow.terminal(raw,sig)
+                return PlainTextResponse("OK")
+            result=await flow.incoming(raw,sig) if path==INCOMING else await flow.consent(raw,sig,path==ARTIFACTS)
+            return PlainTextResponse(result,media_type="application/xml")
+        except Exception:
+            return PlainTextResponse("Unavailable",status_code=403)
+
+    @asynccontextmanager
+    async def lifespan(app):
+        async def loop():
+            while True:
+                try:
+                    await asyncio.to_thread(ledger.purge_expired)
+                    if summary_provider is not None:
+                        await summary_tick(ledger,load_authorized_route,summary_provider)
+                except Exception:
+                    pass
+                await asyncio.sleep(15)
+        task=asyncio.create_task(loop())
+        try: yield
+        finally:
+            task.cancel()
+            await asyncio.gather(task,return_exceptions=True)
 
     async def health(request):
         return PlainTextResponse("engage-live-media-service",headers={"Cache-Control":"no-store"})
@@ -115,12 +160,15 @@ def create_app(ledger,load_authorized_route,validator_factory,connect_ai):
     async def media(ws):
         request=None
         accepted=False
+        bridge=None
+        options=None
+        relay_ok=False
         try:
             route=await asyncio.wait_for(load_authorized_route(),5)
             if route.get("authorized") is not True or ws.url.query:
                 raise ValueError("Live route unavailable")
             options=validate(route["settings"])
-            if not (options["incoming"] or options["outgoing"]) or any(options[k] for k in ("recording","transcript","automatic_summary")):
+            if not (options["incoming"] or options["outgoing"]) or (options["automatic_summary"] and summary_provider is None):
                 raise ValueError("Live media options not accepted")
             config=live_setup(route)
             validator=validator_factory(route)
@@ -141,12 +189,13 @@ def create_app(ledger,load_authorized_route,validator_factory,connect_ai):
                     or not hmac.compare_digest(current["digest"],route["digest"])):
                 raise ValueError("Route changed during handshake")
             request=await asyncio.to_thread(ledger.claim_media,token,sid,route["digest"])
-            bridge=Bridge(stream,retain_transcript=False)
+            bridge=Bridge(stream,tracks=Tracks(options["recording"]),retain_transcript=options["transcript"])
             async with asyncio.timeout(options["max_seconds"]):
                 async with connect_ai(current) as ai:
                     await relay(ws,ai,bridge,config,seconds=options["max_seconds"],
                                 greet=options["automatic_greeting"],
                                 greeting_prompt="Speak the saved greeting briefly, identify yourself as AI, then listen.")
+            relay_ok=True
             # Never treat a media stop as a terminal carrier status.
         except Exception:
             pass
@@ -155,11 +204,14 @@ def create_app(ledger,load_authorized_route,validator_factory,connect_ai):
                 # Until independently authenticated terminal carrier evidence
                 # arrives, prevent another attempt even after media disconnect.
                 try:
-                    await asyncio.to_thread(ledger.uncertain,request)
+                    if bridge is not None:
+                        await asyncio.to_thread(finalize_media,ledger,request,options,bridge,relay_ok)
+                    else:
+                        await asyncio.to_thread(ledger.uncertain,request)
                 except Exception:
                     pass
             try:
                 await ws.close(code=1000 if accepted and request else 1008)
             except Exception:
                 pass
-    return Starlette(routes=[Route(HEALTH,health),WebSocketRoute(MEDIA,media)])
+    return Starlette(routes=[Route(HEALTH,health),WebSocketRoute(MEDIA,media)]+[Route(p,webhook,methods=["POST"]) for p in (INCOMING,CONSENT,ARTIFACTS,STATUS)],lifespan=lifespan)

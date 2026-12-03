@@ -57,6 +57,7 @@ class Ledger:
         try:
             db.execute("PRAGMA journal_mode=DELETE")
             db.execute("PRAGMA synchronous=FULL")
+            db.execute("PRAGMA secure_delete=ON")
             db.execute("BEGIN IMMEDIATE")
             db.execute("""CREATE TABLE IF NOT EXISTS attempts(
                 request TEXT PRIMARY KEY, digest TEXT NOT NULL, day TEXT NOT NULL,
@@ -67,6 +68,14 @@ class Ledger:
                 request TEXT PRIMARY KEY REFERENCES attempts(request),
                 token_hash TEXT UNIQUE NOT NULL, expires REAL NOT NULL,
                 claimed INTEGER NOT NULL DEFAULT 0)""")
+            db.execute("""CREATE TABLE IF NOT EXISTS live_context(
+                request TEXT PRIMARY KEY, peer_hash TEXT NOT NULL,
+                consent_stage INTEGER NOT NULL DEFAULT 0, expires REAL NOT NULL,
+                media_closed INTEGER NOT NULL DEFAULT 0)""")
+            db.execute("""CREATE TABLE IF NOT EXISTS live_artifacts(
+                request TEXT PRIMARY KEY, expires REAL NOT NULL, transcript TEXT,
+                received_wav BLOB, sent_wav BLOB, summary_state TEXT NOT NULL,
+                summary TEXT, metrics TEXT NOT NULL)""")
             yield db
             db.commit()
         except BaseException:
@@ -91,7 +100,7 @@ class Ledger:
                 if not hmac.compare_digest(row["digest"],digest):
                     raise Denied("Request identity reused with different payload")
                 return {"new":False,"state":row["state"]}
-            if db.execute("SELECT 1 FROM attempts WHERE state IN ('reserved','submitted','uncertain') LIMIT 1").fetchone():
+            if db.execute("SELECT 1 FROM attempts a LEFT JOIN media_tickets t ON t.request=a.request LEFT JOIN live_context c ON c.request=a.request WHERE a.state IN ('reserved','submitted','uncertain') OR (t.claimed=1 AND COALESCE(c.media_closed,0)=0) LIMIT 1").fetchone():
                 raise Denied("Prior call active or uncertain; reconcile before proceeding")
             used=db.execute("SELECT COUNT(*) FROM attempts WHERE day=?",(day,)).fetchone()[0]
             if used>=options["daily_calls"]:
@@ -99,6 +108,7 @@ class Ledger:
             sid=request[3:] if direction=="incoming" else None
             db.execute("INSERT INTO attempts(request,digest,day,direction,state,sid,created) VALUES(?,?,?,?,?,?,?)",
                        (request,digest,day,direction,"reserved",sid,now.isoformat()))
+            db.execute("INSERT INTO live_context(request,peer_hash,expires) VALUES(?,?,?)",(request,hashlib.sha256((digest+number).encode()).hexdigest(),now.timestamp()+180))
             return {"new":True,"state":"reserved"}
 
     def bind(self,request,sid):
@@ -166,3 +176,90 @@ class Ledger:
                 raise Denied("Expired, used or mismatched media ticket")
             db.execute("UPDATE media_tickets SET claimed=1 WHERE request=?",(row["request"],))
             return row["request"]
+
+    def matched_call(self,sid,digest,number,direction):
+        with self.transaction() as db:
+            row=db.execute("""SELECT a.*,c.peer_hash,c.consent_stage,c.expires,c.media_closed
+                FROM attempts a JOIN live_context c ON c.request=a.request WHERE a.sid=?""",(sid,)).fetchone()
+            if (not row or row["digest"]!=digest or row["direction"]!=direction
+                    or not hmac.compare_digest(row["peer_hash"],hashlib.sha256((digest+number).encode()).hexdigest())):
+                raise Denied("Carrier callback identity mismatch")
+            return dict(row)
+
+    def advance_consent(self,request,sid,digest,stage,*,now=None):
+        now=time.time() if now is None else now
+        if stage not in (1,2):
+            raise Denied("Invalid consent stage")
+        with self.transaction() as db:
+            row=db.execute("""SELECT a.state,a.sid,a.digest,c.consent_stage,c.expires
+                FROM attempts a JOIN live_context c ON c.request=a.request WHERE a.request=?""",(request,)).fetchone()
+            if (not row or row["state"]!="submitted" or row["sid"]!=sid or row["digest"]!=digest
+                    or row["consent_stage"]!=stage-1 or not now<row["expires"]):
+                raise Denied("Expired or duplicate consent")
+            db.execute("UPDATE live_context SET consent_stage=? WHERE request=?",(stage,request))
+
+    def close_media(self,request,expires,transcript,received_wav,sent_wav,summary_requested,metrics):
+        import json
+        content=json.dumps(transcript,ensure_ascii=False) if transcript is not None else None
+        if (content is not None and len(content.encode())>60000) or any(x is not None and len(x)>2_000_000 for x in (received_wav,sent_wav)):
+            raise Denied("Artifact size limit")
+        with self.transaction() as db:
+            row=db.execute("""SELECT c.media_closed,c.consent_stage,t.claimed
+                FROM live_context c JOIN media_tickets t ON c.request=t.request WHERE c.request=?""",(request,)).fetchone()
+            if not row or not row["claimed"] or row["media_closed"]:
+                raise Denied("Media completion not authorized")
+            if (content or received_wav or sent_wav or summary_requested) and row["consent_stage"]!=2:
+                raise Denied("Artifact consent absent")
+            db.execute("INSERT INTO live_artifacts VALUES(?,?,?,?,?,?,?,?)",
+                       (request,expires,content,received_wav,sent_wav,
+                        "pending" if summary_requested and transcript else "not_requested",None,json.dumps(metrics)))
+            db.execute("UPDATE live_context SET media_closed=1 WHERE request=?",(request,))
+            db.execute("UPDATE attempts SET state='uncertain' WHERE request=? AND state='submitted'",(request,))
+
+    def claim_summary(self,digest,*,now=None):
+        import json
+        now=time.time() if now is None else now
+        with self.transaction() as db:
+            row=db.execute("""SELECT a.request,b.transcript,b.expires FROM attempts a JOIN live_artifacts b
+                ON a.request=b.request WHERE a.digest=? AND a.state='terminal' AND a.terminal='completed'
+                AND b.summary_state='pending' AND b.expires>? ORDER BY a.created LIMIT 1""",(digest,now)).fetchone()
+            if not row:
+                return None
+            db.execute("UPDATE live_artifacts SET summary_state='reserved' WHERE request=?",(row["request"],))
+            return row["request"],json.loads(row["transcript"]),row["expires"]
+
+    def save_summary(self,request,summary,*,now=None):
+        now=time.time() if now is None else now
+        if summary is not None and (not isinstance(summary,str) or not summary.strip() or len(summary)>1000):
+            raise Denied("Invalid summary")
+        with self.transaction() as db:
+            return db.execute("""UPDATE live_artifacts SET summary_state=?,summary=?
+                WHERE request=? AND summary_state='reserved' AND expires>?""",
+                ("draft" if summary else "unconfirmed",summary,request,now)).rowcount==1
+
+    def purge_expired(self,*,now=None):
+        now=time.time() if now is None else now
+        with self.transaction() as db:
+            return db.execute("DELETE FROM live_artifacts WHERE expires<=?",(now,)).rowcount
+
+    def history(self,*,now=None):
+        now=time.time() if now is None else now
+        with self.transaction() as db:
+            rows=db.execute("""SELECT a.request,a.direction,a.state,a.terminal,a.created,
+                b.expires,b.summary_state,b.metrics,
+                b.transcript IS NOT NULL AS transcript_available,
+                b.received_wav IS NOT NULL AS received_audio,b.sent_wav IS NOT NULL AS sent_audio
+                FROM attempts a LEFT JOIN live_artifacts b ON a.request=b.request AND b.expires>?
+                ORDER BY a.created DESC LIMIT 100""",(now,)).fetchall()
+            return [dict(row) for row in rows]
+
+    def artifact(self,request,kind,*,now=None):
+        now=time.time() if now is None else now
+        fields={"transcript":"transcript","received_audio":"received_wav","sent_audio":"sent_wav","summary":"summary"}
+        if not isinstance(request,str) or not REQUEST.fullmatch(request) or kind not in fields:
+            raise Denied("Invalid artifact request")
+        with self.transaction() as db:
+            row=db.execute("SELECT "+fields[kind]+" FROM live_artifacts WHERE request=? AND expires>?",(request,now)).fetchone()
+            if not row or row[0] is None:
+                raise Denied("Artifact unavailable or expired")
+            return row[0]
