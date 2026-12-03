@@ -7,7 +7,7 @@ class StudioFeedbackTests(unittest.TestCase):
         css=(ROOT/"public/engage.css").read_text()
         html=(ROOT/"templates/engage/workspace.html").read_text()
         self.assertIn("#voice-studio .studio-consent-group{display:flex;flex-direction:column;",css)
-        for field in ("telephone-wizard-consent","telephone-wizard-artifacts"):
+        for field in ("live-phone-incoming","live-phone-outgoing"):
             self.assertIn('class="studio-check-row" for="'+field+'"',html)
         self.assertIn("browser_consent_rows",(ROOT/"public/gui_check.js").read_text())
     def test_explicit_states(self):
