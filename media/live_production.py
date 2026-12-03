@@ -9,7 +9,9 @@ import datetime as dt
 import json
 import os
 import stat
+import socket
 import time
+from abenext_engage import __version__
 from pathlib import Path
 from abenext_engage.live_admission import stopped
 from abenext_engage.live_carrier import Carrier
@@ -28,6 +30,7 @@ class Production:
         self.ledger=Ledger(private)
         self.route=None
         self.expiry=0
+        self.serving=False
         self.refresh_lock=asyncio.Lock()
         self.carrier=Carrier(self.ledger,self.current,self.original)
         self.flow=CallFlow(self.ledger,self.current,self.validator)
@@ -60,16 +63,23 @@ class Production:
         if not result.get("verified"):raise ValueError("Summary not confirmed")
         return result["answer"]
     def app(self):
-        return create_app(self.ledger,self.current,self.validator,lambda r:connection(r["ai_key"]),self.summary,
-                          stop_check=self.disabled,call_stop_check=self.ledger.end_requested)
+        from starlette.responses import JSONResponse
+        from starlette.routing import Route
+        from abenext_engage.live_runtime_policy import HEALTH_PATH,production_health
+        app=create_app(self.ledger,self.current,self.validator,lambda r:connection(r["ai_key"]),self.summary,
+                       stop_check=lambda: not self.serving or self.disabled(),call_stop_check=self.ledger.end_requested)
+        async def health(request):
+            return JSONResponse(production_health(self.site,__version__,self.serving and not self.disabled()),headers={"Cache-Control":"no-store"})
+        app.router.routes=[Route(HEALTH_PATH,health)]+[r for r in app.routes if r.path!=HEALTH_PATH]
+        return app
     async def state(self):
         rows=await asyncio.to_thread(self.ledger.active_calls)
         # Never return carrier SID, credentials, peer hash or transcript on control path.
         active=[{"request":r["request"],"direction":r["direction"],"state":r["state"],"created":r["created"],
                  "end_requested":bool(r["end_requested"]),"bound":bool(r["sid"])} for r in rows]
         r=self.route or {}
-        enabled=not self.disabled() and bool(r)
-        return {"live_enabled":enabled,"dispatch_available":enabled and not active and r["settings"]["outgoing"],
+        enabled=self.serving and not self.disabled() and bool(r)
+        return {"site":self.site,"version":__version__,"live_enabled":enabled,"dispatch_available":enabled and not active and r["settings"]["outgoing"],
                 "agent":r.get("agent"),"revision":r.get("revision"),"active":active,
                 "stop_requested":stopped(self.private)}
     async def command(self,data):
@@ -79,13 +89,14 @@ class Production:
         if action=="start" and set(data)=={"action","agent","revision","request","number","confirmation","contact_permission","charges_confirmed"}:
             if data["confirmation"]!="AUTHORIZE_APPROVED_OUTGOING_CALL_AND_CHARGES" or data["contact_permission"] is not True or data["charges_confirmed"] is not True:
                 raise PermissionError("Explicit call permission and charges required")
+            if not self.serving:raise PermissionError("Media listener not ready")
             r=await self.current()
             if (r["agent"],r["revision"])!=(data["agent"],data["revision"]) or not permits(r["settings"],"outgoing",data["number"]):
                 raise PermissionError("Exact saved route and approved destination required")
             # Bind the operator selection throughout the dispatch; do not silently use a newly saved agent.
             async def exact():
                 latest=await self.current()
-                if latest["digest"]!=r["digest"]:raise PermissionError("Route changed")
+                if not self.serving or latest["digest"]!=r["digest"]:raise PermissionError("Route changed")
                 return latest
             carrier=Carrier(self.ledger,exact,self.original)
             return await CallFlow(self.ledger,exact,self.validator).outgoing(data["request"],data["number"],data["confirmation"],carrier=carrier)
@@ -154,12 +165,25 @@ async def serve(private,site,port):
     try:control=await asyncio.start_unix_server(runtime.handle,path=str(path),limit=MAX)
     finally:os.umask(old)
     os.chmod(path,0o600)
-    task=asyncio.create_task(runtime.monitor())
+    task=None
+    listen=socket.socket(socket.AF_INET,socket.SOCK_STREAM)
     try:
+        listen.setsockopt(socket.SOL_SOCKET,socket.SO_REUSEADDR,1)
+        listen.bind(("127.0.0.1",port))
+        listen.listen(128)
         server=uvicorn.Server(uvicorn.Config(runtime.app(),host="127.0.0.1",port=port,workers=1,
             proxy_headers=False,access_log=False,log_level="warning",ws_max_size=65536,timeout_graceful_shutdown=10))
-        await server.serve()
+        async def monitor_when_ready():
+            while not server.started and not server.should_exit:await asyncio.sleep(.05)
+            if not server.started:return
+            runtime.serving=True
+            await runtime.monitor()
+        task=asyncio.create_task(monitor_when_ready())
+        await server.serve(sockets=[listen])
     finally:
+        runtime.serving=False
         control.close();await control.wait_closed()
-        task.cancel();await asyncio.gather(task,return_exceptions=True)
-        if stat.S_ISSOCK(path.lstat().st_mode):path.unlink()
+        if task:
+            task.cancel();await asyncio.gather(task,return_exceptions=True)
+        listen.close()
+        if os.path.lexists(path) and stat.S_ISSOCK(path.lstat().st_mode):path.unlink()

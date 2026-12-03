@@ -260,3 +260,5 @@
 - Production-only follow-up: implement fixed-origin Twilio outbound adapter for /engage-live, exact consent and bounded parameters, durable once-only provider write claim, bound-call read/stop and terminal reconciliation against account/peer/direction/digest. No test namespace or GUI, no central change, no external call. Trusted production admission and original-route snapshot loader still required. Offline CI pending.
 
 - v0.1.111: production-only route broker, saved Twilio/Gemini connection, explicit signed-grant/owner acceptance gating, protected local control socket, Administrator Start/End Call integration, durable end request and encrypted original-route reconciliation. No new test mode, no central deployment or calls. CI pending; active server acceptance blocked until approved authorization/provider routing and actual mobile evidence.
+
+- Production follow-up: distinguish locked/production health identity; start dispatch only after actual HTTP listener readiness; verify private socket site/version identity; reflect approved runtime in GUI; add offline runtime readiness/end/stop regression. Actual deployment remains locked and unverified.

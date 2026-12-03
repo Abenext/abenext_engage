@@ -81,6 +81,8 @@ def runtime_state():
     from abenext_engage.live_control import exchange
     try:
         data=exchange(private_dir(),{"action":"status"},timeout=3)
+        from abenext_engage import __version__
+        if data.get("site")!=str(frappe.local.site) or data.get("version")!=__version__:raise ValueError("Runtime identity mismatch")
         if data.get("live_enabled") is True and not stopped():return data
         return {**data,"live_enabled":False,"dispatch_available":False}
     except Exception:return {"live_enabled":False,"dispatch_available":False,"active":[],"stop_requested":stopped()}

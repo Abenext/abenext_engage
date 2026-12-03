@@ -62,11 +62,13 @@ def report(agent):
     state["activation"]={"available":False,"reason":"Central licensing v1 does not define Engage entitlement. Signed grant issuer, route acceptance and owner approval required."}
     from abenext_engage.live_operator_api import stopped,runtime_state
     runtime=runtime_state()
-    active=runtime.get("live_enabled") is True and runtime.get("agent")==agent and runtime.get("revision")==(saved["revision"] if saved else None)
+    active=match and health.get("live_enabled") is True and runtime.get("live_enabled") is True and runtime.get("agent")==agent and runtime.get("revision")==(saved["revision"] if saved else None)
     state["live_enabled"]=active
     state["dispatch_available"]=active and runtime.get("dispatch_available") is True
     state["checks"]["production_media_service"]=active
-    if active:state["activation"]={"available":True,"reason":"Authorized production runtime connected."}
+    if active:
+        state["activation"]={"available":True,"reason":"Authorized production runtime connected."}
+        state["checks"]["approved_engage_entitlement"]=True
     from abenext_engage.live_artifact_crypto import load_key
     try:
         load_key(private_dir());key_ready=True
@@ -77,7 +79,7 @@ def report(agent):
     return {"available":True,"route":public,"settings":saved["settings"] if same else defaults(),
             "revision":saved["revision"] if saved else "",
             "other_agent":bool(saved and not same),
-            "reason":"Configuration only. Live calling remains locked until production service, acceptance and entitlement are approved.",
+            "reason":"Authorized production service connected. Calls require consent and current route approval." if active else "Configuration only. Live calling remains locked until production service, acceptance and entitlement are approved.",
             **state}
 
 @frappe.whitelist(methods=["GET"])

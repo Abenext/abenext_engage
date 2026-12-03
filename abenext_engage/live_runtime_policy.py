@@ -17,3 +17,8 @@ def site_name(value):
 def locked_health(site,version):
     return {"service":"abenext-engage-media","site":site_name(site),"version":version,
             "mode":"locked","live_enabled":False,"provider_requests":0}
+
+def production_health(site,version,enabled):
+    if type(enabled) is not bool:raise ValueError("Boolean health state required")
+    return {"service":"abenext-engage-media","site":site_name(site),"version":version,
+            "mode":"production","live_enabled":enabled}

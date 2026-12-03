@@ -4,7 +4,7 @@ import urllib.request
 import frappe
 from abenext_engage import __version__
 from abenext_engage.agent_api import require_admin
-from abenext_engage.live_runtime_policy import DEFAULT_PORT,HEALTH_PATH,locked_health,port
+from abenext_engage.live_runtime_policy import DEFAULT_PORT,HEALTH_PATH,locked_health,production_health,port
 
 class NoRedirect(urllib.request.HTTPRedirectHandler):
     def redirect_request(self,*args,**kwargs):
@@ -24,12 +24,22 @@ def local_health():
                 raise ValueError("Health response limit")
         actual=json.loads(raw)
         if not isinstance(actual,dict) or not isinstance(actual.get("version"),str):raise ValueError("Health identity invalid")
-        expected=locked_health(str(frappe.local.site),actual["version"])
-        if actual!=expected or actual["live_enabled"] is not False or type(actual["provider_requests"]) is not int:
+        mode=actual.get("mode")
+        if mode=="locked":
+            expected=locked_health(str(frappe.local.site),actual["version"])
+            valid=actual==expected and actual.get("live_enabled") is False and type(actual.get("provider_requests")) is int
+        elif mode=="production":
+            expected=production_health(str(frappe.local.site),actual["version"],actual.get("live_enabled"))
+            valid=actual==expected
+        else:valid=False
+        if not valid:
             result["reason"]="Local service identity mismatch"
             return result
         same=actual["version"]==__version__
-        result.update(service_reachable=True,version_match=same,mode="locked",service_version=actual["version"],reason="Locked media service reachable" if same else "Media service restart required: version mismatch")
+        result.update(service_reachable=True,version_match=same,mode=mode,service_version=actual["version"],
+                      live_enabled=mode=="production" and same and actual["live_enabled"] is True,
+                      provider_requests=0 if mode=="locked" else None,
+                      reason=("Production media service reachable" if mode=="production" else "Locked media service reachable") if same else "Media service restart required: version mismatch")
     except Exception as exc:
         result["reason"]="Local health check failed ("+type(exc).__name__+")"
     return result
