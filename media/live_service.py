@@ -32,11 +32,18 @@ def main():
     p.add_argument("--site",required=True)
     p.add_argument("--private",type=Path,required=True)
     p.add_argument("--port",type=int,required=True)
-    p.add_argument("--locked",action="store_true",required=True)
+    mode=p.add_mutually_exclusive_group(required=True)
+    mode.add_argument("--locked",action="store_true")
+    mode.add_argument("--production",action="store_true")
     a=p.parse_args()
     site_name(a.site);port(a.port)
     if a.private.is_symlink() or not a.private.is_dir() or a.private.name!="private" or a.private.parent.name!=a.site:
         raise ValueError("Expected exact site private directory")
+    if a.production:
+        import asyncio
+        from live_production import serve
+        asyncio.run(serve(a.private.resolve(),a.site,a.port))
+        return
     uvicorn.run(application(a.private,a.site),host="127.0.0.1",port=a.port,workers=1,
                 proxy_headers=False,access_log=False,log_level="warning",
                 ws_max_size=65536,timeout_graceful_shutdown=10)

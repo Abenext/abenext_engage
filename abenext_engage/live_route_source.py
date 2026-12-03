@@ -1,0 +1,83 @@
+"""Local Frappe-side source for production runtime; no whitelisted secrets.
+
+The approved central signed-grant contract and exact owner acceptance remain
+mandatory. This module does not issue grants or authorize itself.
+"""
+import hashlib
+import json
+import frappe
+from abenext_engage.agent_api import require_admin
+from abenext_engage.live_authorization_policy import canonical
+from abenext_engage.live_runtime_policy import site_name
+from abenext_engage.live_phone_api import load
+from abenext_engage.engage_license_api import binding,config,load_auth
+from abenext_engage.engage_license_client import fetch_grant
+from abenext_engage.common_voice_api import selected
+from abenext_engage.provider_credentials import private_dir
+from abenext_engage.live_admission import stopped
+from abenext_engage.live_artifact_crypto import load_key
+from abenext_engage import twilio_setup_api,gemini_setup
+
+def flag(name):
+    value=frappe.conf.get(name)
+    return type(value) is int and value==1
+
+def snapshot():
+    require_admin()
+    saved=load()
+    if not saved:raise PermissionError("Saved live configuration required")
+    agent=saved["agent"]
+    site,digest,settings=binding(agent)
+    site_name(site)
+    if not (settings["incoming"] or settings["outgoing"]):raise PermissionError("No enabled direction")
+    doc,ai=selected(agent)
+    carrier=twilio_setup_api.load(doc.get("provider_connection"))
+    voice=frappe.conf.get("abenext_engage_live_consent_tts_voice","")
+    if doc.language!="English" and (not isinstance(voice,str) or not voice or len(voice)>100):
+        raise ValueError("Approved carrier consent voice required")
+    model=None
+    if settings["automatic_summary"]:
+        from abenext_engage.gemini_review_policy import review_model
+        model=review_model(frappe.conf.get("abenext_engage_gemini_review_model"))
+    route={"agent":agent,"revision":saved["revision"],"digest":digest,"settings":settings,
+           "public_origin":"https://"+site,"account_sid":carrier["sid"],"auth_token":carrier["token"],
+           "calling_number":carrier["calling_number"],"ai_key":gemini_setup.load(),"model":ai["ai_model"],
+           "voice":ai["ai_voice"],"language":doc.language,"greeting":doc.greeting or "",
+           "instructions":doc.instructions or "","consent_tts_voice":voice,"summary_model":model}
+    from abenext_engage.live_media_service import live_setup
+    live_setup(route)
+    from abenext_engage.live_call_flow import prompt
+    prompt(route)
+    if settings["recording"] or settings["transcript"]:prompt(route,True)
+    acceptance=hashlib.sha256(canonical({"site":site,"digest":digest,"public_origin":route["public_origin"],
+                   "consent_tts_voice":voice,"summary_model":model})).hexdigest()
+    if binding(agent)!=(site,digest,settings) or load()!=saved:raise PermissionError("Saved route changed")
+    return site,route,acceptance
+
+def readiness():
+    """CLI-only safe metadata; never return secrets."""
+    require_admin()
+    try:
+        site,r,acceptance=snapshot()
+        return {"site":site,"agent":r["agent"],"route_digest":r["digest"],"owner_acceptance_digest":acceptance,
+                "runtime_flag":flag("abenext_engage_live_runtime_enabled"),
+                "owner_acceptance":frappe.conf.get("abenext_engage_live_owner_acceptance")==acceptance,
+                "central_grant_check":flag("abenext_engage_grant_check_enabled"),"stop_requested":stopped(private_dir()),
+                "live_enabled":False,"reason":"Metadata only; not an authorization or verified provider call."}
+    except Exception:return {"ready":False,"live_enabled":False,"reason":"Save the live agent, configuration and approved consent voice first."}
+
+def authorized():
+    require_admin()
+    if not flag("abenext_engage_live_runtime_enabled") or not flag("abenext_engage_grant_check_enabled") or stopped(private_dir()):
+        raise PermissionError("Production runtime and grant checks require explicit owner enablement")
+    load_key(private_dir())
+    site,route,acceptance=snapshot()
+    if frappe.conf.get("abenext_engage_live_owner_acceptance")!=acceptance:
+        raise PermissionError("Exact owner acceptance required")
+    central,public=config()
+    grant=fetch_grant(central,public,load_auth(),site,route["digest"],route["settings"])
+    if snapshot()!=(site,route,acceptance) or config()!=(central,public) or stopped(private_dir()):
+        raise PermissionError("Route changed during authorization")
+    import datetime as dt
+    expiry=dt.datetime.fromisoformat(grant["expires"]).timestamp()
+    return {"route":{**route,"authorized":True},"expires":expiry}

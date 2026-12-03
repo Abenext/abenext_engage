@@ -49,8 +49,9 @@ def outgoing_preflight(agent,number,revision,contact_permission=False,charges_co
             raise ValueError("Destination not approved")
         if contact_permission is not True or charges_confirmed is not True:
             raise ValueError("Explicit confirmations required")
-        return {"validated":True,"submitted":False,"live_enabled":False,"stop_requested":stopped(),
-                "reason":"Destination and confirmations checked locally. No call sent: central entitlement and production route acceptance pending."}
+        runtime=runtime_state()
+        return {"validated":True,"submitted":False,"live_enabled":runtime.get("live_enabled") is True,"stop_requested":stopped(),
+                "reason":"Destination and confirmations checked locally. No call sent." if runtime.get("live_enabled") else "Destination checked; authorized production runtime unavailable."}
     except Exception:
         return {"validated":False,"submitted":False,"live_enabled":False,"reason":"Save the outgoing configuration and approved number, then confirm permission and charges."}
 
@@ -75,3 +76,42 @@ def contact_options(agent,revision):
             if valid_number(number) and permits(saved["settings"],"outgoing",number):
                 result.append({"label":str(row.name)[:140],"number":number})
     return {"rows":result,"reason":"Eligible E.164 numbers from up to 100 recent Contacts. Selection is not consent."}
+
+def runtime_state():
+    from abenext_engage.live_control import exchange
+    try:
+        data=exchange(private_dir(),{"action":"status"},timeout=3)
+        if data.get("live_enabled") is True and not stopped():return data
+        return {**data,"live_enabled":False,"dispatch_available":False}
+    except Exception:return {"live_enabled":False,"dispatch_available":False,"active":[],"stop_requested":stopped()}
+
+@frappe.whitelist(methods=["GET"])
+def call_state():
+    require_admin()
+    return runtime_state()
+
+@frappe.whitelist(methods=["POST"])
+def start_call(agent,number,revision,request_id,contact_permission=False,charges_confirmed=False,confirmation=None):
+    require_admin()
+    if not protected_post() or confirmation!="AUTHORIZE_APPROVED_OUTGOING_CALL_AND_CHARGES" or contact_permission is not True or charges_confirmed is not True:
+        frappe.throw("Protected call permission and charges confirmation required",frappe.PermissionError)
+    from abenext_engage.live_control import exchange
+    from abenext_engage.live_call_ledger import REQUEST
+    try:
+        saved=load()
+        fingerprint,_=route(agent)
+        if (stopped() or not saved or saved["agent"]!=agent or saved["revision"]!=revision or saved["route"]!=fingerprint
+                or not permits(saved["settings"],"outgoing",number) or not isinstance(request_id,str) or not REQUEST.fullmatch("out:"+request_id)):
+            raise PermissionError("Exact saved route and request required")
+        return exchange(private_dir(),{"action":"start","agent":agent,"revision":revision,"number":number,"request":request_id,
+                     "contact_permission":True,"charges_confirmed":True,"confirmation":confirmation},timeout=40)
+    except Exception:return {"submitted":False,"uncertain":True,"reason":"Call submission not confirmed; review history before retrying."}
+
+@frappe.whitelist(methods=["POST"])
+def end_call(request_id,confirmation=None):
+    require_admin()
+    if not protected_post() or confirmation!="END_KNOWN_LIVE_CALL":
+        frappe.throw("Protected call stop required",frappe.PermissionError)
+    from abenext_engage.live_control import exchange
+    try:return exchange(private_dir(),{"action":"end","request":request_id,"confirmation":confirmation},timeout=5)
+    except Exception:return {"stop_requested":False,"carrier_termination_confirmed":False}

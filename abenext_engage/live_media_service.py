@@ -98,7 +98,7 @@ def live_setup(route):
         config["setup"].pop("outputAudioTranscription",None)
     return config
 
-def create_app(ledger,load_authorized_route,validator_factory,connect_ai,summary_provider=None,*,stop_check=None):
+def create_app(ledger,load_authorized_route,validator_factory,connect_ai,summary_provider=None,*,stop_check=None,call_stop_check=None):
     """Persistent ASGI app with injectable dependencies; no implicit live enablement.
 
     load_authorized_route must check live entitlement, operator stop switch,
@@ -202,7 +202,7 @@ def create_app(ledger,load_authorized_route,validator_factory,connect_ai,summary
                                 greet=options["automatic_greeting"],
                                 greeting_prompt="Speak the saved greeting briefly, identify yourself as AI, then listen.")
             async with asyncio.timeout(options["max_seconds"]):
-                await guarded_relay(run_relay,stop_check)
+                await guarded_relay(run_relay,lambda: stop_check() or (call_stop_check is not None and call_stop_check(request)))
             relay_ok=True
             # Never treat a media stop as a terminal carrier status.
         except Exception:

@@ -1,0 +1,165 @@
+"""Actual production service integration; explicit startup and signed entitlement.
+
+Existing /engage-live ingress only. GUI calls private Unix control socket.
+No public dispatch endpoint, no automatic call creation, no fallback grant.
+"""
+import asyncio
+import contextlib
+import datetime as dt
+import json
+import os
+import stat
+import time
+from pathlib import Path
+from abenext_engage.live_admission import stopped
+from abenext_engage.live_carrier import Carrier
+from abenext_engage.live_call_flow import CallFlow
+from abenext_engage.live_call_ledger import Ledger,REQUEST
+from abenext_engage.live_control import directory,MAX
+from abenext_engage.live_media_service import create_app
+from abenext_engage.gemini_telephone_session import connection
+from abenext_engage.live_phone_policy import permits
+
+class Production:
+    def __init__(self,private,site,source):
+        self.private=Path(private)
+        self.site=site
+        self.source=source
+        self.ledger=Ledger(private)
+        self.route=None
+        self.expiry=0
+        self.refresh_lock=asyncio.Lock()
+        self.carrier=Carrier(self.ledger,self.current,self.original)
+        self.flow=CallFlow(self.ledger,self.current,self.validator)
+    def disabled(self):
+        return stopped(self.private) or time.time()>=self.expiry
+    async def current(self):
+        if stopped(self.private):raise PermissionError("Operator stop requested")
+        async with self.refresh_lock:
+            try:
+                response=await self.source()
+                route=response["route"];expiry=response["expires"]
+                if route.get("authorized") is not True or route["public_origin"]!="https://"+self.site or not time.time()<expiry<=time.time()+300 or stopped(self.private):
+                    raise PermissionError("Verified exact short-lived route required")
+                await asyncio.to_thread(self.ledger.archive_route,route)
+                self.route=route;self.expiry=expiry
+                return dict(route)
+            except Exception:
+                self.expiry=0
+                raise
+    async def original(self,digest):
+        return await asyncio.to_thread(self.ledger.original_route,digest)
+    def validator(self,route):
+        from twilio.request_validator import RequestValidator
+        return RequestValidator(route["auth_token"])
+    async def summary(self,route,transcript):
+        from gemini_review import run
+        config={"model":route["summary_model"],"key":route["ai_key"]}
+        payload={"model":route["summary_model"],"language":route["language"],"transcript":transcript}
+        result=await asyncio.to_thread(run,config,payload,live=True)
+        if not result.get("verified"):raise ValueError("Summary not confirmed")
+        return result["answer"]
+    def app(self):
+        return create_app(self.ledger,self.current,self.validator,lambda r:connection(r["ai_key"]),self.summary,
+                          stop_check=self.disabled,call_stop_check=self.ledger.end_requested)
+    async def state(self):
+        rows=await asyncio.to_thread(self.ledger.active_calls)
+        # Never return carrier SID, credentials, peer hash or transcript on control path.
+        active=[{"request":r["request"],"direction":r["direction"],"state":r["state"],"created":r["created"],
+                 "end_requested":bool(r["end_requested"]),"bound":bool(r["sid"])} for r in rows]
+        r=self.route or {}
+        enabled=not self.disabled() and bool(r)
+        return {"live_enabled":enabled,"dispatch_available":enabled and not active and r["settings"]["outgoing"],
+                "agent":r.get("agent"),"revision":r.get("revision"),"active":active,
+                "stop_requested":stopped(self.private)}
+    async def command(self,data):
+        if not isinstance(data,dict):raise ValueError("Control object required")
+        action=data.get("action")
+        if action=="status" and set(data)=={"action"}:return await self.state()
+        if action=="start" and set(data)=={"action","agent","revision","request","number","confirmation","contact_permission","charges_confirmed"}:
+            if data["confirmation"]!="AUTHORIZE_APPROVED_OUTGOING_CALL_AND_CHARGES" or data["contact_permission"] is not True or data["charges_confirmed"] is not True:
+                raise PermissionError("Explicit call permission and charges required")
+            r=await self.current()
+            if (r["agent"],r["revision"])!=(data["agent"],data["revision"]) or not permits(r["settings"],"outgoing",data["number"]):
+                raise PermissionError("Exact saved route and approved destination required")
+            # Bind the operator selection throughout the dispatch; do not silently use a newly saved agent.
+            async def exact():
+                latest=await self.current()
+                if latest["digest"]!=r["digest"]:raise PermissionError("Route changed")
+                return latest
+            carrier=Carrier(self.ledger,exact,self.original)
+            return await CallFlow(self.ledger,exact,self.validator).outgoing(data["request"],data["number"],data["confirmation"],carrier=carrier)
+        if action=="end" and set(data)=={"action","request","confirmation"} and data["confirmation"]=="END_KNOWN_LIVE_CALL":
+            await asyncio.to_thread(self.ledger.request_end,data["request"])
+            return {"stop_requested":True,"carrier_termination_confirmed":False}
+        raise PermissionError("Unknown or unapproved control action")
+    async def handle(self,reader,writer):
+        result={"confirmed":False,"reason":"Operation not confirmed; check history before retrying."}
+        try:
+            raw=await asyncio.wait_for(reader.readline(),3)
+            if len(raw)>MAX or not raw.endswith(b"\n"):raise ValueError("Control message bound")
+            result=await self.command(json.loads(raw))
+        except Exception:pass
+        try:
+            writer.write(json.dumps(result,separators=(",",":")).encode()+b"\n")
+            await writer.drain()
+        finally:
+            writer.close()
+            with contextlib.suppress(Exception):await writer.wait_closed()
+    async def monitor(self):
+        refresh=0
+        while True:
+            try:
+                if not stopped(self.private) and time.monotonic()>=refresh:
+                    refresh=time.monotonic()+20
+                    try:await self.current()
+                    except Exception:pass
+                for row in await asyncio.to_thread(self.ledger.active_calls):
+                    if not row["sid"] or row["state"]=="reserved":continue
+                    try:
+                        original=await self.original(row["digest"])
+                        age=time.time()-dt.datetime.fromisoformat(row["created"]).timestamp()
+                        limit=original["settings"]["max_seconds"]+(25 if row["direction"]=="outgoing" else 0)
+                        end=bool(row["end_requested"] or self.disabled() or age>=limit or (self.route and row["digest"]!=self.route["digest"]))
+                        await self.carrier.reconcile(row["request"],hangup=end)
+                    except Exception:pass
+            except Exception:pass
+            await asyncio.sleep(3)
+
+def broker(private,site):
+    bench=private.parents[2]
+    python=bench/"env/bin/python"
+    script=Path(__file__).resolve().with_name("live_route_broker.py")
+    async def read():
+        proc=await asyncio.create_subprocess_exec(str(python),str(script),"--sites",str(bench/"sites"),"--site",site,
+                  stdout=asyncio.subprocess.PIPE,stderr=asyncio.subprocess.DEVNULL)
+        try:
+            raw,_=await asyncio.wait_for(proc.communicate(),4.5)
+            if proc.returncode!=0 or len(raw)>65536:raise PermissionError("Authorized saved route unavailable")
+            return json.loads(raw)
+        finally:
+            if proc.returncode is None:
+                proc.kill()
+                await proc.wait()
+    return read
+
+async def serve(private,site,port):
+    import uvicorn
+    runtime=Production(private,site,broker(private,site))
+    # An unapproved deployment never starts an active server or socket.
+    await runtime.current()
+    path=directory(private,True)/"control.sock"
+    if os.path.lexists(path):raise RuntimeError("Existing control socket requires reviewed cleanup")
+    old=os.umask(0o077)
+    try:control=await asyncio.start_unix_server(runtime.handle,path=str(path),limit=MAX)
+    finally:os.umask(old)
+    os.chmod(path,0o600)
+    task=asyncio.create_task(runtime.monitor())
+    try:
+        server=uvicorn.Server(uvicorn.Config(runtime.app(),host="127.0.0.1",port=port,workers=1,
+            proxy_headers=False,access_log=False,log_level="warning",ws_max_size=65536,timeout_graceful_shutdown=10))
+        await server.serve()
+    finally:
+        control.close();await control.wait_closed()
+        task.cancel();await asyncio.gather(task,return_exceptions=True)
+        if stat.S_ISSOCK(path.lstat().st_mode):path.unlink()

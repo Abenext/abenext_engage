@@ -65,6 +65,8 @@ class Ledger:
                 terminal TEXT, created TEXT NOT NULL)""")
             db.execute("CREATE INDEX IF NOT EXISTS attempts_day ON attempts(day)")
             db.execute("CREATE TABLE IF NOT EXISTS carrier_dispatch (request TEXT PRIMARY KEY REFERENCES attempts(request))")
+            db.execute("CREATE TABLE IF NOT EXISTS live_route_archive (digest TEXT PRIMARY KEY, payload BLOB NOT NULL)")
+            db.execute("CREATE TABLE IF NOT EXISTS live_end_requests (request TEXT PRIMARY KEY REFERENCES attempts(request))")
             db.execute("""CREATE TABLE IF NOT EXISTS media_tickets(
                 request TEXT PRIMARY KEY REFERENCES attempts(request),
                 token_hash TEXT UNIQUE NOT NULL, expires REAL NOT NULL,
@@ -113,6 +115,50 @@ class Ledger:
                        (request,digest,day,direction,"reserved",sid,now.isoformat()))
             db.execute("INSERT INTO live_context(request,peer_hash,expires) VALUES(?,?,?)",(request,hashlib.sha256((digest+number).encode()).hexdigest(),now.timestamp()+180))
             return {"new":True,"state":"reserved"}
+
+    def archive_route(self,route):
+        import json
+        from abenext_engage.live_artifact_crypto import seal,unseal
+        fields=("authorized","digest","account_sid","auth_token","calling_number","settings","public_origin")
+        original={k:route[k] for k in fields}
+        digest=original["digest"]
+        if not DIGEST.fullmatch(digest) or original["authorized"] is not True:raise Denied("Authorized route required")
+        raw=json.dumps(original,sort_keys=True,separators=(",",":")).encode()
+        with self.transaction() as db:
+            row=db.execute("SELECT payload FROM live_route_archive WHERE digest=?",(digest,)).fetchone()
+            if row:
+                if unseal(self.private,digest,"carrier_route",row[0])!=raw:raise Denied("Original route changed")
+            else:
+                db.execute("INSERT INTO live_route_archive VALUES(?,?)",(digest,seal(self.private,digest,"carrier_route",raw)))
+            # Keep original credentials only while an attempt needs reconciliation.
+            db.execute("DELETE FROM live_route_archive WHERE digest!=? AND digest NOT IN (SELECT digest FROM attempts WHERE state IN ('reserved','submitted','uncertain'))",(digest,))
+
+    def original_route(self,digest):
+        import json
+        from abenext_engage.live_artifact_crypto import unseal
+        if not isinstance(digest,str) or not DIGEST.fullmatch(digest):raise Denied("Invalid route digest")
+        with self.transaction() as db:
+            row=db.execute("SELECT payload FROM live_route_archive WHERE digest=?",(digest,)).fetchone()
+            if not row:raise Denied("Original route unavailable")
+            return json.loads(unseal(self.private,digest,"carrier_route",row[0]))
+
+    def active_calls(self):
+        with self.transaction() as db:
+            return [dict(row) for row in db.execute("""SELECT a.request,a.digest,a.direction,a.state,a.sid,a.created,
+                e.request IS NOT NULL AS end_requested FROM attempts a LEFT JOIN live_end_requests e ON e.request=a.request
+                WHERE a.state IN ('reserved','submitted','uncertain') ORDER BY a.created LIMIT 2""").fetchall()]
+
+    def request_end(self,request):
+        with self.transaction() as db:
+            row=db.execute("SELECT state,sid FROM attempts WHERE request=?",(request,)).fetchone()
+            if not row or not CALL_SID.fullmatch(row["sid"] or "") or row["state"] not in ("submitted","uncertain","terminal"):
+                raise Denied("Known bound call required")
+            db.execute("INSERT OR IGNORE INTO live_end_requests VALUES(?)",(request,))
+            return True
+
+    def end_requested(self,request):
+        with self.transaction() as db:
+            return db.execute("SELECT 1 FROM live_end_requests WHERE request=?",(request,)).fetchone() is not None
 
     def claim_dispatch(self,request,digest,number):
         """Exactly one provider submission claim, including timeout or crash."""

@@ -1,0 +1,32 @@
+"""Private subprocess bridge. Credentials are returned only on an internal pipe."""
+import argparse
+import contextlib
+import json
+import os
+import sys
+from pathlib import Path
+sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
+def main():
+    p=argparse.ArgumentParser()
+    p.add_argument("--sites",required=True,type=Path)
+    p.add_argument("--site",required=True)
+    a=p.parse_args()
+    if sys.stdout.isatty():raise RuntimeError("Internal pipe required")
+    from abenext_engage.live_runtime_policy import site_name
+    site_name(a.site)
+    sites=a.sites.resolve(strict=True)
+    if not (sites/a.site/"site_config.json").is_file():raise ValueError("Exact site required")
+    import frappe
+    with contextlib.redirect_stdout(sys.stderr):
+        os.chdir(sites)
+        frappe.init(site=a.site,sites_path=str(sites))
+        try:
+            frappe.connect()
+            frappe.set_user("Administrator")
+            from abenext_engage.live_route_source import authorized
+            result=authorized()
+        finally:frappe.destroy()
+    sys.stdout.write(json.dumps(result,separators=(",",":"),ensure_ascii=True))
+if __name__=="__main__":
+    try:main()
+    except BaseException:sys.exit(1)
