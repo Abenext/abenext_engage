@@ -244,3 +244,5 @@
 - v0.1.105: separate all/approved incoming and manual/approved outgoing number policies, blocked numbers, legacy restriction preservation, local Frappe Contact picker, duplicate reservation peer binding, media health diagnostics and version mismatch reporting, button states and activation blocker. Production activation remains denied; no provider calls or deployment. Regression tests added, execution pending.
 
 - v0.1.105 CI maintenance: run 114 Python 3.11 completed 299 tests with three missing-cryptography errors; added the same pinned cryptography dependency as the private runtime to CI. Added proposed approval digest binding complete number policies and saved revision with regression test, and documented owner-review entitlement proposal. Version unchanged. No central change or live activation. New CI result pending.
+
+- CI run 115: Python 3.14 ran 300 tests OK and JS syntax passed; voice playback Node test failed because mock DOM lacked dataset/setAttribute. Updated mock to match browser DOM and asserted button feedback; no runtime voice changes. Python 3.11 job cancelled by matrix failure; full CI rerun pending.
