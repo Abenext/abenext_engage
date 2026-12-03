@@ -1,0 +1,7 @@
+# Live telephone development — phase 1
+
+Owner requested development for an existing mixed-app site rather than a new test site. The production configuration draft is distinct from E1, which remains isolated. No public ingress or carrier write is introduced in this phase. No production data is sent. Twilio and Gemini encrypted credentials are reused, never returned. A saved route is not verified carrier access. One configuration per site, bound to selected agent, connection, model, voice, language and saved carrier identity. Draft is encrypted and versioned. The requested limits are NOT enforced by a live dispatcher because there is no live dispatcher yet.
+
+Next milestones: dedicated persistent loopback media service with signed/replay-protected ingress and route validation; durable call reservation and bounded concurrency, budget reconciliation and stop switch; explicit participant consent/disclosure; private recording/transcript access and enforced expiration; automatic review draft with human approval, no automatic external action. Accept each with owner-approved provider/account and real call evidence before enabling live dispatch. Existing licensing API v1 grants no Engage entitlement; obtain approved product entitlement contract before commercial activation. Do not reuse E1 by removing its site gate.
+
+Deployment follows platform quality standard: backup with files, exact committed source, targeted upgrade, no migrate on customer sites, no automatic calls. Keep dispatch disabled. Browser and v15/v16 acceptance and CI pending.

@@ -1,0 +1,96 @@
+"""Administrator-only production configuration. No external requests or dispatch."""
+import hashlib
+import json
+import frappe
+from abenext_engage.agent_api import require_admin
+from abenext_engage.common_voice_api import selected
+from abenext_engage.provider_credentials import private_dir,read_cipher,store_cipher,check_provider
+from abenext_engage.e1_policy import attempt_lock
+from abenext_engage.gemini_setup import protected_post
+from abenext_engage.live_phone_policy import validate,defaults,validate_route,readiness
+
+def path():
+    return private_dir()/"engage-live-phone-draft.enc"
+
+def route(agent):
+    from abenext_engage import twilio_setup_api,gemini_setup
+    from abenext_engage.twilio_setup_policy import masked
+    doc,settings=selected(agent)
+    connection=doc.get("provider_connection")
+    check_provider(connection)
+    validate_route(agent,connection,"Twilio",settings["ai_provider"])
+    twilio_setup_api.gate()
+    gemini_setup.gate()
+    carrier=twilio_setup_api.load(connection)
+    gemini_setup.load()
+    snapshot={"agent":agent,"connection":connection,"modified":str(doc.modified),
+              "model":settings["ai_model"],"voice":settings["ai_voice"],"language":doc.language,
+              "account_sid":carrier["sid"],"calling_number":carrier["calling_number"]}
+    fingerprint=hashlib.sha256(json.dumps(snapshot,sort_keys=True).encode()).hexdigest()
+    return fingerprint,{"provider":"Twilio","ai_provider":"Google Gemini","number":masked(carrier["calling_number"]),
+                        "model":snapshot["model"],"voice":snapshot["voice"],"language":snapshot["language"]}
+
+def load():
+    from frappe.utils.password import decrypt
+    try:
+        data=json.loads(decrypt(read_cipher(path())))
+    except FileNotFoundError:
+        return None
+    if not isinstance(data,dict) or set(data)!={"agent","route","settings","revision"}:
+        raise ValueError("Invalid saved configuration")
+    data["settings"]=validate(data["settings"])
+    return data
+
+def report(agent):
+    from abenext_engage.install_setup import runtime_health
+    try:
+        fingerprint,public=route(agent)
+    except Exception:
+        fingerprint,public=None,None
+    try:
+        saved=load()
+    except Exception:
+        return {"available":False,"live_enabled":False,"reason":"Saved configuration unreadable. Operator recovery required."}
+    match=bool(saved and fingerprint and saved["agent"]==agent and saved["route"]==fingerprint)
+    same=bool(saved and saved["agent"]==agent)
+    state=readiness(public is not None,runtime_health()["ready"],saved is not None,match)
+    return {"available":True,"route":public,"settings":saved["settings"] if same else defaults(),
+            "revision":saved["revision"] if saved else "",
+            "other_agent":bool(saved and not same),
+            "reason":"Configuration only. Live calling remains locked until production service, acceptance and entitlement are approved.",
+            **state}
+
+@frappe.whitelist(methods=["GET"])
+def status(agent):
+    require_admin()
+    return report(agent)
+
+@frappe.whitelist(methods=["POST"])
+def save(agent,settings,revision="",confirmation=None):
+    require_admin()
+    if not protected_post() or confirmation!="SAVE_LIVE_CONFIGURATION_DRAFT":
+        frappe.throw("Protected configuration authorization required",frappe.PermissionError)
+    try:
+        values=validate(settings)
+        from frappe.utils.password import encrypt
+        import secrets
+        with attempt_lock(private_dir()):
+            existing=load()
+            if (existing["revision"] if existing else "")!=revision:
+                raise ValueError("Configuration changed; reload before saving")
+            if existing and existing["agent"]!=agent:
+                raise ValueError("Existing route belongs to another agent")
+            fingerprint,public=route(agent)
+            # Never store provider secrets in this configuration.
+            if public is None:
+                raise ValueError("Saved route required")
+            item={"agent":agent,"route":fingerprint,"settings":values,"revision":secrets.token_hex(16)}
+            cipher=encrypt(json.dumps(item,separators=(",",":")))
+            if len(cipher)>4096:
+                raise ValueError("Configuration size limit")
+            store_cipher(path(),cipher)
+            if load()!=item:
+                raise ValueError("Configuration read-back failed")
+        return {"saved":True,**report(agent)}
+    except Exception:
+        return {"saved":False,"live_enabled":False,"reason":"Draft not confirmed. Check approved numbers, limits, route, transcript setting and revision. Reload before retrying."}
