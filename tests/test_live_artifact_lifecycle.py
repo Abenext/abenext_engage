@@ -12,7 +12,7 @@ class ArtifactLifecycleTests(unittest.TestCase):
             sid="CA"+"a"*32;req="in:"+sid;digest="b"*64
             l.reserve(req,digest,"incoming","+12025550101",s);l.bind(req,sid)
             l.advance_consent(req,sid,digest,1);l.advance_consent(req,sid,digest,2)
-            token=l.issue_media(req,sid,digest);l.claim_media(token,sid,digest)
+            token=l.issue_media(req,sid,digest,required_stage=2);l.claim_media(token,sid,digest)
             l.finish(req,sid,"completed")
             with self.assertRaises(Denied):
                 l.reserve("in:CA"+"c"*32,digest,"incoming","+12025550101",s)

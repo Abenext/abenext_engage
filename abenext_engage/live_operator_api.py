@@ -7,25 +7,31 @@ from abenext_engage.gemini_setup import protected_post
 from abenext_engage.live_phone_api import load,route
 from abenext_engage.e1_policy import attempt_lock
 from abenext_engage.live_phone_policy import permits,valid_number
+from abenext_engage.live_admission import stopped as private_stopped
 
 def stop_path():
     return private_dir()/"engage-live-stop"
 
 def stopped():
     # Any object at this exact path blocks future activation; no automatic resume.
-    return os.path.lexists(stop_path())
+    return private_stopped(private_dir())
 
 @frappe.whitelist(methods=["POST"])
 def stop(confirmation=None):
     require_admin()
     if not protected_post() or confirmation!="DISABLE_ENGAGE_LIVE_CALLING":
         frappe.throw("Protected stop authorization required",frappe.PermissionError)
-    with attempt_lock(private_dir()):
-        path=stop_path()
-        if not os.path.lexists(path):
-            fd=os.open(path,os.O_CREAT|os.O_EXCL|os.O_WRONLY|os.O_NOFOLLOW,0o600)
-            with os.fdopen(fd,"wb") as stream:
-                stream.write(b"stopped\n");stream.flush();os.fsync(stream.fileno())
+    # Do not wait on the shared credential/network-check lock to stop.
+    path=stop_path()
+    try:
+        fd=os.open(path,os.O_CREAT|os.O_EXCL|os.O_WRONLY|os.O_NOFOLLOW,0o600)
+        with os.fdopen(fd,"wb") as stream:
+            stream.write(b"stopped\n");stream.flush();os.fsync(stream.fileno())
+        directory=os.open(path.parent,os.O_RDONLY|os.O_DIRECTORY)
+        try:os.fsync(directory)
+        finally:os.close(directory)
+    except FileExistsError:
+        pass
     return {"stop_requested":True,"live_enabled":False,"active_call_termination_confirmed":False}
 
 @frappe.whitelist(methods=["POST"])
@@ -38,6 +44,7 @@ def outgoing_preflight(agent,number,revision,contact_permission=False,charges_co
         fingerprint,_=route(agent)
         if not saved or saved["agent"]!=agent or saved["revision"]!=revision or saved["route"]!=fingerprint:
             raise ValueError("Saved route changed")
+        if stopped():raise ValueError("Operator stop requested")
         if not permits(saved["settings"],"outgoing",number):
             raise ValueError("Destination not approved")
         if contact_permission is not True or charges_confirmed is not True:

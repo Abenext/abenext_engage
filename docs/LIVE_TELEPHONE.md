@@ -41,3 +41,7 @@ Separate Engage License form and authenticated grant API are in Central Server d
 ## Phase 10 — synthetic signed call lifecycle
 
 Durable consent stage is checked inside ticket issuance (stage 1 AI audio; stage 2 if artifacts requested), and ticket expiry cannot exceed consent expiry. Offline regression uses actual Twilio SDK signature computation, synthetic incoming/outgoing call identities, fake dispatch, one-use media claims, encrypted WAV storage, terminal status, fake summary and duplicate denial. This is not actual carrier/media relay acceptance or production route activation. Existing locked entrypoint is unchanged. Central review branch remains unmerged; approved route loader, independent terminal reconciliation, active stop and authorized real provider calls remain required.
+
+## Phase 11 — admission and stop building blocks
+
+Admission requires a trusted internal snapshot loader, independent owner acceptance, fresh signed grant of at most five minutes, exact site/route/settings and unchanged snapshot. It has no default grant or production loader. Stop flag immediately blocks new webhook/media admissions and cancels local relay on polling; carrier termination and terminal reconciliation are NOT confirmed by audio cancellation. Locked service entrypoint unchanged. Do not enable production until approved central implementation and real acceptance, independent terminal reconciliation, verified runtime loader, key custody and carrier stop are complete.

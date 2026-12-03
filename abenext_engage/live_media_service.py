@@ -98,7 +98,7 @@ def live_setup(route):
         config["setup"].pop("outputAudioTranscription",None)
     return config
 
-def create_app(ledger,load_authorized_route,validator_factory,connect_ai,summary_provider=None):
+def create_app(ledger,load_authorized_route,validator_factory,connect_ai,summary_provider=None,*,stop_check=None):
     """Persistent ASGI app with injectable dependencies; no implicit live enablement.
 
     load_authorized_route must check live entitlement, operator stop switch,
@@ -113,6 +113,8 @@ def create_app(ledger,load_authorized_route,validator_factory,connect_ai,summary
     from abenext_engage.live_call_flow import CallFlow,INCOMING,CONSENT,ARTIFACTS,STATUS
     from abenext_engage.call_artifacts import Tracks
     from abenext_engage.live_artifact_worker import finalize_media,summary_tick
+    from abenext_engage.live_admission import stopped,guarded_relay
+    stop_check=stop_check if stop_check is not None else lambda: stopped(ledger.private)
     flow=CallFlow(ledger,load_authorized_route,validator_factory)
 
     async def form(request):
@@ -129,6 +131,8 @@ def create_app(ledger,load_authorized_route,validator_factory,connect_ai,summary
         try:
             raw,sig=await form(request)
             path=request.url.path
+            if path!=STATUS and stop_check():
+                raise PermissionError("Operator stop requested")
             if path==STATUS:
                 await flow.terminal(raw,sig)
                 return PlainTextResponse("OK")
@@ -144,7 +148,7 @@ def create_app(ledger,load_authorized_route,validator_factory,connect_ai,summary
                 try:
                     if ledger.path.exists():
                         await asyncio.to_thread(ledger.purge_expired)
-                    if summary_provider is not None:
+                    if summary_provider is not None and not stop_check():
                         await summary_tick(ledger,load_authorized_route,summary_provider)
                 except Exception:
                     pass
@@ -165,6 +169,7 @@ def create_app(ledger,load_authorized_route,validator_factory,connect_ai,summary
         options=None
         relay_ok=False
         try:
+            if stop_check():raise PermissionError("Operator stop requested")
             route=await asyncio.wait_for(load_authorized_route(),5)
             if route.get("authorized") is not True or ws.url.query:
                 raise ValueError("Live route unavailable")
@@ -191,11 +196,13 @@ def create_app(ledger,load_authorized_route,validator_factory,connect_ai,summary
                 raise ValueError("Route changed during handshake")
             request=await asyncio.to_thread(ledger.claim_media,token,sid,route["digest"])
             bridge=Bridge(stream,tracks=Tracks(options["recording"]),retain_transcript=options["transcript"])
-            async with asyncio.timeout(options["max_seconds"]):
+            async def run_relay():
                 async with connect_ai(current) as ai:
                     await relay(ws,ai,bridge,config,seconds=options["max_seconds"],
                                 greet=options["automatic_greeting"],
                                 greeting_prompt="Speak the saved greeting briefly, identify yourself as AI, then listen.")
+            async with asyncio.timeout(options["max_seconds"]):
+                await guarded_relay(run_relay,stop_check)
             relay_ok=True
             # Never treat a media stop as a terminal carrier status.
         except Exception:

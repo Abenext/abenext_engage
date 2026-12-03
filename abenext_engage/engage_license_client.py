@@ -41,6 +41,9 @@ def accept_response(data,key,site,digest,settings,*,now=None):
     if set(reply)!={"ok","grant","signature"} or reply["ok"] is not True:
         raise ValueError("Grant refused")
     grant=verify_grant(reply["grant"],decode(reply["signature"],64),decode(key,32),site,digest,now=now)
+    import datetime as dt
+    if dt.datetime.fromisoformat(grant["expires"])-dt.datetime.fromisoformat(grant["not_before"])>dt.timedelta(minutes=5):
+        raise ValueError("Short-lived central grant required")
     check_settings(grant,settings)
     return grant
 
