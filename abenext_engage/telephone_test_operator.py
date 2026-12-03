@@ -10,6 +10,47 @@ from abenext_engage.telephone_test_policy import validate
 from abenext_engage.provider_credentials import private_dir
 from abenext_engage.e1_policy import attempt_lock
 from abenext_engage.live_authorization_policy import canonical
+from abenext_engage.telephone_test_job_policy import root,exclusive,available,verify
+
+def snapshot(agent):
+    c,a=route(agent)
+    return c,a,hashlib.sha256(canonical({"agent":agent,"carrier":c,"ai":a})).hexdigest()
+
+def enabled():
+    flag=frappe.conf.get("abenext_engage_telephone_test_enabled")
+    return type(flag) is int and flag==1
+
+def arm(agent,number,direction="outgoing",seconds=60,greeting=True,confirmation=None):
+    """Local CLI only; encrypted exact plan and 15-minute one-shot permission."""
+    require_admin()
+    if not enabled() or confirmation!="AUTHORIZE_ONE_TEST_WITH_CHARGES_AND_ENGLISH_CONSENT":raise PermissionError("Explicit operator test approval required")
+    from abenext_engage.live_admission import stopped
+    from abenext_engage.provider_credentials import store_cipher
+    from frappe.utils.password import encrypt
+    import time
+    private=private_dir()
+    with attempt_lock(private):
+        if stopped(private):raise PermissionError("Operator stop active")
+        p=root(private,True)
+        if not available(p):raise PermissionError("Prior test must be reconciled")
+        c,a,digest=snapshot(agent)
+        plan=validate({"number":number,"direction":direction,"seconds":seconds,"greeting":greeting,"recording":False,"transcript":False,"summary":False,"artifact_consent":False},c["calling_number"])
+        store_cipher(p/"approval.enc",encrypt(json.dumps({"agent":agent,"plan":plan,"fingerprint":digest,"expires":time.time()+900},separators=(",",":"))))
+    return {"armed":True,"direction":direction,"seconds":seconds,"live_enabled":False}
+
+def approval(p):
+    from frappe.utils.password import decrypt
+    from abenext_engage.provider_credentials import read_cipher
+    return json.loads(decrypt(read_cipher(p/"approval.enc")))
+
+def execute(private,site,payload):
+    script=Path(frappe.get_app_path("abenext_engage")).parent/"media/telephone_test_run.py"
+    args=[str(private/"engage-e1-venv/bin/python"),str(script),"--private",str(private),"--site",site,"--run-authorized-test"]
+    try:
+        return json.loads(subprocess.check_output(args,input=json.dumps(payload),text=True,stderr=subprocess.DEVNULL,timeout=360))
+    except Exception:
+        return {"error":"Test result not confirmed; review carrier before any further call.","live_enabled":False}
+
 
 def agents():
     require_admin()
@@ -17,7 +58,7 @@ def agents():
 
 def run(agent,number,confirmation=None,seconds=60,mode="probe"):
     require_admin()
-    if mode not in ("probe","call") or confirmation!=("AUTHORIZE_ONE_OUTBOUND_TEST_WITH_CHARGES_AND_ENGLISH_CONSENT" if mode=="call" else "CHECK_TEST_PROXY_AND_PROVIDER"):
+    if mode!="probe" or confirmation!=("AUTHORIZE_ONE_OUTBOUND_TEST_WITH_CHARGES_AND_ENGLISH_CONSENT" if mode=="call" else "CHECK_TEST_PROXY_AND_PROVIDER"):
         raise PermissionError("Explicit operator confirmation required")
     flag=frappe.conf.get("abenext_engage_telephone_test_enabled")
     if type(flag) is not int or flag!=1:

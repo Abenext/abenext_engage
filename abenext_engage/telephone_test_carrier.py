@@ -13,7 +13,9 @@ from abenext_engage.telephone_paths import TEST
 from abenext_engage.live_media_service import origin
 
 class Carrier:
-    def __init__(self,credentials,number,public_origin,seconds,*,opener=None):
+    def __init__(self,credentials,number,public_origin,seconds,*,direction="outgoing",opener=None):
+        if direction not in ("incoming","outgoing"):raise ValueError("Exact direction required")
+        self.direction=direction
         self.c=validate(credentials["sid"],credentials["token"],credentials["calling_number"])
         if not valid_number(number) or number==self.c["calling_number"] or type(seconds) is not int or not 30<=seconds<=60:
             raise ValueError("Exact bounded test recipient required")
@@ -37,14 +39,15 @@ class Carrier:
     def identity(self,row,sid=None):
         if (not isinstance(row,dict) or not CALL_SID.fullmatch(str(row.get("sid","")))
                 or (sid is not None and row["sid"]!=sid) or row.get("account_sid")!=self.c["sid"]
-                or row.get("from")!=self.c["calling_number"] or row.get("to")!=self.number
-                or row.get("direction")!="outbound-api"):
+                or row.get("from")!=(self.c["calling_number"] if self.direction=="outgoing" else self.number)
+                or row.get("to")!=(self.number if self.direction=="outgoing" else self.c["calling_number"])
+                or row.get("direction")!=("outbound-api" if self.direction=="outgoing" else "inbound")):
             raise ValueError("Carrier identity unconfirmed")
         return row
     async def create(self,**kw):
         expected={"to":self.number,"from_":self.c["calling_number"],"timeout":20,"time_limit":self.seconds,
             "record":False,"status_callback":self.origin+TEST.status,"status_callback_method":"POST","status_callback_event":["completed"]}
-        if self.submitted or set(kw)!=set(expected)|{"twiml"} or any(kw[k]!=v for k,v in expected.items()):
+        if self.direction!="outgoing" or self.submitted or set(kw)!=set(expected)|{"twiml"} or any(kw[k]!=v for k,v in expected.items()):
             raise PermissionError("Unexpected or duplicate call request")
         from xml.etree.ElementTree import fromstring
         xml=fromstring(kw["twiml"])
@@ -56,6 +59,17 @@ class Carrier:
             "StatusCallback":self.origin+TEST.status,"StatusCallbackMethod":"POST","StatusCallbackEvent":"completed"}
         row=await asyncio.to_thread(self.request,".json",form)
         return self.identity(row)["sid"]
+    def inbound_route(self):
+        url="https://api.twilio.com/2010-04-01/Accounts/"+self.c["sid"]+"/IncomingPhoneNumbers.json?"+urlencode({"PhoneNumber":self.c["calling_number"],"PageSize":20})
+        headers={"Authorization":"Basic "+base64.b64encode((self.c["sid"]+":"+self.c["token"]).encode("ascii")).decode("ascii"),"Accept":"application/json","Accept-Encoding":"identity"}
+        with self.opener.open(urllib.request.Request(url,headers=headers),timeout=8) as response:
+            raw=response.read(262145)
+            if response.status!=200 or len(raw)>262144:raise ValueError("Number routing unconfirmed")
+        rows=json.loads(raw)["incoming_phone_numbers"]
+        matches=[r for r in rows if r.get("account_sid")==self.c["sid"] and r.get("phone_number")==self.c["calling_number"]]
+        if len(matches)!=1:raise ValueError("Exact test number required")
+        r=matches[0]
+        return r.get("voice_url")==self.origin+TEST.incoming and r.get("voice_method")=="POST" and not r.get("voice_application_sid") and not r.get("trunk_sid")
     async def fetch(self,sid):
         if not isinstance(sid,str) or not CALL_SID.fullmatch(sid):raise ValueError("Exact call SID required")
         return self.identity(await asyncio.to_thread(self.request,"/"+sid+".json"),sid)

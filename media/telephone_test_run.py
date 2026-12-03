@@ -43,7 +43,7 @@ async def launch(private,site,data,run_call):
     if private.name!="private" or private.parent.name!=site or private.is_symlink():
         raise ValueError("Exact site-private directory required")
     c=data["carrier"];a=data["ai"];p=data["plan"]
-    if p["direction"]!="outgoing":raise ValueError("First acceptance is outbound only")
+    if p["direction"] not in ("incoming","outgoing"):raise ValueError("Exact direction required")
     setup(a["model"],a["voice"],a["language"])
     origin="https://"+site
     validator=RequestValidator(c["token"])
@@ -60,13 +60,13 @@ async def launch(private,site,data,run_call):
     server=uvicorn.Server(uvicorn.Config(runtime.app,host="127.0.0.1",port=PORT,proxy_headers=False,access_log=False,log_level="critical",ws_max_size=65536,timeout_graceful_shutdown=5))
     task=asyncio.create_task(server.serve())
     result={"proxy_verified":False,"provider_ready":False,"call_submitted":False,"carrier_termination_confirmed":False,"live_enabled":False}
-    adapter=Carrier(c,p["number"],origin,p["seconds"])
+    adapter=Carrier(c,p["number"],origin,p["seconds"],direction=p["direction"])
     request="out:"+secrets.token_hex(16)
     sid=None
     def row():
         if not runtime.ledger.path.exists():return None
         with runtime.ledger.transaction() as db:
-            found=db.execute("SELECT sid,state,terminal FROM attempts WHERE request=?",(request,)).fetchone()
+            found=db.execute("SELECT request,sid,state,terminal,created FROM attempts WHERE digest=?",(runtime._route["digest"],)).fetchone()
             return dict(found) if found else None
     async def finish(status):
         if status in TERMINAL and sid:
@@ -82,16 +82,30 @@ async def launch(private,site,data,run_call):
         checks=await check({"carrier":c,"ai":a})
         result["provider_checks"]=checks
         result["provider_ready"]=all(checks.values())
-        if not result["provider_ready"] or not run_call:return result
+        if not result["provider_ready"]:return result
+        if p["direction"]=="incoming":
+            result["inbound_route_verified"]=await asyncio.to_thread(adapter.inbound_route)
+            if not result["inbound_route_verified"]:return result
+        if not run_call:return result
         if server.should_exit or runtime.is_stopped():raise PermissionError("Test stopped")
-        attempt=await runtime.outgoing(request[4:],adapter.create)
-        result["call_submitted"]=attempt.get("submitted") is True
+        if p["direction"]=="outgoing":
+            attempt=await runtime.outgoing(request[4:],adapter.create)
+            result["call_submitted"]=attempt.get("submitted") is True
+        else:
+            result["waiting_for_incoming"]=True
+            wait_until=time.monotonic()+90
+            while time.monotonic()<wait_until and not runtime.is_stopped() and not server.should_exit:
+                stored=row()
+                if stored and stored["sid"] and stored["state"]!="reserved":break
+                await asyncio.sleep(.25)
         stored=row()
+        if stored:request=stored["request"]
         sid=stored["sid"] if stored else None
+        if p["direction"]=="incoming":result["incoming_received"]=bool(sid)
         if not sid:
-            result["uncertain"]=True
+            result["uncertain"]=(runtime.ledger.private/"attempt.reserved").exists()
             return result
-        deadline=time.monotonic()+p["seconds"]+30
+        deadline=time.monotonic()+p["seconds"]+(30 if p["direction"]=="outgoing" else 0)
         while time.monotonic()<deadline and not runtime.is_stopped() and not server.should_exit:
             state=await adapter.fetch(sid)
             if state.get("status") in TERMINAL:
@@ -104,6 +118,9 @@ async def launch(private,site,data,run_call):
     finally:
         if run_call and (runtime.ledger.private/"attempt.reserved").exists():
             runtime.stop()
+            if not sid:
+                stored=row()
+                if stored:request=stored["request"];sid=stored["sid"]
             if sid and not result["carrier_termination_confirmed"]:
                 try:
                     state=await adapter.hangup(sid)
