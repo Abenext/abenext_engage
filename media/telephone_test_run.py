@@ -49,10 +49,12 @@ async def launch(private,site,data,run_call):
     validator=RequestValidator(c["token"])
     route={"public_origin":origin,"account_sid":c["sid"],"calling_number":c["calling_number"],
            "model":a["model"],"voice":a["voice"],"language":a["language"]}
-    approval={"confirmation":"AUTHORIZE_ONE_FICTIONAL_TELEPHONE_TEST","expires":time.time()+290,"route_fingerprint":data["fingerprint"]}
+    expiry=min(time.time()+290,data["expires"]) if run_call else time.time()+290
+    approval={"confirmation":"AUTHORIZE_ONE_FICTIONAL_TELEPHONE_TEST","expires":expiry,"route_fingerprint":data["fingerprint"]}
     runtime=TestRuntime(private,route,p,approval,lambda r:validator,lambda r:connection(a["key"]))
     if runtime.is_stopped() or (runtime.ledger.private/"attempt.reserved").exists():
         raise PermissionError("Test stopped or previous attempt needs reconciliation")
+    runtime.admission_open=False
     nonce=secrets.token_hex(32)
     async def health(request):
         return PlainTextResponse(nonce,headers={"Cache-Control":"no-store"})
@@ -88,6 +90,9 @@ async def launch(private,site,data,run_call):
             if not result["inbound_route_verified"]:return result
         if not run_call:return result
         if server.should_exit or runtime.is_stopped():raise PermissionError("Test stopped")
+        from abenext_engage.telephone_test_job_policy import exclusive
+        exclusive(runtime.ledger.private/"ready.json",{"direction":p["direction"],"expires":runtime.expiry})
+        runtime.admission_open=True
         if p["direction"]=="outgoing":
             attempt=await runtime.outgoing(request[4:],adapter.create)
             result["call_submitted"]=attempt.get("submitted") is True
@@ -116,6 +121,7 @@ async def launch(private,site,data,run_call):
         result["error"]="Test not confirmed; inspect provider and protected attempt history."
         return result
     finally:
+        runtime.admission_open=False
         if run_call and (runtime.ledger.private/"attempt.reserved").exists():
             runtime.stop()
             if not sid:
@@ -135,6 +141,9 @@ async def launch(private,site,data,run_call):
                 except Exception:pass
         server.should_exit=True
         await asyncio.gather(task,return_exceptions=True)
+        if run_call and runtime.ledger.path.exists():
+            try:result["history"]=runtime.ledger.history()
+            except Exception:pass
 
 def main():
     p=argparse.ArgumentParser()

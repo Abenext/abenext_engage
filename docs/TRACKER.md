@@ -262,3 +262,5 @@
 - CI #122 passed. Added fixed-origin outbound carrier create/read/hangup adapter with exact call identity and no retry, operator-only foreground CLI launcher, separate loopback port 18766, HTTPS challenge and unsigned callback rejection checks, provider preflight and bounded cleanup. Initial test English consent prompt independent from saved Urdu agent conversation; no artifacts. GUI dispatch remains locked, no nginx or site changes, no real calls. New CI pending.
 
 - v0.1.109: operator CLI arm, encrypted exact plan, one durable GUI job, worker revalidation, incoming/outgoing runner, matching carrier identity, incoming read-only dedicated webhook verification, GUI start/stop/history and exact nginx snippet generator. Initial tests audio only, no automatic retry or route writes. Actual server deployment and real call evidence pending. CI pending.
+
+- v0.1.109 follow-up: close all test admission during provider/proxy probe, enforce original authorization expiry, show incoming-ready status after checks, correct browser E.164 regex, preserve completed terminal attempts via explicit archive utility. New CI pending; no external calls or server edits.

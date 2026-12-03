@@ -58,7 +58,7 @@ def agents():
 
 def run(agent,number,confirmation=None,seconds=60,mode="probe"):
     require_admin()
-    if mode!="probe" or confirmation!=("AUTHORIZE_ONE_OUTBOUND_TEST_WITH_CHARGES_AND_ENGLISH_CONSENT" if mode=="call" else "CHECK_TEST_PROXY_AND_PROVIDER"):
+    if mode!="probe" or confirmation!="CHECK_TEST_PROXY_AND_PROVIDER":
         raise PermissionError("Explicit operator confirmation required")
     flag=frappe.conf.get("abenext_engage_telephone_test_enabled")
     if type(flag) is not int or flag!=1:
@@ -72,9 +72,33 @@ def run(agent,number,confirmation=None,seconds=60,mode="probe"):
         payload={"carrier":c,"ai":a,"plan":plan,"fingerprint":hashlib.sha256(canonical({"agent":agent,"carrier":c,"ai":a})).hexdigest()}
         script=Path(frappe.get_app_path("abenext_engage")).parent/"media/telephone_test_run.py"
         args=[str(private/"engage-e1-venv/bin/python"),str(script),"--private",str(private),"--site",str(frappe.local.site)]
-        if mode=="call":args.append("--run-authorized-test")
         try:
             raw=subprocess.check_output(args,input=json.dumps(payload),text=True,stderr=subprocess.DEVNULL,timeout=360)
             return json.loads(raw)
         except Exception:
             return {"error":"Test result not confirmed; review carrier and attempt history before any further call.","live_enabled":False}
+
+def archive_completed(confirmation=None):
+    """Archive only a finished, independently reconciled test; never clear uncertainty."""
+    require_admin()
+    if confirmation!="ARCHIVE_RECONCILED_TELEPHONE_TEST":raise PermissionError("Explicit review required")
+    from abenext_engage.provider_credentials import read_cipher
+    from abenext_engage.live_call_ledger import Ledger,TERMINAL
+    import os
+    import secrets
+    private=private_dir()
+    with attempt_lock(private):
+        p=root(private)
+        result=json.loads(read_cipher(p/"result.json"))
+        if result.get("uncertain") or result.get("carrier_termination_confirmed") is not True:
+            raise PermissionError("Carrier outcome needs separate reconciliation")
+        ledger=Ledger(p)
+        rows=ledger.history()
+        if len(rows)!=1 or rows[0]["state"]!="terminal" or rows[0]["terminal"] not in TERMINAL:
+            raise PermissionError("Terminal attempt evidence required")
+        name="engage-telephone-test-archive-"+secrets.token_hex(12)
+        os.rename(p,private/name)
+        fd=os.open(private,os.O_DIRECTORY|os.O_RDONLY)
+        try:os.fsync(fd)
+        finally:os.close(fd)
+    return {"archived":True,"live_enabled":False}

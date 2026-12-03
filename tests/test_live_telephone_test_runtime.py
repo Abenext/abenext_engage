@@ -58,3 +58,13 @@ class TestRuntimeTests(unittest.IsolatedAsyncioTestCase):
         self.assertFalse(rt.stop()["carrier_termination_confirmed"])
         with self.assertRaises(PermissionError):await rt.outgoing("d"*32,create)
         self.assertEqual(len(calls),1)
+
+    async def test_probe_admission_closed(self):
+        rt=self.runtime()
+        rt.admission_open=False
+        with self.assertRaises(PermissionError):
+            await rt.flow.incoming(*self.signed(TEST.incoming,self.form))
+        self.assertFalse((rt.ledger.private/"attempt.reserved").exists())
+        rt.admission_open=True
+        await rt.flow.incoming(*self.signed(TEST.incoming,self.form))
+        self.assertTrue((rt.ledger.private/"attempt.reserved").exists())

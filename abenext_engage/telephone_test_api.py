@@ -64,14 +64,17 @@ def public_state():
     from abenext_engage.telephone_test_operator import approval,enabled
     from abenext_engage.live_admission import stopped
     from abenext_engage.live_call_ledger import Ledger
-    result={"armed":False,"running_or_queued":False,"stop_requested":False,"history":[],"live_enabled":False}
+    result={"armed":False,"running_or_queued":False,"waiting_for_incoming":False,"stop_requested":False,"history":[],"live_enabled":False}
     try:
         p=root(private_dir())
         result["stop_requested"]=stopped(private_dir()) or os.path.lexists(p/"stop")
         result["running_or_queued"]=os.path.lexists(p/"job.reserved") and not os.path.lexists(p/"result.json")
+        if result["running_or_queued"] and not result["stop_requested"] and (p/"ready.json").is_file():
+            ready=json.loads(read_cipher(p/"ready.json"))
+            result["waiting_for_incoming"]=ready.get("direction")=="incoming" and time.time()<ready.get("expires",0) and not os.path.lexists(p/"attempt.reserved")
         if (p/"result.json").is_file():
             # Result contains only bounded status and technical metrics.
-            result["result"]=json.loads((p/"result.json").read_text())
+            result["result"]=json.loads(read_cipher(p/"result.json"))
         ledger=Ledger(p)
         if ledger.path.exists():result["history"]=ledger.history()
         a=approval(p)
@@ -118,17 +121,18 @@ def run_queued(agent):
     with attempt_lock(private):
         p=root(private)
         job=json.loads(read_cipher(p/"job.reserved"))
-        if job.get("agent")!=agent or not time.time()<job.get("expires",0):raise PermissionError("Queue authorization expired")
+        if job.get("agent")!=agent:raise PermissionError("Queue authorization mismatch")
         exclusive(p/"worker.started",{"started":time.time()})
         result={"error":"Test authorization not confirmed","live_enabled":False}
         try:
             import os
+            if not time.time()<job.get("expires",0):raise PermissionError("Queue authorization expired")
             if not enabled() or stopped(private) or os.path.lexists(p/"stop"):raise PermissionError("Test stopped")
             arm=approval(p)
             c,a,digest=snapshot(agent)
             plan=validate(arm["plan"],c["calling_number"])
             verify(arm,agent,plan,digest)
-            result=execute(private,str(frappe.local.site),{"carrier":c,"ai":a,"plan":plan,"fingerprint":digest})
+            result=execute(private,str(frappe.local.site),{"carrier":c,"ai":a,"plan":plan,"fingerprint":digest,"expires":arm["expires"]})
         finally:
             exclusive(p/"result.json",result)
         return {"finished":True,"live_enabled":False}

@@ -60,6 +60,7 @@ class TestRuntime:
         config.update(incoming=p["direction"]=="incoming",outgoing=p["direction"]=="outgoing",
                       incoming_mode="approved",outgoing_mode="approved",allowed_numbers=[p["number"]],
                       daily_calls=1,max_seconds=p["seconds"],automatic_greeting=p["greeting"])
+        self.admission_open=True
         self.plan=p
         self.expiry=expiry
         self.clock=clock
@@ -75,12 +76,12 @@ class TestRuntime:
         self.ledger=SingleAttemptLedger(root)
         self.flow=CallFlow(self.ledger,self.current,validator_factory,paths=TEST,load_terminal_route=self.terminal_route)
         self.app=create_app(self.ledger,self.current,validator_factory,connect_ai,paths=TEST,
-                            stop_check=self.is_stopped,load_terminal_route=self.terminal_route)
+                            stop_check=lambda: not self.admission_open or self.is_stopped(),load_terminal_route=self.terminal_route)
     def is_stopped(self):
         return stopped(self.private) or os.path.lexists(self.ledger.private/"stop") or self.clock()>=self.expiry
     async def current(self):
-        if self.is_stopped():
-            raise PermissionError("Test expired or stopped")
+        if not self.admission_open or self.is_stopped():
+            raise PermissionError("Test not admitted, expired or stopped")
         return copy.deepcopy(self._route)
     async def terminal_route(self):
         # Exact original immutable route, only for signed terminal callback.
