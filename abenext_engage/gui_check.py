@@ -5,8 +5,8 @@ from abenext_engage.e2_api import require_admin
 from abenext_engage.release_check import verify
 from abenext_engage.install_setup import runtime_health,status
 
-CONTROLS=("studio-agent","turn-start","turn-stop","turn-rtp-test","telephone-wizard-check","telephone-wizard-in","telephone-wizard-out","telephone-wizard-consent","telephone-wizard-artifacts","gui-check-run","live-phone-check","live-phone-save","live-phone-outgoing","live-phone-incoming_mode","live-phone-outgoing_mode","live-outgoing-contacts","live-outgoing-preflight")
-ASSETS=("engage.css","voice_turn.js","telephone_wizard.js","gui_check.js","live_phone.js","live_operator.js")
+CONTROLS=("studio-agent","turn-start","turn-stop","turn-rtp-test","telephone-wizard-check","telephone-wizard-in","telephone-wizard-out","telephone-wizard-consent","telephone-wizard-artifacts","gui-check-run","live-phone-check","live-phone-save","live-phone-outgoing","live-phone-incoming_mode","live-phone-outgoing_mode","live-outgoing-contacts","live-outgoing-preflight","live-license-check","live-license-save","live-license-verify")
+ASSETS=("engage.css","voice_turn.js","telephone_wizard.js","gui_check.js","live_phone.js","live_operator.js","live_license.js")
 
 @frappe.whitelist(methods=["GET"])
 def server_check():

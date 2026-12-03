@@ -33,3 +33,7 @@ New drafts default to all valid E.164 incoming numbers and manual outgoing selec
 ## Phase 8 — release verification and proposed licensing handoff
 
 CI run 114 on Python 3.11 ran 299 tests, failing three due to missing cryptography on the runner; existing private runtime dependency is now included in CI. See ENGAGE_ENTITLEMENT_PROPOSAL.md for the explicit unapproved contract, route digest binding and acceptance gates. No issuer or active route loader. Existing production installation remains locked.
+
+## Phase 9 — proposed central grant exchange
+
+Separate Engage License form and authenticated grant API are in Central Server draft PR #2. Client operator must provision trusted HTTPS origin and public key via local site config (abenext_engage_central_origin, abenext_engage_central_public_key); grant check requires explicit integer flag abenext_engage_grant_check_enabled=1 after owner approval and server acceptance. GUI encrypts dedicated credentials bound to central origin/key. Route digest changes with saved revision, settings and carrier/Gemini credential ciphertext revisions. Only site and digest sent to central; no provider credentials or call content. Signed grant and local readiness check do not activate calling, persist a grant or establish provider acceptance. No automatic dial; active route loader, renewal/revocation, carrier reconciliation, consent voice, rate-limit/audit and actual calls remain open. Do not deploy draft server branch without review and acceptance.
