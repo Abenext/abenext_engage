@@ -42,3 +42,18 @@ def check_settings(grant,settings):
     if any(options[k] for k in ("recording","transcript","automatic_summary")) and grant["artifacts"] is not True:
         raise ValueError("Artifacts not entitled")
     return True
+
+def approval_digest(site,provider_fingerprint,revision,settings):
+    """Bind the proposed entitlement to the complete saved configuration.
+    This is not itself a grant or a verified provider fingerprint.
+    """
+    import hashlib
+    from abenext_engage.live_runtime_policy import site_name
+    from abenext_engage.live_phone_policy import validate
+    site_name(site)
+    if not isinstance(provider_fingerprint,str) or not re.fullmatch(r"[0-9a-f]{64}",provider_fingerprint):
+        raise ValueError("Exact provider route fingerprint required")
+    if not isinstance(revision,str) or not re.fullmatch(r"[0-9a-f]{32}",revision):
+        raise ValueError("Exact saved revision required")
+    return hashlib.sha256(canonical({"product":"abenext_engage","site":site,
+        "provider_fingerprint":provider_fingerprint,"revision":revision,"settings":validate(settings)})).hexdigest()

@@ -22,3 +22,14 @@ class AuthorizationTests(unittest.TestCase):
         self.assertTrue(check_settings(grant,s))
         s["outgoing"]=True
         with self.assertRaises(ValueError):check_settings(grant,s)
+
+    def test_approval_digest_binds_number_policy_and_revision(self):
+        from abenext_engage.live_authorization_policy import approval_digest
+        s=defaults()
+        s.update(incoming=True,incoming_mode="approved",allowed_numbers=["+12025550101"])
+        original=approval_digest("example.invalid","a"*64,"b"*32,s)
+        self.assertNotEqual(original,approval_digest("example.invalid","a"*64,"b"*32,{**s,"incoming_mode":"all"}))
+        self.assertNotEqual(original,approval_digest("example.invalid","a"*64,"b"*32,{**s,"blocked_numbers":["+12025550102"]}))
+        self.assertNotEqual(original,approval_digest("example.invalid","a"*64,"c"*32,s))
+        self.assertNotEqual(original,approval_digest("other.invalid","a"*64,"b"*32,s))
+        self.assertEqual(original,approval_digest("example.invalid","a"*64,"b"*32,dict(reversed(list(s.items())))))

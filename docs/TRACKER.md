@@ -242,3 +242,5 @@
 - v0.1.104 test-only maintenance: corrected extra quote after synthetic Twilio account SID expression in test_live_webhook_policy.py, which prevented unittest discovery on Python 3.12. No runtime, version or activation changes. Re-run verify_live_install.py on existing installation; artifact key initialization follows passing tests.
 
 - v0.1.105: separate all/approved incoming and manual/approved outgoing number policies, blocked numbers, legacy restriction preservation, local Frappe Contact picker, duplicate reservation peer binding, media health diagnostics and version mismatch reporting, button states and activation blocker. Production activation remains denied; no provider calls or deployment. Regression tests added, execution pending.
+
+- v0.1.105 CI maintenance: run 114 Python 3.11 completed 299 tests with three missing-cryptography errors; added the same pinned cryptography dependency as the private runtime to CI. Added proposed approval digest binding complete number policies and saved revision with regression test, and documented owner-review entitlement proposal. Version unchanged. No central change or live activation. New CI result pending.
