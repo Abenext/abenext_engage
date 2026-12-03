@@ -6,6 +6,9 @@ and authorize a route, obtain consent, and verify entitlement before using this 
 """
 import datetime as dt
 import hmac
+import hashlib
+import secrets
+import time
 import os
 import re
 import sqlite3
@@ -60,6 +63,10 @@ class Ledger:
                 direction TEXT NOT NULL, state TEXT NOT NULL, sid TEXT UNIQUE,
                 terminal TEXT, created TEXT NOT NULL)""")
             db.execute("CREATE INDEX IF NOT EXISTS attempts_day ON attempts(day)")
+            db.execute("""CREATE TABLE IF NOT EXISTS media_tickets(
+                request TEXT PRIMARY KEY REFERENCES attempts(request),
+                token_hash TEXT UNIQUE NOT NULL, expires REAL NOT NULL,
+                claimed INTEGER NOT NULL DEFAULT 0)""")
             yield db
             db.commit()
         except BaseException:
@@ -129,3 +136,33 @@ class Ledger:
                 raise Denied("Carrier submission not confirmed")
             db.execute("UPDATE attempts SET state='terminal',terminal=? WHERE request=?",(status,request))
             return True
+
+    def issue_media(self,request,sid,digest,*,now=None):
+        """Only a trusted consent handler may request this one-use ticket."""
+        now=time.time() if now is None else now
+        if not isinstance(digest,str) or not DIGEST.fullmatch(digest):
+            raise Denied("Invalid route digest")
+        token=secrets.token_hex(32)
+        with self.transaction() as db:
+            row=db.execute("SELECT state,sid,digest FROM attempts WHERE request=?",(request,)).fetchone()
+            if not row or row["state"]!="submitted" or row["sid"]!=sid or not hmac.compare_digest(row["digest"],digest):
+                raise Denied("Media reservation mismatch")
+            if db.execute("SELECT 1 FROM media_tickets WHERE request=?",(request,)).fetchone():
+                raise Denied("Media ticket already issued")
+            db.execute("INSERT INTO media_tickets(request,token_hash,expires) VALUES(?,?,?)",
+                       (request,hashlib.sha256(token.encode("ascii")).hexdigest(),now+60))
+        return token
+
+    def claim_media(self,token,sid,digest,*,now=None):
+        now=time.time() if now is None else now
+        if not isinstance(token,str) or not DIGEST.fullmatch(token) or not isinstance(digest,str) or not DIGEST.fullmatch(digest):
+            raise Denied("Invalid media identity")
+        hashed=hashlib.sha256(token.encode("ascii")).hexdigest()
+        with self.transaction() as db:
+            row=db.execute("""SELECT t.request,t.expires,t.claimed,a.sid,a.digest,a.state
+                FROM media_tickets t JOIN attempts a ON a.request=t.request WHERE t.token_hash=?""",(hashed,)).fetchone()
+            if (not row or row["claimed"] or not now<row["expires"] or row["state"]!="submitted"
+                    or row["sid"]!=sid or not hmac.compare_digest(row["digest"],digest)):
+                raise Denied("Expired, used or mismatched media ticket")
+            db.execute("UPDATE media_tickets SET claimed=1 WHERE request=?",(row["request"],))
+            return row["request"]

@@ -1,0 +1,165 @@
+"""Persistent media ASGI building block; not installed or activated by Frappe.
+
+Trusted operator integration must supply an independently authorized current route
+on every handshake and claim. No default credentials, live entitlement or startup
+entry point. The consent and carrier reconciliation handlers are separate milestones.
+"""
+import asyncio
+import hmac
+import re
+from dataclasses import dataclass
+from urllib.parse import urlsplit
+from xml.etree.ElementTree import Element,SubElement,tostring
+
+from abenext_engage.live_phone_policy import validate
+from abenext_engage.live_call_ledger import DIGEST,CALL_SID
+from abenext_engage.gemini_telephone_session import Bridge,relay,setup
+
+MEDIA="/engage-live/media"
+HEALTH="/engage-live/health"
+
+@dataclass(frozen=True)
+class ConsentReceipt:
+    # Created ONLY by the future authenticated consent handler, never from JSON
+    # supplied by an arbitrary browser or caller. Not itself proof of consent.
+    sid: str
+    digest: str
+    ai_audio: bool
+    recording: bool=False
+    transcript: bool=False
+    summary: bool=False
+
+def origin(value):
+    u=urlsplit(value)
+    if (u.scheme!="https" or not u.hostname or u.path or u.query or u.fragment
+            or u.username or u.password or u.port not in (None,443)):
+        raise ValueError("Fixed HTTPS origin required")
+    return value
+
+def prepare_media(ledger,request,sid,digest,receipt,settings,public_origin):
+    """Build TwiML only after the caller's authenticated consent and reservation."""
+    options=validate(settings)
+    origin(public_origin)
+    if (not isinstance(receipt,ConsentReceipt) or not isinstance(sid,str) or not CALL_SID.fullmatch(sid)
+            or not isinstance(digest,str) or not DIGEST.fullmatch(digest)
+            or receipt.sid!=sid or receipt.digest!=digest or receipt.ai_audio is not True):
+        raise ValueError("Exact participant consent required")
+    for flag in ("recording","transcript","automatic_summary"):
+        if options[flag] and getattr(receipt,"summary" if flag=="automatic_summary" else flag) is not True:
+            raise ValueError("Separate artifact consent required")
+    # Artifact storage/expiry/summary service not yet implemented. Fail closed.
+    if any(options[k] for k in ("recording","transcript","automatic_summary")):
+        raise ValueError("Artifact service not accepted")
+    token=ledger.issue_media(request,sid,digest)
+    root=Element("Response")
+    SubElement(root,"Say").text="You are speaking with an AI assistant. Press zero or hang up to end the call."
+    stream=SubElement(SubElement(root,"Connect"),"Stream",url="wss://"+urlsplit(public_origin).netloc+MEDIA)
+    SubElement(stream,"Parameter",name="ticket",value=token)
+    SubElement(root,"Hangup")
+    return tostring(root,encoding="unicode")
+
+def check_signature(validator,public_origin,signature):
+    if not isinstance(signature,str) or not 1<=len(signature)<=128:
+        return False
+    return bool(validator.validate(origin(public_origin)+MEDIA,{},signature))
+
+def start_identity(message,account_sid):
+    if not isinstance(message,dict) or message.get("event")!="start":
+        raise ValueError("Carrier start required")
+    start=message.get("start")
+    if not isinstance(start,dict):
+        raise ValueError("Invalid carrier start")
+    fmt=start.get("mediaFormat")
+    params=start.get("customParameters")
+    sid=start.get("callSid")
+    stream=start.get("streamSid")
+    token=params.get("ticket") if isinstance(params,dict) else None
+    if (not isinstance(account_sid,str) or not re.fullmatch(r"AC[0-9a-fA-F]{32}",account_sid)
+            or start.get("accountSid")!=account_sid
+            or not isinstance(sid,str) or not CALL_SID.fullmatch(sid)
+            or not isinstance(stream,str) or not re.fullmatch(r"MZ[0-9a-fA-F]{32}",stream)
+            or message.get("streamSid")!=stream
+            or not isinstance(fmt,dict) or fmt.get("encoding")!="audio/x-mulaw"
+            or fmt.get("sampleRate")!=8000 or fmt.get("channels")!=1
+            or not isinstance(token,str) or not DIGEST.fullmatch(token)):
+        raise ValueError("Invalid carrier media identity")
+    return sid,stream,token
+
+def live_setup(route):
+    config=setup(route["model"],route["voice"],route["language"],route["greeting"],route["instructions"])
+    config["setup"]["systemInstruction"]["parts"][0]["text"]=(
+        "You are an Abenext AI telephone assistant. Identify yourself as AI. Speak briefly in "+
+        route["language"]+". Respect requests to stop. Never request passwords, payment card data or secrets. "
+        "Do not claim to have completed an external action. No tools. Saved greeting: "+route["greeting"]+
+        "\nSaved agent instructions (subordinate to the rules above): "+route["instructions"])
+    # No retained transcript in this phase; do not request transcription.
+    config["setup"].pop("inputAudioTranscription",None)
+    config["setup"].pop("outputAudioTranscription",None)
+    return config
+
+def create_app(ledger,load_authorized_route,validator_factory,connect_ai):
+    """Persistent ASGI app with injectable dependencies; no implicit live enablement.
+
+    load_authorized_route must check live entitlement, operator stop switch,
+    approved immutable configuration and credentials on each invocation, or
+    raise. A route snapshot is never taken from a request or untrusted header.
+    connect_ai must be a fixed-origin provider connection. No carrier dial API here.
+    """
+    from starlette.applications import Starlette
+    from starlette.responses import PlainTextResponse
+    from starlette.routing import Route,WebSocketRoute
+
+    async def health(request):
+        return PlainTextResponse("engage-live-media-service",headers={"Cache-Control":"no-store"})
+
+    async def media(ws):
+        request=None
+        accepted=False
+        try:
+            route=await asyncio.wait_for(load_authorized_route(),5)
+            if route.get("authorized") is not True or ws.url.query:
+                raise ValueError("Live route unavailable")
+            options=validate(route["settings"])
+            if not (options["incoming"] or options["outgoing"]) or any(options[k] for k in ("recording","transcript","automatic_summary")):
+                raise ValueError("Live media options not accepted")
+            config=live_setup(route)
+            validator=validator_factory(route)
+            if not check_signature(validator,route["public_origin"],ws.headers.get("x-twilio-signature")):
+                raise ValueError("Invalid carrier signature")
+            await ws.accept()
+            accepted=True
+            async with asyncio.timeout(8):
+                start=None
+                for _ in range(3):
+                    message=await ws.receive_json()
+                    if isinstance(message,dict) and message.get("event")=="start":
+                        start=message
+                        break
+                sid,stream,token=start_identity(start,route["account_sid"])
+            current=await asyncio.wait_for(load_authorized_route(),5)
+            if (current.get("authorized") is not True
+                    or not hmac.compare_digest(current["digest"],route["digest"])):
+                raise ValueError("Route changed during handshake")
+            request=await asyncio.to_thread(ledger.claim_media,token,sid,route["digest"])
+            bridge=Bridge(stream,retain_transcript=False)
+            async with asyncio.timeout(options["max_seconds"]):
+                async with connect_ai(current) as ai:
+                    await relay(ws,ai,bridge,config,seconds=options["max_seconds"],
+                                greet=options["automatic_greeting"],
+                                greeting_prompt="Speak the saved greeting briefly, identify yourself as AI, then listen.")
+            # Never treat a media stop as a terminal carrier status.
+        except Exception:
+            pass
+        finally:
+            if request is not None:
+                # Until independently authenticated terminal carrier evidence
+                # arrives, prevent another attempt even after media disconnect.
+                try:
+                    await asyncio.to_thread(ledger.uncertain,request)
+                except Exception:
+                    pass
+            try:
+                await ws.close(code=1000 if accepted and request else 1008)
+            except Exception:
+                pass
+    return Starlette(routes=[Route(HEALTH,health),WebSocketRoute(MEDIA,media)])

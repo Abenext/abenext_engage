@@ -1,0 +1,49 @@
+import tempfile
+import unittest
+from xml.etree.ElementTree import fromstring
+from abenext_engage.live_call_ledger import Ledger,Denied
+from abenext_engage.live_phone_policy import defaults
+from abenext_engage.live_media_service import ConsentReceipt,prepare_media,start_identity,check_signature
+
+class MediaTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp=tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.ledger=Ledger(self.tmp.name)
+        self.sid="CA"+"a"*32
+        self.account="AC"+"b"*32
+        self.stream="MZ"+"c"*32
+        self.digest="d"*64
+        self.request="in:"+self.sid
+        self.settings=defaults()
+        self.settings.update(incoming=True,allowed_numbers=["+12025550101"])
+        self.ledger.reserve(self.request,self.digest,"incoming","+12025550101",self.settings)
+        self.ledger.bind(self.request,self.sid)
+    def receipt(self,allowed=True):
+        return ConsentReceipt(self.sid,self.digest,allowed)
+    def test_consent_then_one_use(self):
+        xml=prepare_media(self.ledger,self.request,self.sid,self.digest,self.receipt(),self.settings,"https://voice.example.invalid")
+        token=fromstring(xml).find("./Connect/Stream/Parameter").get("value")
+        with self.assertRaises(Denied): self.ledger.claim_media(token,"CA"+"e"*32,self.digest)
+        self.assertEqual(self.ledger.claim_media(token,self.sid,self.digest),self.request)
+        with self.assertRaises(Denied): Ledger(self.tmp.name).claim_media(token,self.sid,self.digest)
+    def test_consent_and_artifacts_denied(self):
+        with self.assertRaises(ValueError):
+            prepare_media(self.ledger,self.request,self.sid,self.digest,self.receipt(False),self.settings,"https://voice.example.invalid")
+        self.settings["recording"]=True
+        with self.assertRaises(ValueError):
+            prepare_media(self.ledger,self.request,self.sid,self.digest,ConsentReceipt(self.sid,self.digest,True,True),self.settings,"https://voice.example.invalid")
+    def test_expiry(self):
+        token=self.ledger.issue_media(self.request,self.sid,self.digest,now=100)
+        with self.assertRaises(Denied): self.ledger.claim_media(token,self.sid,self.digest,now=160)
+    def test_start_identity(self):
+        token="e"*64
+        event={"event":"start","streamSid":self.stream,"start":{"streamSid":self.stream,"accountSid":self.account,"callSid":self.sid,"mediaFormat":{"encoding":"audio/x-mulaw","sampleRate":8000,"channels":1},"customParameters":{"ticket":token}}}
+        self.assertEqual(start_identity(event,self.account),(self.sid,self.stream,token))
+        with self.assertRaises(ValueError): start_identity(event,"AC"+"f"*32)
+    def test_fixed_signature_origin(self):
+        class Validator:
+            def validate(self,url,form,signature):
+                return url=="https://voice.example.invalid/engage-live/media" and signature=="valid"
+        self.assertTrue(check_signature(Validator(),"https://voice.example.invalid","valid"))
+        self.assertFalse(check_signature(Validator(),"https://voice.example.invalid","invalid"))
