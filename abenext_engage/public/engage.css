@@ -100,3 +100,5 @@ input[type="checkbox"]:disabled:checked,input[type="checkbox"]:disabled:indeterm
 #voice-studio button[data-test-state="warning"]{background:#92400e;color:#fff;border-color:#92400e;opacity:1}
 #voice-studio button[data-test-state]:disabled:not([data-test-state="working"]){cursor:not-allowed}
 @media(max-width:600px){#voice-studio .studio-buttons>button{max-width:100%;white-space:normal}}
+
+#studio-live-phone [hidden]{display:none!important}#live-phone-results p[data-ready="true"]{color:#166534}#live-phone-results p[data-ready="false"]{color:#92400e}#studio-live-phone .studio-buttons{align-items:center}#studio-live-phone button[data-test-state="working"]::before{content:"";width:14px;height:14px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:engage-live-spin .8s linear infinite}@keyframes engage-live-spin{to{transform:rotate(360deg)}}@media(prefers-reduced-motion:reduce){#studio-live-phone button[data-test-state="working"]::before{animation:none}}

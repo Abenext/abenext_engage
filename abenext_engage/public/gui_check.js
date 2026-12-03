@@ -4,8 +4,8 @@ function testState(button,state,label){if(state)button.dataset.testState=state;e
 
 const id=x=>document.getElementById(x),run=id("gui-check-run"),status=id("gui-check-status"),results=id("gui-check-results");
 if(!run)return;
-const version="0.1.104",required=["studio-agent","turn-start","turn-stop","turn-rtp-test","telephone-wizard-check","telephone-wizard-in","telephone-wizard-out","telephone-wizard-consent","telephone-wizard-artifacts","live-phone-check","live-phone-save","live-phone-outgoing"];
-const assets=["engage.css","voice_turn.js","telephone_wizard.js","gui_check.js","live_phone.js"];
+const version="0.1.105",required=["studio-agent","turn-start","turn-stop","turn-rtp-test","telephone-wizard-check","telephone-wizard-in","telephone-wizard-out","telephone-wizard-consent","telephone-wizard-artifacts","live-phone-check","live-phone-save","live-phone-outgoing","live-phone-incoming_mode","live-phone-outgoing_mode","live-outgoing-contacts","live-outgoing-preflight"];
+const assets=["engage.css","voice_turn.js","telephone_wizard.js","gui_check.js","live_phone.js","live_operator.js"];
 function render(checks){results.replaceChildren();for(const [name,value] of Object.entries(checks)){const p=document.createElement("p");p.textContent=(value?"Passed: ":"Failed: ")+name.replaceAll("_"," ");results.append(p);}}
 async function get(url){const res=await fetch(url,{credentials:"same-origin",cache:"no-store",redirect:"error",signal:AbortSignal.timeout(12000)});if(!res.ok)throw Error("Request failed");return res;}
 async function asset(name){try{const res=await get("/assets/abenext_engage/"+name+"?v="+version);const type=res.headers.get("Content-Type")||"";return name.endsWith(".css")?type.includes("text/css"):/javascript|ecmascript/i.test(type);}catch(_){return false;}}
