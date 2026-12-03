@@ -54,6 +54,8 @@ def report(agent):
     match=bool(saved and fingerprint and saved["agent"]==agent and saved["route"]==fingerprint)
     same=bool(saved and saved["agent"]==agent)
     state=readiness(public is not None,runtime_health()["ready"],saved is not None,match)
+    from abenext_engage.live_runtime_api import local_health
+    state["checks"]["locked_media_service_reachable"]=local_health()["service_reachable"]
     return {"available":True,"route":public,"settings":saved["settings"] if same else defaults(),
             "revision":saved["revision"] if saved else "",
             "other_agent":bool(saved and not same),

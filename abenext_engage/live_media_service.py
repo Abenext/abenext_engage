@@ -142,7 +142,8 @@ def create_app(ledger,load_authorized_route,validator_factory,connect_ai,summary
         async def loop():
             while True:
                 try:
-                    await asyncio.to_thread(ledger.purge_expired)
+                    if ledger.path.exists():
+                        await asyncio.to_thread(ledger.purge_expired)
                     if summary_provider is not None:
                         await summary_tick(ledger,load_authorized_route,summary_provider)
                 except Exception:
