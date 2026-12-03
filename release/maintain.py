@@ -51,7 +51,7 @@ def main():
         cmd("bench","--site",a.site,"clear-cache")
         report=json.loads(capture("bench","--site",a.site,"execute","abenext_engage.gui_check.server_check").splitlines()[-1])
         if report.get("passed") is not True:
-            raise RuntimeError("GUI structural checks failed; retain backup and inspect before restart")
+            raise RuntimeError("GUI structural checks failed; retain backup and inspect before restart: "+json.dumps(report,sort_keys=True))
         cmd("bench","restart")
         print("PASS: installation maintenance and structural checks. Open Voice Studio and Run GUI Checks. No live call tested.")
 if __name__=="__main__":
