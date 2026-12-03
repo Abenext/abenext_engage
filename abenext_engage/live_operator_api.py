@@ -6,6 +6,7 @@ from abenext_engage.provider_credentials import private_dir
 from abenext_engage.gemini_setup import protected_post
 from abenext_engage.live_phone_api import load,route
 from abenext_engage.e1_policy import attempt_lock
+from abenext_engage.live_phone_policy import permits,valid_number
 
 def stop_path():
     return private_dir()/"engage-live-stop"
@@ -37,7 +38,7 @@ def outgoing_preflight(agent,number,revision,contact_permission=False,charges_co
         fingerprint,_=route(agent)
         if not saved or saved["agent"]!=agent or saved["revision"]!=revision or saved["route"]!=fingerprint:
             raise ValueError("Saved route changed")
-        if not saved["settings"]["outgoing"] or number not in saved["settings"]["allowed_numbers"]:
+        if not permits(saved["settings"],"outgoing",number):
             raise ValueError("Destination not approved")
         if contact_permission is not True or charges_confirmed is not True:
             raise ValueError("Explicit confirmations required")
@@ -45,3 +46,25 @@ def outgoing_preflight(agent,number,revision,contact_permission=False,charges_co
                 "reason":"Destination and confirmations checked locally. No call sent: central entitlement and production route acceptance pending."}
     except Exception:
         return {"validated":False,"submitted":False,"live_enabled":False,"reason":"Save the outgoing configuration and approved number, then confirm permission and charges."}
+
+@frappe.whitelist(methods=["GET"])
+def contact_options(agent,revision):
+    """Read local Frappe Contacts only on explicit operator request."""
+    require_admin()
+    saved=load()
+    fingerprint,_=route(agent)
+    if not saved or saved["agent"]!=agent or saved["revision"]!=revision or saved["route"]!=fingerprint or not saved["settings"]["outgoing"]:
+        frappe.throw("Current saved outgoing configuration required",frappe.PermissionError)
+    if not frappe.db.exists("DocType","Contact"):
+        return {"rows":[],"reason":"Contact directory unavailable. Enter a number manually."}
+    meta=frappe.get_meta("Contact")
+    fields=[k for k in ("mobile_no","phone") if meta.has_field(k)]
+    if not fields:
+        return {"rows":[],"reason":"No supported phone fields in Contact."}
+    rows=frappe.get_list("Contact",fields=["name",*fields],order_by="modified desc, name asc",limit_page_length=100)
+    result=[]
+    for row in rows:
+        for number in dict.fromkeys(row.get(k) for k in fields):
+            if valid_number(number) and permits(saved["settings"],"outgoing",number):
+                result.append({"label":str(row.name)[:140],"number":number})
+    return {"rows":result,"reason":"Eligible E.164 numbers from up to 100 recent Contacts. Selection is not consent."}

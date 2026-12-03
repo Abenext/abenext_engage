@@ -11,20 +11,28 @@ class NoRedirect(urllib.request.HTTPRedirectHandler):
         return None
 
 def local_health():
+    result={"service_reachable":False,"version_match":False,"mode":"unconfirmed","live_enabled":False,"provider_requests":0,"reason":"Local health unavailable"}
     try:
-        listen=port(frappe.conf.get("abenext_engage_live_media_port",DEFAULT_PORT))
+        configured=frappe.conf.get("abenext_engage_live_media_port")
+        if isinstance(configured,str) and configured.isascii() and configured.isdecimal():configured=int(configured)
+        listen=port(DEFAULT_PORT if configured is None else configured)
+        result["port"]=listen
         opener=urllib.request.build_opener(urllib.request.ProxyHandler({}),NoRedirect())
         with opener.open("http://127.0.0.1:"+str(listen)+HEALTH_PATH,timeout=3) as res:
             raw=res.read(2049)
             if res.status!=200 or len(raw)>2048:
                 raise ValueError("Health response limit")
-        expected=locked_health(frappe.local.site,__version__)
         actual=json.loads(raw)
-        ready=actual==expected
-    except Exception:
-        ready=False
-    return {"service_reachable":ready,"mode":"locked" if ready else "unconfirmed",
-            "live_enabled":False,"provider_requests":0}
+        if not isinstance(actual,dict) or not isinstance(actual.get("version"),str):raise ValueError("Health identity invalid")
+        expected=locked_health(str(frappe.local.site),actual["version"])
+        if actual!=expected or actual["live_enabled"] is not False or type(actual["provider_requests"]) is not int:
+            result["reason"]="Local service identity mismatch"
+            return result
+        same=actual["version"]==__version__
+        result.update(service_reachable=True,version_match=same,mode="locked",service_version=actual["version"],reason="Locked media service reachable" if same else "Media service restart required: version mismatch")
+    except Exception as exc:
+        result["reason"]="Local health check failed ("+type(exc).__name__+")"
+    return result
 
 @frappe.whitelist(methods=["GET"])
 def status():

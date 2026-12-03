@@ -48,3 +48,8 @@ class LiveLedgerTests(unittest.TestCase):
         target.touch()
         self.ledger.path.symlink_to(target)
         with self.assertRaises(Denied): self.reserve(1)
+
+    def test_duplicate_different_peer(self):
+        self.reserve(1)
+        with self.assertRaises(Denied):
+            self.ledger.reserve(self.key(1),"a"*64,"outgoing","+12025550102",self.config,now=self.now)

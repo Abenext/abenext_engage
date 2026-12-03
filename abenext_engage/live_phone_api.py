@@ -55,7 +55,11 @@ def report(agent):
     same=bool(saved and saved["agent"]==agent)
     state=readiness(public is not None,runtime_health()["ready"],saved is not None,match)
     from abenext_engage.live_runtime_api import local_health
-    state["checks"]["locked_media_service_reachable"]=local_health()["service_reachable"]
+    health=local_health()
+    state["checks"]["locked_media_service_reachable"]=health["service_reachable"]
+    state["checks"]["media_service_version_matches"]=health["version_match"]
+    state["media_health"]=health
+    state["activation"]={"available":False,"reason":"Central licensing v1 does not define Engage entitlement. Signed grant issuer, route acceptance and owner approval required."}
     from abenext_engage.live_operator_api import stopped
     from abenext_engage.live_artifact_crypto import load_key
     try:
@@ -81,7 +85,7 @@ def save(agent,settings,revision="",confirmation=None):
     if not protected_post() or confirmation!="SAVE_LIVE_CONFIGURATION_DRAFT":
         frappe.throw("Protected configuration authorization required",frappe.PermissionError)
     try:
-        values=validate(settings)
+        values=validate(json.loads(settings) if isinstance(settings,str) else settings)
         from frappe.utils.password import encrypt
         import secrets
         with attempt_lock(private_dir()):

@@ -5,7 +5,7 @@ from xml.etree.ElementTree import Element,SubElement,tostring
 from abenext_engage.live_media_service import ConsentReceipt,prepare_media,origin
 from abenext_engage.live_webhook_policy import signed_inbound
 from abenext_engage.inbound_policy import decode_form
-from abenext_engage.live_phone_policy import validate
+from abenext_engage.live_phone_policy import validate,permits
 from abenext_engage.live_call_ledger import CALL_SID,TERMINAL
 
 INCOMING="/engage-live/incoming"
@@ -71,7 +71,7 @@ class CallFlow:
             number=form.get("To");kind="outgoing"
         else:
             raise ValueError("Direction mismatch")
-        if number not in route["settings"]["allowed_numbers"]:
+        if not permits(route["settings"],kind,number):
             raise ValueError("Peer not approved")
         return self.ledger.matched_call(form["CallSid"],route["digest"],number,kind)
 

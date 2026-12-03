@@ -16,7 +16,7 @@ import stat
 from contextlib import contextmanager
 from pathlib import Path
 
-from abenext_engage.live_phone_policy import validate
+from abenext_engage.live_phone_policy import validate,permits
 
 REQUEST=re.compile(r"(?:in:CA[0-9a-fA-F]{32}|out:[0-9a-f]{32})")
 DIGEST=re.compile(r"[0-9a-f]{64}")
@@ -88,7 +88,7 @@ class Ledger:
         now=now or dt.datetime.now(dt.timezone.utc)
         day=_day(now)
         options=validate(settings)
-        if direction not in ("incoming","outgoing") or options[direction] is not True or number not in options["allowed_numbers"]:
+        if not permits(options,direction,number):
             raise Denied("Direction or number not approved")
         if not isinstance(request,str) or not REQUEST.fullmatch(request) or not request.startswith("in:" if direction=="incoming" else "out:"):
             raise Denied("Invalid request identity")
@@ -97,7 +97,9 @@ class Ledger:
         with self.transaction() as db:
             row=db.execute("SELECT * FROM attempts WHERE request=?",(request,)).fetchone()
             if row:
-                if not hmac.compare_digest(row["digest"],digest):
+                peer=db.execute("SELECT peer_hash FROM live_context WHERE request=?",(request,)).fetchone()
+                if (not hmac.compare_digest(row["digest"],digest) or row["direction"]!=direction or not peer
+                        or not hmac.compare_digest(peer["peer_hash"],hashlib.sha256((digest+number).encode()).hexdigest())):
                     raise Denied("Request identity reused with different payload")
                 return {"new":False,"state":row["state"]}
             if db.execute("SELECT 1 FROM attempts a LEFT JOIN media_tickets t ON t.request=a.request LEFT JOIN live_context c ON c.request=a.request WHERE a.state IN ('reserved','submitted','uncertain') OR (t.claimed=1 AND COALESCE(c.media_closed,0)=0) LIMIT 1").fetchone():

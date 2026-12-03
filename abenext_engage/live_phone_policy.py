@@ -3,11 +3,22 @@ import re
 from abenext_engage.agent_policy import valid_id
 
 FLAGS=("incoming","outgoing","automatic_greeting","recording","transcript","automatic_summary")
-FIELDS=set(FLAGS)|{"max_seconds","daily_calls","retention_days","allowed_numbers"}
+LEGACY_FIELDS=set(FLAGS)|{"max_seconds","daily_calls","retention_days","allowed_numbers"}
+FIELDS=LEGACY_FIELDS|{"incoming_mode","outgoing_mode","blocked_numbers"}
+
+def valid_number(value):
+    return isinstance(value,str) and re.fullmatch(r"\+[1-9][0-9]{7,14}",value) is not None
+
+def number_list(values):
+    if not isinstance(values,list) or len(values)>10 or any(not valid_number(n) for n in values) or len(set(values))!=len(values):
+        raise ValueError("Use up to ten distinct E.164 numbers")
+    return sorted(values)
 
 def validate(values):
-    if not isinstance(values,dict) or set(values)!=FIELDS:
+    if not isinstance(values,dict) or set(values) not in (FIELDS,LEGACY_FIELDS):
         raise ValueError("Complete live configuration required")
+    if set(values)==LEGACY_FIELDS:
+        values={**values,"incoming_mode":"approved","outgoing_mode":"approved","blocked_numbers":[]}
     out={}
     for flag in FLAGS:
         if type(values[flag]) is not bool:
@@ -18,20 +29,28 @@ def validate(values):
         if type(n) is not int or not lo<=n<=hi:
             raise ValueError("Invalid bounded call or retention limit")
         out[field]=n
-    numbers=values["allowed_numbers"]
-    if not isinstance(numbers,list) or len(numbers)>10 or any(not isinstance(n,str) or not re.fullmatch(r"\+[1-9]\d{7,14}",n) for n in numbers):
-        raise ValueError("Use up to ten approved E.164 numbers")
-    if len(set(numbers))!=len(numbers):
-        raise ValueError("Duplicate approved number")
-    if (out["incoming"] or out["outgoing"]) and not numbers:
-        raise ValueError("Approved numbers required for requested call directions")
+    numbers=number_list(values["allowed_numbers"])
+    blocked=number_list(values["blocked_numbers"])
+    for k,choices in (("incoming_mode",("all","approved")),("outgoing_mode",("manual","approved"))):
+        if values[k] not in choices:
+            raise ValueError("Invalid number policy")
+        out[k]=values[k]
+    if any(out[k] and out[k+"_mode"]=="approved" for k in ("incoming","outgoing")) and not set(numbers)-set(blocked):
+        raise ValueError("At least one unblocked approved number required")
+    out["blocked_numbers"]=blocked
     if out["automatic_summary"] and not out["transcript"]:
         raise ValueError("Automatic summary requires transcript retention")
     out["allowed_numbers"]=sorted(numbers)
     return out
 
+def permits(settings,direction,number):
+    options=validate(settings)
+    return (direction in ("incoming","outgoing") and options[direction] is True
+            and valid_number(number) and number not in options["blocked_numbers"]
+            and (options[direction+"_mode"]!="approved" or number in options["allowed_numbers"]))
+
 def defaults():
-    return {**dict.fromkeys(FLAGS,False),"max_seconds":60,"daily_calls":3,"retention_days":1,"allowed_numbers":[]}
+    return {**dict.fromkeys(FLAGS,False),"max_seconds":60,"daily_calls":3,"retention_days":1,"allowed_numbers":[],"incoming_mode":"all","outgoing_mode":"manual","blocked_numbers":[]}
 
 def validate_route(agent,connection,provider,ai_provider):
     if not valid_id(agent) or not valid_id(connection) or provider!="Twilio" or ai_provider!="Google Gemini":

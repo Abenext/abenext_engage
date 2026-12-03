@@ -7,7 +7,7 @@ headers to build a signing URL. Durable reservation is a separate mandatory gate
 import re
 from urllib.parse import urlsplit
 from abenext_engage.inbound_policy import decode_form
-from abenext_engage.live_phone_policy import validate
+from abenext_engage.live_phone_policy import validate,permits
 
 PATH="/engage-live/incoming"
 
@@ -27,6 +27,6 @@ def signed_inbound(raw,signature,origin,account_sid,calling_number,settings,vali
             or not re.fullmatch(r"AC[0-9a-fA-F]{32}",account_sid)
             or form.get("AccountSid")!=account_sid or form.get("Direction")!="inbound"
             or form.get("To")!=calling_number or not config["incoming"]
-            or form.get("From") not in config["allowed_numbers"]):
+            or not permits(config,"incoming",form.get("From"))):
         raise ValueError("Inbound route not authorized")
     return {"request":"in:"+sid,"sid":sid,"number":form["From"]}
