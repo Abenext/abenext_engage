@@ -29,12 +29,16 @@ def prompt(route,artifacts=False,*,paths=LIVE):
     else:
         text="This is an automated AI assistant. Your voice will be processed by our AI provider. Press one to agree to speak with AI, or hang up to decline."
         ur="یہ ایک خودکار اے آئی معاون ہے۔ آپ کی آواز اے آئی فراہم کنندہ کے ذریعے پراسیس ہوگی۔ رضامندی کے لیے ایک دبائیں، انکار کے لیے کال بند کریں۔"
-    if route["language"]!="English":
+    if paths==TEST:
+        # First test participant must explicitly understand this English disclosure.
+        # Agent conversation language remains unchanged; no unverified Urdu TTS.
+        SubElement(gather,"Say").text="This is an authorized Abenext AI test. Your voice will be processed by an AI provider. No recording or transcript is stored by this app. Press one to agree, or hang up to decline."
+    elif route["language"]!="English":
         voice=route.get("consent_tts_voice")
         if not isinstance(voice,str) or not voice or len(voice)>100:
             raise ValueError("Approved consent voice required for Urdu route")
         SubElement(gather,"Say",voice=voice).text=ur
-    if route["language"]!="Urdu":
+    if paths!=TEST and route["language"]!="Urdu":
         SubElement(gather,"Say").text=text
     SubElement(root,"Hangup")
     return tostring(root,encoding="unicode")
