@@ -109,7 +109,7 @@ class CallFlow:
             return False
         return await asyncio.to_thread(self.ledger.finish,row["request"],form["CallSid"],form["CallStatus"])
 
-    async def outgoing(self,request_id,number,confirmation,create_call):
+    async def outgoing(self,request_id,number,confirmation,create_call=None,*,carrier=None):
         """Requires authenticated operator and separately verified permission to contact recipient."""
         if confirmation!="AUTHORIZE_APPROVED_OUTGOING_CALL_AND_CHARGES":
             raise ValueError("Explicit operator authorization required")
@@ -125,7 +125,9 @@ class CallFlow:
             current=await self.route()
             if current["digest"]!=r["digest"]:
                 raise ValueError("Approved route changed")
-            sid=await asyncio.wait_for(create_call(to=number,from_=r["calling_number"],twiml=body,
+            submit=create_call if carrier is None else lambda **kw:carrier.submit(request,r["digest"],**kw)
+            if submit is None:raise PermissionError("Authorized carrier adapter required")
+            sid=await asyncio.wait_for(submit(to=number,from_=r["calling_number"],twiml=body,
                 timeout=20,time_limit=r["settings"]["max_seconds"],record=False,
                 status_callback=r["public_origin"]+STATUS,status_callback_method="POST",
                 status_callback_event=["completed"]),25)

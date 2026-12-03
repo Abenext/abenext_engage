@@ -64,6 +64,7 @@ class Ledger:
                 direction TEXT NOT NULL, state TEXT NOT NULL, sid TEXT UNIQUE,
                 terminal TEXT, created TEXT NOT NULL)""")
             db.execute("CREATE INDEX IF NOT EXISTS attempts_day ON attempts(day)")
+            db.execute("CREATE TABLE IF NOT EXISTS carrier_dispatch (request TEXT PRIMARY KEY REFERENCES attempts(request))")
             db.execute("""CREATE TABLE IF NOT EXISTS media_tickets(
                 request TEXT PRIMARY KEY REFERENCES attempts(request),
                 token_hash TEXT UNIQUE NOT NULL, expires REAL NOT NULL,
@@ -112,6 +113,27 @@ class Ledger:
                        (request,digest,day,direction,"reserved",sid,now.isoformat()))
             db.execute("INSERT INTO live_context(request,peer_hash,expires) VALUES(?,?,?)",(request,hashlib.sha256((digest+number).encode()).hexdigest(),now.timestamp()+180))
             return {"new":True,"state":"reserved"}
+
+    def claim_dispatch(self,request,digest,number):
+        """Exactly one provider submission claim, including timeout or crash."""
+        if not isinstance(request,str) or not request.startswith("out:") or not REQUEST.fullmatch(request) or not DIGEST.fullmatch(digest):
+            raise Denied("Invalid dispatch identity")
+        with self.transaction() as db:
+            row=db.execute("SELECT a.state,a.sid,a.digest,a.direction,c.peer_hash FROM attempts a JOIN live_context c ON a.request=c.request WHERE a.request=?",(request,)).fetchone()
+            if (not row or row["state"]!="reserved" or row["sid"] is not None or row["direction"]!="outgoing"
+                    or not hmac.compare_digest(row["digest"],digest) or not hmac.compare_digest(row["peer_hash"],hashlib.sha256((digest+number).encode()).hexdigest())):
+                raise Denied("Exact reserved outgoing call required")
+            try:db.execute("INSERT INTO carrier_dispatch VALUES(?)",(request,))
+            except sqlite3.IntegrityError:raise Denied("Provider write already claimed; no retry") from None
+        return True
+
+    def bound_attempt(self,request):
+        if not isinstance(request,str) or not REQUEST.fullmatch(request):raise Denied("Invalid request")
+        with self.transaction() as db:
+            row=db.execute("SELECT request,digest,direction,sid,state FROM attempts WHERE request=?",(request,)).fetchone()
+            if not row or not CALL_SID.fullmatch(row["sid"] or "") or row["state"] not in ("submitted","uncertain","terminal"):
+                raise Denied("No bound carrier identity")
+            return dict(row)
 
     def bind(self,request,sid):
         if not isinstance(sid,str) or not CALL_SID.fullmatch(sid):
