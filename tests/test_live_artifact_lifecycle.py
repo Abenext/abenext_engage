@@ -6,6 +6,8 @@ from abenext_engage.live_phone_policy import defaults
 class ArtifactLifecycleTests(unittest.TestCase):
     def test_consent_expiry_and_summary_once(self):
         with tempfile.TemporaryDirectory() as p:
+            from abenext_engage.live_artifact_crypto import initialize
+            initialize(p)
             l=Ledger(p);s=defaults();s.update(incoming=True,allowed_numbers=["+12025550101"],transcript=True,automatic_summary=True)
             sid="CA"+"a"*32;req="in:"+sid;digest="b"*64
             l.reserve(req,digest,"incoming","+12025550101",s);l.bind(req,sid)

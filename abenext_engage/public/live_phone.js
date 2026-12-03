@@ -13,7 +13,7 @@ function render(d){loaded=false;controls.hidden=true;results.replaceChildren();s
 for(const [key,value] of Object.entries(d.checks||{})){const p=document.createElement("p");p.textContent=(value?"Ready: ":"Pending: ")+key.replaceAll("_"," ");results.append(p);}
 if(d.route){const p=document.createElement("p");p.textContent=[d.route.provider,d.route.ai_provider,d.route.number,d.route.model,d.route.voice,d.route.language].join(" · ");results.prepend(p);}
 if(!d.route||d.other_agent){if(d.other_agent)status.textContent="A configuration already belongs to another agent. Operator review required.";return;}
-revision=d.revision;for(const k of flags)field(k).checked=d.settings[k]===true;for(const k of limits)field(k).value=d.settings[k];field("numbers").value=d.settings.allowed_numbers.join("\n");loaded=true;controls.hidden=false;
+revision=d.revision;for(const k of flags)field(k).checked=d.settings[k]===true;for(const k of limits)field(k).value=d.settings[k];field("numbers").value=d.settings.allowed_numbers.join("\n");loaded=true;controls.hidden=false;window.dispatchEvent(new Event("engage-live-config-updated"));
 }
 async function api(method,payload){const options={credentials:"same-origin",cache:"no-store",redirect:"error",signal:AbortSignal.timeout(20000)};let url="/api/method/abenext_engage.live_phone_api."+method;if(method==="save"){options.method="POST";options.headers={"Content-Type":"application/json","X-Frappe-CSRF-Token":csrf};options.body=JSON.stringify(payload);}else url+="?"+new URLSearchParams(payload);const r=await fetch(url,options);if(!r.ok)throw Error();return (await r.json()).message;}
 agent.addEventListener("change",reset);

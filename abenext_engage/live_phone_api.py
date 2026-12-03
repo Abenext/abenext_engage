@@ -56,6 +56,14 @@ def report(agent):
     state=readiness(public is not None,runtime_health()["ready"],saved is not None,match)
     from abenext_engage.live_runtime_api import local_health
     state["checks"]["locked_media_service_reachable"]=local_health()["service_reachable"]
+    from abenext_engage.live_operator_api import stopped
+    from abenext_engage.live_artifact_crypto import load_key
+    try:
+        load_key(private_dir());key_ready=True
+    except Exception:
+        key_ready=False
+    state["checks"]["artifact_encryption_key_ready"]=key_ready
+    state["stop_requested"]=stopped()
     return {"available":True,"route":public,"settings":saved["settings"] if same else defaults(),
             "revision":saved["revision"] if saved else "",
             "other_agent":bool(saved and not same),

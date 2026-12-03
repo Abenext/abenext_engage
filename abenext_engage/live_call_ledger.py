@@ -203,6 +203,10 @@ class Ledger:
         content=json.dumps(transcript,ensure_ascii=False) if transcript is not None else None
         if (content is not None and len(content.encode())>60000) or any(x is not None and len(x)>2_000_000 for x in (received_wav,sent_wav)):
             raise Denied("Artifact size limit")
+        from abenext_engage.live_artifact_crypto import seal
+        content=seal(self.private,request,"transcript",content.encode() if content is not None else None)
+        received_wav=seal(self.private,request,"received_audio",received_wav)
+        sent_wav=seal(self.private,request,"sent_audio",sent_wav)
         with self.transaction() as db:
             row=db.execute("""SELECT c.media_closed,c.consent_stage,t.claimed
                 FROM live_context c JOIN media_tickets t ON c.request=t.request WHERE c.request=?""",(request,)).fetchone()
@@ -226,16 +230,20 @@ class Ledger:
             if not row:
                 return None
             db.execute("UPDATE live_artifacts SET summary_state='reserved' WHERE request=?",(row["request"],))
-            return row["request"],json.loads(row["transcript"]),row["expires"]
+            from abenext_engage.live_artifact_crypto import unseal
+            transcript=json.loads(unseal(self.private,row["request"],"transcript",row["transcript"]))
+            return row["request"],transcript,row["expires"]
 
     def save_summary(self,request,summary,*,now=None):
         now=time.time() if now is None else now
         if summary is not None and (not isinstance(summary,str) or not summary.strip() or len(summary)>1000):
             raise Denied("Invalid summary")
+        from abenext_engage.live_artifact_crypto import seal
+        encrypted=seal(self.private,request,"summary",summary.encode() if summary else None)
         with self.transaction() as db:
             return db.execute("""UPDATE live_artifacts SET summary_state=?,summary=?
                 WHERE request=? AND summary_state='reserved' AND expires>?""",
-                ("draft" if summary else "unconfirmed",summary,request,now)).rowcount==1
+                ("draft" if summary else "unconfirmed",encrypted,request,now)).rowcount==1
 
     def purge_expired(self,*,now=None):
         now=time.time() if now is None else now
@@ -262,4 +270,6 @@ class Ledger:
             row=db.execute("SELECT "+fields[kind]+" FROM live_artifacts WHERE request=? AND expires>?",(request,now)).fetchone()
             if not row or row[0] is None:
                 raise Denied("Artifact unavailable or expired")
-            return row[0]
+            from abenext_engage.live_artifact_crypto import unseal
+            data=unseal(self.private,request,kind,row[0])
+            return data if kind.endswith("_audio") else data.decode("utf-8")
