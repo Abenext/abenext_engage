@@ -15,8 +15,9 @@ from abenext_engage.live_phone_policy import validate
 from abenext_engage.live_call_ledger import DIGEST,CALL_SID
 from abenext_engage.gemini_telephone_session import Bridge,relay,setup
 
-MEDIA="/engage-live/media"
-HEALTH="/engage-live/health"
+from abenext_engage.telephone_paths import LIVE,TEST
+MEDIA=LIVE.media
+HEALTH=LIVE.health
 
 @dataclass(frozen=True)
 class ConsentReceipt:
@@ -36,7 +37,8 @@ def origin(value):
         raise ValueError("Fixed HTTPS origin required")
     return value
 
-def prepare_media(ledger,request,sid,digest,receipt,settings,public_origin,*,artifact_service=False):
+def prepare_media(ledger,request,sid,digest,receipt,settings,public_origin,*,artifact_service=False,media_path=MEDIA):
+    if media_path not in (LIVE.media,TEST.media):raise ValueError("Fixed media path required")
     """Build TwiML only after the caller's authenticated consent and reservation."""
     options=validate(settings)
     origin(public_origin)
@@ -53,15 +55,16 @@ def prepare_media(ledger,request,sid,digest,receipt,settings,public_origin,*,art
     token=ledger.issue_media(request,sid,digest,required_stage=2 if any(options[k] for k in ("recording","transcript","automatic_summary")) else 1)
     root=Element("Response")
     SubElement(root,"Say").text="You are speaking with an AI assistant. Press zero or hang up to end the call."
-    stream=SubElement(SubElement(root,"Connect"),"Stream",url="wss://"+urlsplit(public_origin).netloc+MEDIA)
+    stream=SubElement(SubElement(root,"Connect"),"Stream",url="wss://"+urlsplit(public_origin).netloc+media_path)
     SubElement(stream,"Parameter",name="ticket",value=token)
     SubElement(root,"Hangup")
     return tostring(root,encoding="unicode")
 
-def check_signature(validator,public_origin,signature):
+def check_signature(validator,public_origin,signature,*,media_path=MEDIA):
+    if media_path not in (LIVE.media,TEST.media):return False
     if not isinstance(signature,str) or not 1<=len(signature)<=128:
         return False
-    return bool(validator.validate(origin(public_origin)+MEDIA,{},signature))
+    return bool(validator.validate(origin(public_origin)+media_path,{},signature))
 
 def start_identity(message,account_sid):
     if not isinstance(message,dict) or message.get("event")!="start":
@@ -98,7 +101,7 @@ def live_setup(route):
         config["setup"].pop("outputAudioTranscription",None)
     return config
 
-def create_app(ledger,load_authorized_route,validator_factory,connect_ai,summary_provider=None,*,stop_check=None):
+def create_app(ledger,load_authorized_route,validator_factory,connect_ai,summary_provider=None,*,stop_check=None,paths=LIVE,load_terminal_route=None):
     """Persistent ASGI app with injectable dependencies; no implicit live enablement.
 
     load_authorized_route must check live entitlement, operator stop switch,
@@ -110,12 +113,12 @@ def create_app(ledger,load_authorized_route,validator_factory,connect_ai,summary
     from starlette.responses import PlainTextResponse
     from starlette.routing import Route,WebSocketRoute
     from contextlib import asynccontextmanager
-    from abenext_engage.live_call_flow import CallFlow,INCOMING,CONSENT,ARTIFACTS,STATUS
+    from abenext_engage.live_call_flow import CallFlow
     from abenext_engage.call_artifacts import Tracks
     from abenext_engage.live_artifact_worker import finalize_media,summary_tick
     from abenext_engage.live_admission import stopped,guarded_relay
     stop_check=stop_check if stop_check is not None else lambda: stopped(ledger.private)
-    flow=CallFlow(ledger,load_authorized_route,validator_factory)
+    flow=CallFlow(ledger,load_authorized_route,validator_factory,paths=paths,load_terminal_route=load_terminal_route)
 
     async def form(request):
         if request.url.query or request.headers.get("content-type","").split(";")[0].strip().lower()!="application/x-www-form-urlencoded":
@@ -131,12 +134,12 @@ def create_app(ledger,load_authorized_route,validator_factory,connect_ai,summary
         try:
             raw,sig=await form(request)
             path=request.url.path
-            if path!=STATUS and stop_check():
+            if path!=paths.status and stop_check():
                 raise PermissionError("Operator stop requested")
-            if path==STATUS:
+            if path==paths.status:
                 await flow.terminal(raw,sig)
                 return PlainTextResponse("OK")
-            result=await flow.incoming(raw,sig) if path==INCOMING else await flow.consent(raw,sig,path==ARTIFACTS)
+            result=await flow.incoming(raw,sig) if path==paths.incoming else await flow.consent(raw,sig,path==paths.artifacts)
             return PlainTextResponse(result,media_type="application/xml")
         except Exception:
             return PlainTextResponse("Unavailable",status_code=403)
@@ -178,7 +181,7 @@ def create_app(ledger,load_authorized_route,validator_factory,connect_ai,summary
                 raise ValueError("Live media options not accepted")
             config=live_setup(route)
             validator=validator_factory(route)
-            if not check_signature(validator,route["public_origin"],ws.headers.get("x-twilio-signature")):
+            if not check_signature(validator,route["public_origin"],ws.headers.get("x-twilio-signature"),media_path=paths.media):
                 raise ValueError("Invalid carrier signature")
             await ws.accept()
             accepted=True
@@ -222,4 +225,4 @@ def create_app(ledger,load_authorized_route,validator_factory,connect_ai,summary
                 await ws.close(code=1000 if accepted and request else 1008)
             except Exception:
                 pass
-    return Starlette(routes=[Route(HEALTH,health),WebSocketRoute(MEDIA,media)]+[Route(p,webhook,methods=["POST"]) for p in (INCOMING,CONSENT,ARTIFACTS,STATUS)],lifespan=lifespan)
+    return Starlette(routes=[Route(paths.health,health),WebSocketRoute(paths.media,media)]+[Route(p,webhook,methods=["POST"]) for p in (paths.incoming,paths.consent,paths.artifacts,paths.status)],lifespan=lifespan)

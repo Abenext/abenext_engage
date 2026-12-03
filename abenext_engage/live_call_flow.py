@@ -8,19 +8,17 @@ from abenext_engage.inbound_policy import decode_form
 from abenext_engage.live_phone_policy import validate,permits
 from abenext_engage.live_call_ledger import CALL_SID,TERMINAL
 
-INCOMING="/engage-live/incoming"
-CONSENT="/engage-live/consent"
-ARTIFACTS="/engage-live/artifact-consent"
-STATUS="/engage-live/status"
+from abenext_engage.telephone_paths import LIVE,TEST
+INCOMING,CONSENT,ARTIFACTS,STATUS=LIVE.incoming,LIVE.consent,LIVE.artifacts,LIVE.status
 
 def hangup():
     root=Element("Response");SubElement(root,"Hangup");return tostring(root,encoding="unicode")
 
-def prompt(route,artifacts=False):
+def prompt(route,artifacts=False,*,paths=LIVE):
     options=validate(route["settings"])
     base=origin(route["public_origin"])
     root=Element("Response")
-    gather=SubElement(root,"Gather",input="dtmf",numDigits="1",timeout="8",action=base+(ARTIFACTS if artifacts else CONSENT),method="POST",actionOnEmptyResult="true")
+    gather=SubElement(root,"Gather",input="dtmf",numDigits="1",timeout="8",action=base+(paths.artifacts if artifacts else paths.consent),method="POST",actionOnEmptyResult="true")
     if artifacts:
         items=[]
         if options["recording"]: items.append("audio recording")
@@ -42,7 +40,10 @@ def prompt(route,artifacts=False):
     return tostring(root,encoding="unicode")
 
 class CallFlow:
-    def __init__(self,ledger,load_authorized_route,validator_factory):
+    def __init__(self,ledger,load_authorized_route,validator_factory,*,paths=LIVE,load_terminal_route=None):
+        if paths not in (LIVE,TEST):raise ValueError("Fixed namespace required")
+        self.paths=paths
+        self.load_terminal=load_terminal_route or load_authorized_route
         self.ledger=ledger
         self.load=load_authorized_route
         self.validator=validator_factory
@@ -77,8 +78,8 @@ class CallFlow:
 
     async def incoming(self,raw,signature):
         r=await self.route()
-        x=signed_inbound(raw,signature,r["public_origin"],r["account_sid"],r["calling_number"],r["settings"],self.validator(r))
-        response=prompt(r)
+        x=signed_inbound(raw,signature,r["public_origin"],r["account_sid"],r["calling_number"],r["settings"],self.validator(r),path=self.paths.incoming)
+        response=prompt(r,paths=self.paths)
         result=await asyncio.to_thread(self.ledger.reserve,x["request"],r["digest"],"incoming",x["number"],r["settings"])
         if not result["new"]:
             return hangup()
@@ -87,7 +88,7 @@ class CallFlow:
 
     async def consent(self,raw,signature,artifacts=False):
         r=await self.route()
-        form=self.signed(r,ARTIFACTS if artifacts else CONSENT,raw,signature)
+        form=self.signed(r,self.paths.artifacts if artifacts else self.paths.consent,raw,signature)
         row=await asyncio.to_thread(self.match,r,form)
         if form.get("Digits")!="1":
             return hangup()
@@ -97,13 +98,16 @@ class CallFlow:
             return hangup()
         await asyncio.to_thread(self.ledger.advance_consent,row["request"],form["CallSid"],r["digest"],2 if artifacts else 1)
         if requested and not artifacts:
-            return prompt(r,True)
+            return prompt(r,True,paths=self.paths)
         receipt=ConsentReceipt(form["CallSid"],r["digest"],True,options["recording"],options["transcript"],options["automatic_summary"])
-        return await asyncio.to_thread(prepare_media,self.ledger,row["request"],form["CallSid"],r["digest"],receipt,options,r["public_origin"],artifact_service=True)
+        return await asyncio.to_thread(prepare_media,self.ledger,row["request"],form["CallSid"],r["digest"],receipt,options,r["public_origin"],artifact_service=True,media_path=self.paths.media)
 
     async def terminal(self,raw,signature):
-        r=await self.route()
-        form=self.signed(r,STATUS,raw,signature)
+        # A test runtime may reconcile its exact previously approved route
+        # after stop/expiry. This loader is never used for new admission.
+        r=await asyncio.wait_for(self.load_terminal(),5)
+        if r.get("authorized") is not True:raise ValueError("Terminal route unavailable")
+        form=self.signed(r,self.paths.status,raw,signature)
         row=await asyncio.to_thread(self.match,r,form)
         if form.get("CallStatus") not in TERMINAL:
             return False
@@ -116,7 +120,7 @@ class CallFlow:
         r=await self.route()
         if not isinstance(request_id,str) or not re.fullmatch(r"[0-9a-f]{32}",request_id):
             raise ValueError("Stable request identity required")
-        body=prompt(r)
+        body=prompt(r,paths=self.paths)
         request="out:"+request_id
         result=await asyncio.to_thread(self.ledger.reserve,request,r["digest"],"outgoing",number,r["settings"])
         if not result["new"]:
@@ -127,7 +131,7 @@ class CallFlow:
                 raise ValueError("Approved route changed")
             sid=await asyncio.wait_for(create_call(to=number,from_=r["calling_number"],twiml=body,
                 timeout=20,time_limit=r["settings"]["max_seconds"],record=False,
-                status_callback=r["public_origin"]+STATUS,status_callback_method="POST",
+                status_callback=r["public_origin"]+self.paths.status,status_callback_method="POST",
                 status_callback_event=["completed"]),25)
             await asyncio.to_thread(self.ledger.bind,request,sid)
             return {"submitted":True}

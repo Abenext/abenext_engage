@@ -11,7 +11,9 @@ from abenext_engage.live_phone_policy import validate,permits
 
 PATH="/engage-live/incoming"
 
-def signed_inbound(raw,signature,origin,account_sid,calling_number,settings,validator):
+def signed_inbound(raw,signature,origin,account_sid,calling_number,settings,validator,*,path=PATH):
+    from abenext_engage.telephone_paths import LIVE,TEST
+    if path not in (LIVE.incoming,TEST.incoming):raise ValueError("Fixed inbound path required")
     config=validate(settings)
     u=urlsplit(origin)
     if (u.scheme!="https" or not u.hostname or u.username or u.password or
@@ -20,7 +22,7 @@ def signed_inbound(raw,signature,origin,account_sid,calling_number,settings,vali
     if not isinstance(signature,str) or not 1<=len(signature)<=128:
         raise ValueError("Signature required")
     form=decode_form(raw)
-    if not validator.validate(origin+PATH,form,signature):
+    if not validator.validate(origin+path,form,signature):
         raise ValueError("Signature invalid")
     sid=form.get("CallSid","")
     if (not re.fullmatch(r"CA[0-9a-fA-F]{32}",sid)
