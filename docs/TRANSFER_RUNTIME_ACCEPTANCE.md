@@ -1,0 +1,25 @@
+# Remaining production handover requirements
+
+Review branch only; no new deployment or telephone testing mode. CI 135 passed for the preceding review commit.
+
+## Playback and conversational handover
+
+A completed Gemini generation is not evidence that the caller heard the announcement. Twilio returns a matching mark after buffered media finishes, but clear also returns pending marks. Track the exact stream, announcement generation, pending marker, interruption and timeout; do not treat a cleared mark as playback completion. The offline helper models this distinction only. Actual bridge integration must separately account for carrier disconnects, interruption and media errors. Source: https://www.twilio.com/docs/voice/media-streams/websocket-messages .
+
+Use the short Urdu transfer announcement selected by the reason. AI disclosure is concise and accurate. Existing keypad consent and recording controls remain unchanged until a reviewed replacement is approved. A participant's artifact permissions and data-retention choices must follow the call into any handover. A transfer request is not evidence of consent to recording or sharing a transcript.
+
+## Routing and fallback
+
+Configure verified, administrator-controlled destinations independently of caller speech or model text. Mobile/landline do not require 3CX. A PBX reference requires separately verified provider mapping. Do not derive addresses from caller instructions. Sequential tries priority order; round robin requires a durable, per-agent cursor; simultaneous requires an approved leg budget for all destinations. The offline planner uses row indices and a bounded budget, not dial addresses. Twilio Dial documentation describes a five-second timeout buffer: https://www.twilio.com/docs/voice/twiml/dial . Production must account for carrier-specific timing and the remaining parent call lifetime.
+
+Hold music requires an approved media asset and supported carrier bridge; do not promise hold music from ordinary ringback. Confirm genuine representative acceptance instead of treating ringing, voicemail, or connection alone as human acceptance. Reconcile authenticated parent and child status. On busy/no-answer, attempt next approved destination only if the budget allows and the earlier leg is conclusively ended. On uncertain outcome, stop automatic retries. On all destinations exhausted, offer a callback and save an authorized request only on acceptance. Resume AI audio only after proven bridge release and fresh authorization.
+
+## History and summary
+
+Store transfer reason, masked destination label, provider-confirmed status, attempt count, time and terminal outcome under existing access, encryption, expiry and deletion rules. An unverified event must not appear as a successful transfer. Human handover summary is a minimal authorized draft, not a promise to send the transcript. Callback requests require the participant's affirmative choice and a permitted contact route. The review helper previews status-only events; it does not persist real data or expose a transcript.
+
+## Release blockers
+
+The existing production route admission requires central signed entitlement and exact owner acceptance. Transfer is a new cost-bearing carrier capability; the owner/maintainer-approved contract must bind the transfer configuration, destination mappings, parent/child leg budgets and consent policy. Central installation remains deferred at the owner's request. Do not relax the existing checks. Existing media exit currently hangs up, and its one-use ticket cannot simply be reused to resume after a failed handover; runtime changes require an approved state and reconciliation design. No public endpoints, dial actions, hold music or real callback writes are added in this commit.
+
+Offline helpers cover playback-mark cancellation, estimated priority/round-robin/parallel plans, busy/no-answer, confirmed-human and callback-review transitions. Production integration, audio asset playback, actual handover summary/history and real provider acceptance remain outstanding. Main and installed v0.1.112 remain unchanged.
