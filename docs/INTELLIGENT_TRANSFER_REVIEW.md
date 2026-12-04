@@ -19,3 +19,7 @@ Review scope with platform/central maintainers; preserve existing grant and owne
 
 ## This branch
 Pure local transfer draft validation and offline tests only. No GUI persistence, external network access, provider call, audio upload, routing, change to consent, entitlement or live runtime. Main and installed version are unchanged.
+
+## Review progress
+- Encrypted per-agent configuration draft and administrator destination editor added; previous commit CI passed.
+- Offline conversation decision/announcement sequencing model and tests added. Two consecutive failed understanding attempts by default; immediate announcement on unanswered query, human request or complex query when configured. Interrupted announcement returns to conversation. Preview unavailable and answered outcomes. These are simulated review events only, never carrier evidence or permission to route. Actual Gemini integration, playback acknowledgment, provider mapping, hold/fallback, callback persistence and live handover remain pending. Main and authorization unchanged.
