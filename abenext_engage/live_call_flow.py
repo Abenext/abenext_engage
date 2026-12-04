@@ -107,6 +107,9 @@ class CallFlow:
         row=await asyncio.to_thread(self.match,r,form)
         if form.get("CallStatus") not in TERMINAL:
             return False
+        value=form.get("CallDuration")
+        duration=int(value) if isinstance(value,str) and value.isascii() and value.isdecimal() and len(value)<=5 and int(value)<=86400 else None
+        await asyncio.to_thread(self.ledger.observe_carrier,row["request"],form["CallSid"],form["CallStatus"],duration)
         return await asyncio.to_thread(self.ledger.finish,row["request"],form["CallSid"],form["CallStatus"])
 
     async def outgoing(self,request_id,number,confirmation,create_call=None,*,carrier=None):

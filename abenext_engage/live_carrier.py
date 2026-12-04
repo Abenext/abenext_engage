@@ -110,6 +110,10 @@ class Carrier:
             row=await read()
             state=row.get("status")
         confirmed=state in TERMINAL
+        if state in TERMINAL|{"queued","ringing","initiated","in-progress"}:
+            value=row.get("duration")
+            duration=int(value) if confirmed and isinstance(value,str) and value.isascii() and value.isdecimal() and len(value)<=5 and int(value)<=86400 else None
+            await asyncio.to_thread(self.ledger.observe_carrier,request,sid,state,duration)
         if confirmed:await asyncio.to_thread(self.ledger.finish,request,sid,state)
         return {"carrier_status":state if state in TERMINAL|{"queued","ringing","initiated","in-progress"} else "unconfirmed",
                 "carrier_termination_confirmed":confirmed,"stop_requested":hangup}

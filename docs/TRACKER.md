@@ -262,3 +262,5 @@
 - v0.1.111: production-only route broker, saved Twilio/Gemini connection, explicit signed-grant/owner acceptance gating, protected local control socket, Administrator Start/End Call integration, durable end request and encrypted original-route reconciliation. No new test mode, no central deployment or calls. CI pending; active server acceptance blocked until approved authorization/provider routing and actual mobile evidence.
 
 - Production follow-up: distinguish locked/production health identity; start dispatch only after actual HTTP listener readiness; verify private socket site/version identity; reflect approved runtime in GUI; add offline runtime readiness/end/stop regression. Actual deployment remains locked and unverified.
+
+- v0.1.112: persist authenticated carrier observations and confirmed call duration in a new additive SQLite table; show current carrier status and duration in Live Call History. Unknown durations remain unknown. No provider activation, central changes or authorization changes. Offline CI pending. Urdu disclosure recording/playback and owner-approved production acceptance remain open.

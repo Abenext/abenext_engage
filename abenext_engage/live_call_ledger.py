@@ -67,6 +67,7 @@ class Ledger:
             db.execute("CREATE TABLE IF NOT EXISTS carrier_dispatch (request TEXT PRIMARY KEY REFERENCES attempts(request))")
             db.execute("CREATE TABLE IF NOT EXISTS live_route_archive (digest TEXT PRIMARY KEY, payload BLOB NOT NULL)")
             db.execute("CREATE TABLE IF NOT EXISTS live_end_requests (request TEXT PRIMARY KEY REFERENCES attempts(request))")
+            db.execute("CREATE TABLE IF NOT EXISTS live_carrier_observation (request TEXT PRIMARY KEY REFERENCES attempts(request), status TEXT NOT NULL, duration_seconds INTEGER, observed_at TEXT NOT NULL)")
             db.execute("""CREATE TABLE IF NOT EXISTS media_tickets(
                 request TEXT PRIMARY KEY REFERENCES attempts(request),
                 token_hash TEXT UNIQUE NOT NULL, expires REAL NOT NULL,
@@ -145,7 +146,8 @@ class Ledger:
     def active_calls(self):
         with self.transaction() as db:
             return [dict(row) for row in db.execute("""SELECT a.request,a.digest,a.direction,a.state,a.sid,a.created,
-                e.request IS NOT NULL AS end_requested FROM attempts a LEFT JOIN live_end_requests e ON e.request=a.request
+                e.request IS NOT NULL AS end_requested, o.status AS carrier_status,o.observed_at AS carrier_observed_at
+                FROM attempts a LEFT JOIN live_end_requests e ON e.request=a.request LEFT JOIN live_carrier_observation o ON o.request=a.request
                 WHERE a.state IN ('reserved','submitted','uncertain') ORDER BY a.created LIMIT 2""").fetchall()]
 
     def request_end(self,request):
@@ -197,6 +199,27 @@ class Ledger:
         with self.transaction() as db:
             changed=db.execute("UPDATE attempts SET state='uncertain' WHERE request=? AND state IN ('reserved','submitted')",(request,)).rowcount
             return changed==1
+
+    def observe_carrier(self,request,sid,status,duration=None):
+        """Persist only matched authenticated carrier metadata, not caller identity."""
+        if status not in TERMINAL|{"queued","initiated","ringing","in-progress"} or not isinstance(sid,str) or not CALL_SID.fullmatch(sid):
+            raise Denied("Known carrier observation required")
+        if duration is not None and (type(duration) is not int or not 0<=duration<=86400 or status not in TERMINAL):
+            raise Denied("Invalid carrier duration")
+        observed=dt.datetime.now(dt.timezone.utc).isoformat()
+        with self.transaction() as db:
+            row=db.execute("SELECT sid,state,terminal FROM attempts WHERE request=?",(request,)).fetchone()
+            if not row or row["sid"]!=sid or row["state"] not in ("submitted","uncertain","terminal"):
+                raise Denied("Unmatched carrier observation")
+            if row["state"]=="terminal" and row["terminal"]!=status:
+                return False
+            prior=db.execute("SELECT status,duration_seconds FROM live_carrier_observation WHERE request=?",(request,)).fetchone()
+            if prior and prior["status"] in TERMINAL and prior["status"]!=status:
+                return False
+            if prior and prior["duration_seconds"] is not None:
+                duration=prior["duration_seconds"]
+            db.execute("INSERT OR REPLACE INTO live_carrier_observation VALUES(?,?,?,?)",(request,status,duration,observed))
+        return True
 
     def finish(self,request,sid,status):
         """Only after independently authenticated terminal carrier evidence.
@@ -328,10 +351,12 @@ class Ledger:
         now=time.time() if now is None else now
         with self.transaction() as db:
             rows=db.execute("""SELECT a.request,a.direction,a.state,a.terminal,a.created,
-                b.expires,b.summary_state,b.metrics,
+                b.expires,b.summary_state,b.metrics,COALESCE(a.terminal,o.status) AS carrier_status,
+                o.duration_seconds,o.observed_at AS carrier_observed_at,
                 b.transcript IS NOT NULL AS transcript_available,
                 b.received_wav IS NOT NULL AS received_audio,b.sent_wav IS NOT NULL AS sent_audio
                 FROM attempts a LEFT JOIN live_artifacts b ON a.request=b.request AND b.expires>?
+                LEFT JOIN live_carrier_observation o ON o.request=a.request
                 ORDER BY a.created DESC LIMIT 100""",(now,)).fetchall()
             return [dict(row) for row in rows]
 

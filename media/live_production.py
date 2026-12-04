@@ -76,7 +76,8 @@ class Production:
         rows=await asyncio.to_thread(self.ledger.active_calls)
         # Never return carrier SID, credentials, peer hash or transcript on control path.
         active=[{"request":r["request"],"direction":r["direction"],"state":r["state"],"created":r["created"],
-                 "end_requested":bool(r["end_requested"]),"bound":bool(r["sid"])} for r in rows]
+                 "end_requested":bool(r["end_requested"]),"bound":bool(r["sid"]),
+                 "carrier_status":r["carrier_status"],"carrier_observed_at":r["carrier_observed_at"]} for r in rows]
         r=self.route or {}
         enabled=self.serving and not self.disabled() and bool(r)
         return {"site":self.site,"version":__version__,"live_enabled":enabled,"dispatch_available":enabled and not active and r["settings"]["outgoing"],
