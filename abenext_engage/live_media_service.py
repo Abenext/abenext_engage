@@ -202,7 +202,8 @@ def create_app(ledger,load_authorized_route,validator_factory,connect_ai,summary
                                 greet=options["automatic_greeting"],
                                 greeting_prompt="Speak the saved greeting briefly, identify yourself as AI, then listen.")
             async with asyncio.timeout(options["max_seconds"]):
-                await guarded_relay(run_relay,lambda: stop_check() or (call_stop_check is not None and call_stop_check(request)))
+                await guarded_relay(run_relay,lambda: stop_check() or ledger.end_requested(request)
+                                    or (call_stop_check is not None and call_stop_check(request)))
             relay_ok=True
             # Never treat a media stop as a terminal carrier status.
         except Exception:

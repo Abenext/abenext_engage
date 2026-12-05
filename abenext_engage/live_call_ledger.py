@@ -252,6 +252,8 @@ class Ledger:
             raise Denied("Invalid required consent stage")
         token=secrets.token_hex(32)
         with self.transaction() as db:
+            if db.execute("SELECT 1 FROM live_end_requests WHERE request=?",(request,)).fetchone():
+                raise Denied("Call termination requested")
             row=db.execute("""SELECT a.state,a.sid,a.digest,c.consent_stage,c.expires,c.media_closed
                 FROM attempts a JOIN live_context c ON a.request=c.request WHERE a.request=?""",(request,)).fetchone()
             if (not row or row["state"]!="submitted" or row["sid"]!=sid or not hmac.compare_digest(row["digest"],digest)
@@ -274,6 +276,8 @@ class Ledger:
             if (not row or row["claimed"] or not now<row["expires"] or row["state"]!="submitted"
                     or row["sid"]!=sid or not hmac.compare_digest(row["digest"],digest)):
                 raise Denied("Expired, used or mismatched media ticket")
+            if db.execute("SELECT 1 FROM live_end_requests WHERE request=?",(row["request"],)).fetchone():
+                raise Denied("Call termination requested")
             db.execute("UPDATE media_tickets SET claimed=1 WHERE request=?",(row["request"],))
             return row["request"]
 
@@ -313,6 +317,8 @@ class Ledger:
         if stage not in (1,2):
             raise Denied("Invalid consent stage")
         with self.transaction() as db:
+            if db.execute("SELECT 1 FROM live_end_requests WHERE request=?",(request,)).fetchone():
+                raise Denied("Call termination requested")
             row=db.execute("""SELECT a.state,a.sid,a.digest,c.consent_stage,c.expires
                 FROM attempts a JOIN live_context c ON c.request=a.request WHERE a.request=?""",(request,)).fetchone()
             if (not row or row["state"]!="submitted" or row["sid"]!=sid or row["digest"]!=digest

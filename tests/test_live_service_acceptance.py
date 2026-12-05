@@ -139,3 +139,13 @@ class ServiceAcceptance(unittest.IsolatedAsyncioTestCase):
         self.assertEqual((await self.post(INCOMING))[0],403)
         self.assertIsNone(self.stage())
         self.assertEqual(self.ticket_count(),0)
+
+    async def test_call_end_request_blocks_artifact_consent(self):
+        await self.begin()
+        self.assertEqual((await self.post(CONSENT,{"Digits":"1"}))[0],200)
+        self.ledger.request_end("in:"+SID)
+        self.assertEqual((await self.post(ARTIFACTS,{"Digits":"1"}))[0],403)
+        self.assertEqual(self.stage(),1)
+        self.assertEqual(self.ticket_count(),0)
+        self.assertEqual(self.ai_connections,0)
+        self.assertEqual((await self.post(STATUS,{"CallStatus":"completed"}))[0],200)

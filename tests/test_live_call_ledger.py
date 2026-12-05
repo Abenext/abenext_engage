@@ -70,3 +70,31 @@ class LiveLedgerTests(unittest.TestCase):
             self.reserve(2)
         self.assertTrue(self.ledger.finish(req,sid,"completed"))
         self.assertTrue(self.reserve(2)["new"])
+
+    def test_end_request_prevents_consent_and_new_media_ticket(self):
+        self.reserve(1)
+        req,sid,digest=self.key(1),self.sid(1),"a"*64
+        now=self.now.timestamp()
+        self.ledger.bind(req,sid)
+        self.ledger.request_end(req)
+        with self.assertRaises(Denied):
+            self.ledger.advance_consent(req,sid,digest,1,now=now)
+        self.assertTrue(self.ledger.end_requested(req))
+        with self.assertRaises(Denied):
+            self.reserve(2)
+
+    def test_end_request_revokes_unclaimed_ticket(self):
+        self.reserve(1)
+        req,sid,digest=self.key(1),self.sid(1),"a"*64
+        now=self.now.timestamp()
+        self.ledger.bind(req,sid)
+        self.ledger.advance_consent(req,sid,digest,1,now=now)
+        ticket=self.ledger.issue_media(req,sid,digest,now=now)
+        self.ledger.request_end(req)
+        self.ledger=Ledger(self.tmp.name)
+        with self.assertRaises(Denied):
+            self.ledger.claim_media(ticket,sid,digest,now=now)
+        with self.assertRaises(Denied):
+            self.reserve(2)
+        self.assertTrue(self.ledger.finish(req,sid,"completed"))
+        self.assertTrue(self.reserve(2)["new"])
