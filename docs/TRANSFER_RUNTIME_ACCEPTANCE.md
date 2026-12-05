@@ -111,3 +111,27 @@ result callbacks, durable child-leg dispatch and mapping verification,
 exclusive bridge/hold ownership and fresh media session, approved Urdu audio
 and actual participant acceptance, callback contact resolution/revocation and
 authorized dispatcher. Main, Central and installed sites unchanged.
+
+
+## Signed representative screening and one-use delivery claim
+
+An internal transfer-screen service claims exact mapped TwiML once against
+the existing encrypted ringing reservation. Child screen and choice handlers
+validate actual Twilio SDK-compatible signatures for separate fixed paths,
+read the exact child through an injected authenticated carrier reader, bind
+the parent/account/direction/destination and require a preceding screen.
+An explicit keypad acceptance reserves one representative; replay, decline,
+stop and stale mapping fail closed. The carrier adapter now supports a
+fixed-origin read for an independently authorized child context. No provider
+write is added. The encrypted screening record has a short expiry; cleanup
+must run with the existing retention task. Acceptance alone is not bridge
+confirmation and does not update history to human_confirmed.
+
+The new internal handlers are not registered publicly. Parent stream
+quiescence and actual redirect/bridge dispatch, result/child terminal
+reconciliation, approved assets, fresh media resume, callback dialing and
+live acceptance still require implementation/verification. References:
+https://www.twilio.com/docs/voice/twiml/number ,
+https://www.twilio.com/docs/voice/twiml/sip ,
+https://www.twilio.com/docs/voice/twiml/gather .
+Synthetic signed fixtures only; no site, main or Central change.

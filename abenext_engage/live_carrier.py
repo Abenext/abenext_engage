@@ -117,3 +117,28 @@ class Carrier:
         if confirmed:await asyncio.to_thread(self.ledger.finish,request,sid,state)
         return {"carrier_status":state if state in TERMINAL|{"queued","ringing","initiated","in-progress"} else "unconfirmed",
                 "carrier_termination_confirmed":confirmed,"stop_requested":hangup}
+
+
+    async def read_transfer_child(self,ctx,sid):
+        """Authenticated read for a signed screening handler, never a dial."""
+        from abenext_engage.transfer_child_screen import _identity
+        from abenext_engage.transfer_carrier_plan import dial_plan
+        _identity(ctx)
+        if not isinstance(sid,str) or not CALL_SID.fullmatch(sid) or sid==ctx["parent_sid"]:
+            raise ValueError("Exact child SID required")
+        parent=await asyncio.to_thread(self.ledger.bound_attempt,ctx["request"])
+        if parent["sid"]!=ctx["parent_sid"] or parent["digest"]!=ctx["digest"] or parent["state"]!="submitted":
+            raise PermissionError("Matched active parent required")
+        route=await asyncio.wait_for(self.load(),5)
+        self._credentials(route)
+        if (route["digest"]!=ctx["digest"] or route["account_sid"]!=ctx["account_sid"]
+                or route["calling_number"]!=ctx["calling_number"] or route["public_origin"]!=ctx["public_origin"]):
+            raise PermissionError("Exact current parent route required")
+        plan=dial_plan(ctx["settings"],ctx["mapping"],ctx["mapping_digest"],ctx["indices"],
+            public_origin=ctx["public_origin"],caller_id=ctx["calling_number"],
+            remaining_seconds=ctx["remaining_seconds"],leg_limit=ctx["leg_limit"])
+        row=await asyncio.to_thread(self._request,route,sid)
+        if (row.get("parent_call_sid")!=ctx["parent_sid"] or row.get("direction")!="outbound-dial"
+                or row.get("to") not in plan["targets"]):
+            raise PermissionError("Child outside approved transfer group")
+        return row
