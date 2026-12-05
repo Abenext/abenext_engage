@@ -75,3 +75,32 @@ class ScreeningTests(unittest.IsolatedAsyncioTestCase):
         await self.callback(SCREEN)
         self.ledger.request_end(self.req)
         with self.assertRaises(Denied):await self.callback(CHOICE,"1")
+
+    async def test_guarded_redirect_once_with_synthetic_transport(self):
+        import json
+        from urllib.parse import parse_qs
+        from abenext_engage.live_carrier import Carrier
+        ctx={**self.ctx,"bridge_ready":True,"handlers_ready":True}
+        route={"authorized":True,"digest":self.digest,"account_sid":self.account,
+            "auth_token":"b"*32,"calling_number":self.ctx["calling_number"],"public_origin":self.base,
+            "settings":{**phone_defaults(),"outgoing":True}}
+        parent={"sid":self.parent,"account_sid":self.account,"from":route["calling_number"],
+            "to":"+12025550101","direction":"outbound-api","status":"in-progress"}
+        requests=[]
+        class Response:
+            status=200
+            def __enter__(self):return self
+            def __exit__(self,*args):pass
+            def read(self,n):return json.dumps(parent).encode()
+        class Opener:
+            def open(self,req,timeout):requests.append(req);return Response()
+        async def current():return route.copy()
+        async def original(digest):return route.copy()
+        async def load():return ctx.copy()
+        carrier=Carrier(self.ledger,current,original,opener=Opener())
+        self.assertEqual(await carrier.redirect_transfer(load),{"submitted":True,"bridge_confirmed":False})
+        with self.assertRaises(Denied):await carrier.redirect_transfer(load)
+        posts=[r for r in requests if r.data]
+        self.assertEqual(len(posts),1)
+        self.assertIn("<Dial",parse_qs(posts[0].data.decode())["Twiml"][0])
+        self.assertEqual(self.ledger.history()[0]["transfer_status"],"ringing")

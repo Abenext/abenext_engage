@@ -64,6 +64,6 @@ async def dispatch_due(ledger,request,resolve,flow,carrier):
         # Existing call flow requires the exact same independently approved
         # route when invoking the carrier, and obtains new participant consent.
         return await flow.outgoing(new_id,ctx["peer"],
-            "AUTHORIZE_APPROVED_OUTGOING_CALL_AND_CHARGES",carrier=carrier)
+            "AUTHORIZE_APPROVED_OUTGOING_CALL_AND_CHARGES",carrier=carrier,expected_digest=route["digest"])
     except Exception:
         return {"submitted":False,"uncertain":True}

@@ -113,11 +113,13 @@ class CallFlow:
         await asyncio.to_thread(self.ledger.observe_carrier,row["request"],form["CallSid"],form["CallStatus"],duration)
         return await asyncio.to_thread(self.ledger.finish,row["request"],form["CallSid"],form["CallStatus"])
 
-    async def outgoing(self,request_id,number,confirmation,create_call=None,*,carrier=None):
+    async def outgoing(self,request_id,number,confirmation,create_call=None,*,carrier=None,expected_digest=None):
         """Requires authenticated operator and separately verified permission to contact recipient."""
         if confirmation!="AUTHORIZE_APPROVED_OUTGOING_CALL_AND_CHARGES":
             raise ValueError("Explicit operator authorization required")
         r=await self.route()
+        if expected_digest is not None and r["digest"]!=expected_digest:
+            raise PermissionError("Expected authorized route changed")
         if not isinstance(request_id,str) or not re.fullmatch(r"[0-9a-f]{32}",request_id):
             raise ValueError("Stable request identity required")
         body=prompt(r)
