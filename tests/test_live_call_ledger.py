@@ -53,3 +53,20 @@ class LiveLedgerTests(unittest.TestCase):
         self.reserve(1)
         with self.assertRaises(Denied):
             self.ledger.reserve(self.key(1),"a"*64,"outgoing","+12025550102",self.config,now=self.now)
+
+    def test_decline_persists_and_cannot_be_reversed(self):
+        self.reserve(1)
+        req,sid,digest=self.key(1),self.sid(1),"a"*64
+        self.ledger.bind(req,sid)
+        now=self.now.timestamp()
+        self.assertTrue(self.ledger.decline_consent(req,sid,digest,1,now=now))
+        self.ledger=Ledger(self.tmp.name)
+        self.assertFalse(self.ledger.decline_consent(req,sid,digest,1,now=now))
+        with self.assertRaises(Denied):
+            self.ledger.advance_consent(req,sid,digest,1,now=now)
+        with self.assertRaises(Denied):
+            self.ledger.issue_media(req,sid,digest,now=now)
+        with self.assertRaises(Denied):
+            self.reserve(2)
+        self.assertTrue(self.ledger.finish(req,sid,"completed"))
+        self.assertTrue(self.reserve(2)["new"])

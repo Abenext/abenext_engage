@@ -286,6 +286,28 @@ class Ledger:
                 raise Denied("Carrier callback identity mismatch")
             return dict(row)
 
+    def decline_consent(self,request,sid,digest,stage,*,now=None):
+        """Persist a refusal for the current prompt; no late acceptance or ticket.
+
+        Carrier terminal evidence is still required to release the reservation.
+        An out-of-order or repeated callback cannot change an accepted stage.
+        """
+        now=time.time() if now is None else now
+        if type(stage) is not int or stage not in (1,2):
+            raise Denied("Invalid consent stage")
+        with self.transaction() as db:
+            row=db.execute("""SELECT a.state,a.sid,a.digest,c.consent_stage,c.expires
+                FROM attempts a JOIN live_context c ON a.request=c.request WHERE a.request=?""",(request,)).fetchone()
+            if (not row or row["state"]!="submitted" or row["sid"]!=sid or row["digest"]!=digest
+                    or not now<row["expires"]):
+                raise Denied("Expired or mismatched consent")
+            if row["consent_stage"]==-stage:
+                return False
+            if row["consent_stage"]!=stage-1:
+                raise Denied("Unexpected consent stage")
+            db.execute("UPDATE live_context SET consent_stage=? WHERE request=?",(-stage,request))
+            return True
+
     def advance_consent(self,request,sid,digest,stage,*,now=None):
         now=time.time() if now is None else now
         if stage not in (1,2):

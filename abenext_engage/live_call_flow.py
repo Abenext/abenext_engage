@@ -89,11 +89,12 @@ class CallFlow:
         r=await self.route()
         form=self.signed(r,ARTIFACTS if artifacts else CONSENT,raw,signature)
         row=await asyncio.to_thread(self.match,r,form)
-        if form.get("Digits")!="1":
-            return hangup()
         options=r["settings"]
         requested=any(options[k] for k in ("recording","transcript","automatic_summary"))
         if artifacts and not requested:
+            return hangup()
+        if form.get("Digits")!="1":
+            await asyncio.to_thread(self.ledger.decline_consent,row["request"],form["CallSid"],r["digest"],2 if artifacts else 1)
             return hangup()
         await asyncio.to_thread(self.ledger.advance_consent,row["request"],form["CallSid"],r["digest"],2 if artifacts else 1)
         if requested and not artifacts:
