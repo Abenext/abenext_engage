@@ -54,12 +54,28 @@ async def coordinate(adapter,settings,reason,*,remaining_seconds,leg_limit,round
     def check():
         if adapter.stopped() or loop.time()>=deadline:
             raise TransferUnavailable("Stopped or parent deadline reached")
+    async def bounded(method,*args,limit=5):
+        check()
+        async def monitor():
+            while True:
+                check()
+                await asyncio.sleep(.1)
+        work=asyncio.create_task(method(*args))
+        guard=asyncio.create_task(monitor())
+        try:
+            async with asyncio.timeout(min(limit,deadline-loop.time())):
+                done,_=await asyncio.wait((work,guard),return_when=asyncio.FIRST_COMPLETED)
+                if guard in done:
+                    await guard
+                result=await work
+                check()
+                return result
+        finally:
+            for task in (work,guard):
+                if not task.done():task.cancel()
+            await asyncio.gather(work,guard,return_exceptions=True)
     async def checked(method,*args,limit=5):
-        check()
-        async with asyncio.timeout(min(limit,deadline-loop.time())):
-            result=await method(*args)
-        check()
-        if result is not True:
+        if await bounded(method,*args,limit=limit) is not True:
             raise TransferUnavailable("Required confirmation absent")
     async def auth():
         await checked(adapter.authorize)
@@ -97,10 +113,7 @@ async def coordinate(adapter,settings,reason,*,remaining_seconds,leg_limit,round
             # earlier unresolved reservation as a new attempt.
             await record("ringing",len(group))
             legs+=len(group)
-            check()
-            async with asyncio.timeout(min(cfg["ring_timeout"]+5,deadline-loop.time())):
-                outcome=await adapter.attempt(group)
-            check()
+            outcome=await bounded(adapter.attempt,group,limit=cfg["ring_timeout"]+5)
             if outcome not in OUTCOMES or outcome=="uncertain":
                 raise TransferUnavailable("Carrier outcome unconfirmed")
             await checked(adapter.stop_hold)
