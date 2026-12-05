@@ -63,13 +63,10 @@ class PlaybackTests(unittest.IsolatedAsyncioTestCase):
         c=Carrier()
         # Match the exact final mark, but revoke authorization before play()
         # can publish success. The check in receive() is not sufficient.
-        after_mark=0
+        owner=asyncio.current_task()
         def stop():
-            nonlocal after_mark
-            if any(e["event"]=="mark" for e in c.sent):
-                after_mark+=1
-                return after_mark>=3
-            return False
+            return (asyncio.current_task() is owner and
+                    any(e["event"]=="mark" for e in c.sent))
         with self.assertRaises(PermissionError):
             await play(c,S,(bytes(160),),stop,timeout=2)
         self.assertEqual(c.sent[-1]["event"],"clear")
