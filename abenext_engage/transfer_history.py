@@ -8,6 +8,7 @@ import datetime as dt
 import json
 import hashlib
 import hmac
+import math
 import time
 from abenext_engage.live_call_ledger import REQUEST,CALL_SID,DIGEST,Denied
 from abenext_engage.live_phone_policy import validate, permits
@@ -38,7 +39,7 @@ def append_observation(ledger,request,sid,digest,reason,event,sequence,group_siz
         raise Denied("Use the dedicated callback evidence interface")
     return _append(ledger,request,sid,digest,reason,event,sequence,group_size)
 
-def record_callback_evidence(ledger,request,sid,digest,reason,sequence,peer,*,evidence):
+def record_callback_evidence(ledger,request,sid,digest,reason,sequence,peer,*,evidence,due_at=None):
     """Record a completed offer or separate affirmative/negative caller choice.
 
     Trusted runtime only: it must independently verify the actual caller,
@@ -50,9 +51,12 @@ def record_callback_evidence(ledger,request,sid,digest,reason,sequence,peer,*,ev
     """
     if not isinstance(evidence,str) or evidence not in CALLBACK_EVENTS or not isinstance(peer,str):
         raise Denied("Explicit authenticated callback evidence required")
-    return _append(ledger,request,sid,digest,reason,evidence,sequence,0,callback_peer=peer)
+    if due_at is not None and (evidence!="callback_offer_completed" or type(due_at) not in (int,float)
+            or not math.isfinite(due_at)):
+        raise Denied("Only the authenticated offer may specify an exact UTC due time")
+    return _append(ledger,request,sid,digest,reason,evidence,sequence,0,callback_peer=peer,due_at=due_at)
 
-def _append(ledger,request,sid,digest,reason,event,sequence,group_size,*,callback_peer=None):
+def _append(ledger,request,sid,digest,reason,event,sequence,group_size,*,callback_peer=None,due_at=None):
     if (not isinstance(request,str) or not REQUEST.fullmatch(request)
             or not isinstance(sid,str) or not CALL_SID.fullmatch(sid)
             or not isinstance(digest,str) or not DIGEST.fullmatch(digest)
@@ -92,11 +96,13 @@ def _append(ledger,request,sid,digest,reason,event,sequence,group_size,*,callbac
             data={"reason":reason,"events":[],"attempt_count":0}
         events=data["events"]
         observation={"event":event,"group_size":group_size}
+        if event=="callback_offer_completed":
+            observation["due_at"]=due_at
         if event in CALLBACK_EVENTS and not hmac.compare_digest(parent["peer_hash"],
                 hashlib.sha256((digest+callback_peer).encode()).hexdigest()):
             raise Denied("Original callback peer mismatch")
         if sequence<=len(events):
-            if all(events[sequence-1][k]==v for k,v in observation.items()):
+            if all(events[sequence-1].get(k)==v for k,v in observation.items()):
                 return False
             raise Denied("Conflicting transfer observation")
         if sequence!=len(events)+1:
@@ -121,6 +127,16 @@ def _append(ledger,request,sid,digest,reason,event,sequence,group_size,*,callbac
             if (route.get("authorized") is not True or route.get("digest")!=digest
                     or not permits(validate(route["settings"]),"outgoing",callback_peer)):
                 raise Denied("Original peer is not eligible for callback review")
+        if event=="callback_offer_completed" and due_at is not None:
+            if not now+60<=due_at<expiry:
+                raise Denied("Callback due time must be at least one minute ahead and before retention expiry")
+            data["callback_due_at"]=due_at
+        if event=="callback_accepted" and data.get("callback_due_at") is not None:
+            if data["callback_due_at"]<=now:
+                raise Denied("Callback offer time has expired")
+            data["callback_schedule_state"]="scheduled_review"
+        if event=="callback_declined":
+            data.pop("callback_due_at",None)
         data["attempt_count"]+=group_size
         events.append({**observation,"observed_at":dt.datetime.fromtimestamp(now,dt.timezone.utc).isoformat()})
         payload=seal(ledger.private,request,"transfer_history",json.dumps(data,separators=(",",":")).encode())
@@ -135,6 +151,31 @@ def history_metadata(private,db,request,now):
     try:
         data=json.loads(unseal(private,request,"transfer_history",row["payload"]))
         return {"transfer_status":data["events"][-1]["event"],
-                "transfer_attempt_count":data["attempt_count"],"transfer_reason":data["reason"]}
+                "transfer_attempt_count":data["attempt_count"],"transfer_reason":data["reason"],
+                "callback_due_at":data.get("callback_due_at") if data.get("callback_schedule_state")=="scheduled_review" else None}
     except Exception:
         return {**empty,"transfer_status":"unavailable"}
+
+def due_callback_reviews(ledger,*,now=None):
+    """Read due status-only review requests. No contact resolution or dispatch.
+
+    The current route, opt-out, fresh consent and independent authorization
+    must be checked before any future dial. Retention bounds the scan.
+    """
+    now=time.time() if now is None else now
+    if type(now) not in (int,float) or not math.isfinite(now):raise Denied("Valid UTC time required")
+    with ledger.transaction() as db:
+        rows=db.execute("""SELECT h.request,h.payload FROM live_transfer_history h
+            JOIN attempts a ON h.request=a.request JOIN live_context c ON h.request=c.request
+            WHERE h.expires>? AND a.state='terminal' AND c.media_closed=1
+            ORDER BY h.request LIMIT 201""",(now,)).fetchall()
+        if len(rows)>200:raise Denied("Review scan limit exceeded")
+        due=[]
+        for row in rows:
+            data=json.loads(unseal(ledger.private,row["request"],"transfer_history",row["payload"]))
+            when=data.get("callback_due_at")
+            if (data.get("callback_schedule_state")=="scheduled_review" and
+                    data["events"][-1]["event"]=="callback_accepted" and
+                    type(when) in (int,float) and when<=now):
+                due.append({"request":row["request"],"due_at":when,"state":"review_due"})
+        return sorted(due,key=lambda x:(x["due_at"],x["request"]))

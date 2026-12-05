@@ -79,3 +79,35 @@ callback queue, scheduled call, verified speech detector or authorization to
 dial. Actual authenticated offer/choice recognition, fresh media resume,
 contact resolution, callback scheduling and carrier handover remain pending.
 No new public endpoints, provider requests, license changes or deployment.
+
+
+## Combined routing, audio, Urdu consent and callback scheduling increment
+
+- Internal Twilio Dial TwiML plan accepts mobile/landline and separately
+  mapped TLS SIP/3CX/PBX references; mapping digest, group/leg limit,
+  remaining-time buffer, no recording, exact fixed callback paths. Those
+  callback paths are NOT registered. No carrier request or actual bridge.
+- Pure reconciliation requires independently verified exact child account,
+  parent, destination and direction, all expected child identities, separate
+  representative affirmative acceptance and confirmed bridge. Unknown or
+  answered-only state stays uncertain. Fresh-resume gate requires prior
+  terminal failure, release, stopped hold, caller present and fresh authority.
+- Urdu audio preparation binds the exact stage, requested artifact uses,
+  retention text and WAV digest. Hold asset uses bounded PCM validation.
+  No audio recording generated or hosted, no provider speech consent
+  recognition, existing live keypad path remains unchanged.
+- Exact UTC due time can be captured with a callback offer and becomes a
+  scheduled manual-review request only on separate affirmative acceptance.
+  Due reviews are exposed internally only after parent terminal evidence and
+  media closure. Encrypted payload and retention reused, no new table,
+  no scheduled call or automatic provider dispatch.
+
+Twilio references: https://www.twilio.com/docs/voice/twiml/dial ,
+https://www.twilio.com/docs/voice/twiml/sip ,
+https://www.twilio.com/docs/voice/twiml/gather .
+Synthetic regression tests added; current CI and real-provider acceptance
+pending. A production adapter must still implement authenticated screen and
+result callbacks, durable child-leg dispatch and mapping verification,
+exclusive bridge/hold ownership and fresh media session, approved Urdu audio
+and actual participant acceptance, callback contact resolution/revocation and
+authorized dispatcher. Main, Central and installed sites unchanged.
