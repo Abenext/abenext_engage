@@ -142,3 +142,44 @@ class Carrier:
                 or row.get("to") not in plan["targets"]):
             raise PermissionError("Child outside approved transfer group")
         return row
+
+
+    async def redirect_transfer(self,load_transfer_context):
+        """Internal once-only REST redirect, requiring independent bridge readiness.
+
+        The supplied loader must verify transfer entitlement, quiesced exclusive
+        parent audio ownership, deployed signed handlers, remaining lifetime
+        and current stop/consent. No default loader or public caller is wired.
+        REST response is submission evidence only, never bridge confirmation.
+        """
+        from abenext_engage.transfer_child_screen import claim_plan,_identity
+        ctx=await asyncio.wait_for(load_transfer_context(),5)
+        _identity(ctx)
+        if ctx.get("bridge_ready") is not True or ctx.get("handlers_ready") is not True:
+            raise PermissionError("Verified bridge and signed handlers required")
+        route=await asyncio.wait_for(self.load(),5)
+        self._credentials(route)
+        if any(route[k]!=ctx[k] for k in ("digest","account_sid","calling_number","public_origin")):
+            raise PermissionError("Exact route required")
+        parent=await asyncio.to_thread(self.ledger.bound_attempt,ctx["request"])
+        if parent["sid"]!=ctx["parent_sid"] or parent["state"]!="submitted" or parent["digest"]!=ctx["digest"]:
+            raise PermissionError("Exact active parent required")
+        row=await asyncio.to_thread(self._request,route,parent["sid"])
+        direction,number=self._peer(route,row)
+        matched=await asyncio.to_thread(self.ledger.matched_call,parent["sid"],route["digest"],number,direction)
+        if matched["request"]!=ctx["request"] or row.get("status")!="in-progress":
+            raise PermissionError("Parent not verified active")
+        body=await asyncio.to_thread(claim_plan,self.ledger,ctx)
+        # Durable claim precedes write. A failed or timed-out redirect must
+        # be independently reconciled; never automatically retry.
+        try:
+            fresh=await asyncio.wait_for(load_transfer_context(),5)
+            current=await asyncio.wait_for(self.load(),5)
+            if fresh!=ctx or current!=route or await asyncio.to_thread(self.ledger.end_requested,ctx["request"]):
+                raise PermissionError("Admission changed")
+            result=await asyncio.to_thread(self._request,route,parent["sid"],{"Twiml":body})
+            if self._peer(route,result)!=(direction,number) or result.get("status")!="in-progress":
+                raise ValueError("Redirect outcome unconfirmed")
+            return {"submitted":True,"bridge_confirmed":False}
+        except Exception:
+            return {"submitted":False,"uncertain":True,"bridge_confirmed":False}

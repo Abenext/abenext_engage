@@ -376,7 +376,15 @@ class Ledger:
     def purge_expired(self,*,now=None):
         now=time.time() if now is None else now
         with self.transaction() as db:
+            # Screen claims retain their tombstone until the parent history
+            # expires; remove encrypted targets and SIDs at their own expiry.
+            db.execute("""CREATE TABLE IF NOT EXISTS live_transfer_screen(
+                request TEXT NOT NULL, sequence INTEGER NOT NULL, expires REAL NOT NULL,
+                payload BLOB NOT NULL, PRIMARY KEY(request,sequence))""")
+            db.execute("UPDATE live_transfer_screen SET payload=? WHERE expires<=?",(b"",now))
             db.execute("DELETE FROM live_transfer_history WHERE expires<=?",(now,))
+            db.execute("""DELETE FROM live_transfer_screen WHERE expires<=?
+                AND request NOT IN (SELECT request FROM live_transfer_history)""",(now,))
             return db.execute("DELETE FROM live_artifacts WHERE expires<=?",(now,)).rowcount
 
     def history(self,*,now=None):

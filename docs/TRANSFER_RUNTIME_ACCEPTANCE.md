@@ -135,3 +135,29 @@ https://www.twilio.com/docs/voice/twiml/number ,
 https://www.twilio.com/docs/voice/twiml/sip ,
 https://www.twilio.com/docs/voice/twiml/gather .
 Synthetic signed fixtures only; no site, main or Central change.
+
+
+## Guarded carrier, audio and callback dispatch integration
+
+- Added internal fixed-origin parent call REST redirect after authenticated
+  active-parent read, independently approved bridge/handler readiness,
+  exact durable one-use TwiML claim and fresh admission. No default context
+  loader, public route or live redirect. REST submission is not human
+  connection evidence. Twilio call modification reference:
+  https://www.twilio.com/docs/voice/api/call-resource .
+- Added exclusive-stream approved hold playback, Urdu disclosure followed
+  by separate DTMF choice and a fresh-session resume gate. No voice asset
+  provisioned, no natural speech consent, no reuse of old media ticket.
+- Added internal due callback dispatcher with fresh permission/route/peer
+  binding, 15-minute review window, durable single claim and existing
+  outgoing CallFlow; no scheduler hook or provider call executed.
+- Existing retention cleanup removes expired encrypted screen payloads
+  while retaining the claim tombstone until transfer history expiry.
+- Added synthetic audio and dispatch tests. CI pending.
+
+Still not production-ready: existing WebSocket finalizer closes media and
+marks the parent uncertain; a provider-verified ownership transition,
+signed endpoint registration and actual bridge/result reconciliation are
+required before enabling redirect. Approved audio, fresh AI media admission,
+callback scheduler registration and actual authorized end-to-end calls
+remain open. No main, Central, installed-site or licensing change.
