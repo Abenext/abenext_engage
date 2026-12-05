@@ -43,3 +43,34 @@ def keypad_choice(stage,digits,*,playback_confirmed,stopped):
     if type(stage) is not int or stage not in (1,2):raise ValueError("Consent stage required")
     if playback_confirmed is not True or stopped is not False:return "unconfirmed"
     return "accepted" if digits=="1" else "declined"
+
+
+def load_private_wav(private,name,approved_sha256):
+    """Read a provisioned operator-owned WAV without following symlinks.
+
+    Exact content digest is mandatory. No arbitrary paths, URL fetch, generated
+    voice, or implicit approval. Existing frame validator verifies format.
+    """
+    import os
+    import stat
+    import re
+    from pathlib import Path
+    if not isinstance(name,str) or not re.fullmatch(r"[a-zA-Z0-9_-]{1,64}\.wav",name):
+        raise ValueError("Simple approved WAV filename required")
+    root=Path(private)/"engage-transfer-audio"
+    if root.is_symlink() or not root.is_dir():raise ValueError("Private audio directory required")
+    flags=os.O_RDONLY|os.O_NOFOLLOW|os.O_NONBLOCK
+    directory=os.open(root,os.O_RDONLY|os.O_DIRECTORY|os.O_NOFOLLOW)
+    try:
+        info=os.fstat(directory)
+        if info.st_uid!=os.getuid() or info.st_mode&0o077:raise ValueError("Private audio directory permissions")
+        fd=os.open(name,flags,dir_fd=directory)
+        with os.fdopen(fd,"rb") as stream:
+            info=os.fstat(stream.fileno())
+            if not stat.S_ISREG(info.st_mode) or info.st_uid!=os.getuid() or info.st_mode&0o077:
+                raise ValueError("Private audio file permissions")
+            raw=stream.read(330001)
+        wav_frames(raw,approved_sha256)
+        return raw
+    finally:
+        os.close(directory)

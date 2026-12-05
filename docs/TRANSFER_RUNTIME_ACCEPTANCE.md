@@ -182,3 +182,22 @@ https://www.twilio.com/docs/voice/twiml/number
 Production media ownership transition, resume ticket, actual hold audio
 provision, scheduler and provider acceptance remain pending. Main,
 licensing and deployed sites unchanged.
+
+
+## Fresh ticket and optional scheduler increment
+
+Fixed the prior CI regression (missing httpx) by using the repository's
+existing raw ASGI testing pattern; no extra production dependency.
+Added a durable single fresh-ticket rotation after independently confirmed
+failed transfer, exclusive old socket release, hold clear, current
+authorization and remaining time. Restricted to non-retaining calls;
+artifact segmentation and actual media handoff/finalizer wiring are not
+implemented. A new relay must independently enforce the original deadline.
+Added private owner-only WAV asset loading with exact hash, no symlinks,
+format limits. No actual approved Urdu/hold WAV has been supplied.
+Added one-job-per-tick optional callback scheduler integrated with the
+ASGI lifespan only when explicitly injected. No production resolver,
+scheduler instance or live activation exists. Existing admission and
+durable dispatch checks remain. Added synthetic regressions for ticket
+rotation, private assets and scheduler gating; CI pending. No provider
+call or deployment performed. Main and licensing unchanged.

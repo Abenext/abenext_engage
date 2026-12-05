@@ -108,30 +108,38 @@ class ScreeningTests(unittest.IsolatedAsyncioTestCase):
     async def test_opt_in_signed_child_and_result_endpoints(self):
         from abenext_engage.transfer_result_service import TransferCallbacks,CHILD,RESULT
         from abenext_engage.live_media_service import create_app
-        from httpx import AsyncClient,ASGITransport
         claim_plan(self.ledger,self.ctx)
         service=TransferCallbacks(self.ledger,self.load,lambda ctx:self.validator,self.read)
         app=create_app(self.ledger,self.load,lambda ctx:self.validator,None,
             stop_check=lambda:False,transfer_callbacks=service)
         default=create_app(self.ledger,self.load,lambda ctx:self.validator,None,stop_check=lambda:False)
         self.assertNotIn(RESULT,[r.path for r in default.routes])
-        async with AsyncClient(transport=ASGITransport(app=app),base_url=self.base) as client:
-            async def post(path,fields,valid=True):
-                sig=self.validator.compute_signature(self.base+path,fields) if valid else "invalid"
-                return await client.post(path,data=fields,headers={"X-Twilio-Signature":sig})
-            child={"CallSid":self.sid,"AccountSid":self.account,"ParentCallSid":self.parent}
-            self.assertEqual((await post(CHILD,child,False)).status_code,403)
-            self.assertEqual((await post(CHILD,child)).status_code,200)
-            self.assertEqual((await post(SCREEN,child)).status_code,200)
-            self.assertEqual((await post(CHOICE,{**child,"Digits":"1"})).status_code,200)
-            self.child["status"]="completed"
-            action={"CallSid":self.parent,"AccountSid":self.account,"DialCallSid":self.sid,
-                "DialBridged":"true","DialCallStatus":"completed"}
-            response=await post(RESULT,action)
-            self.assertEqual(response.status_code,200)
-            self.assertIsNotNone(fromstring(response.text).find("Hangup"))
-            self.assertEqual(self.ledger.history()[0]["transfer_status"],"human_confirmed")
-            self.assertEqual((await post(RESULT,action)).status_code,403)
+        async def post(path,fields,valid=True):
+            sig=self.validator.compute_signature(self.base+path,fields) if valid else "invalid"
+            events=[]
+            async def receive():
+                return {"type":"http.request","body":urlencode(fields).encode(),"more_body":False}
+            async def send(message):events.append(message)
+            await app({"type":"http","asgi":{"version":"3.0"},"http_version":"1.1",
+                "method":"POST","scheme":"https","path":path,"raw_path":path.encode(),
+                "root_path":"","query_string":b"","headers":[(b"host",b"example.invalid"),
+                    (b"content-type",b"application/x-www-form-urlencoded"),(b"x-twilio-signature",sig.encode())],
+                "client":("127.0.0.1",12345),"server":("example.invalid",443)},receive,send)
+            return (next(x["status"] for x in events if x["type"]=="http.response.start"),
+                b"".join(x.get("body",b"") for x in events if x["type"]=="http.response.body"))
+        child={"CallSid":self.sid,"AccountSid":self.account,"ParentCallSid":self.parent}
+        self.assertEqual((await post(CHILD,child,False))[0],403)
+        self.assertEqual((await post(CHILD,child))[0],200)
+        self.assertEqual((await post(SCREEN,child))[0],200)
+        self.assertEqual((await post(CHOICE,{**child,"Digits":"1"}))[0],200)
+        self.child["status"]="completed"
+        action={"CallSid":self.parent,"AccountSid":self.account,"DialCallSid":self.sid,
+            "DialBridged":"true","DialCallStatus":"completed"}
+        status,body=await post(RESULT,action)
+        self.assertEqual(status,200)
+        self.assertIsNotNone(fromstring(body).find("Hangup"))
+        self.assertEqual(self.ledger.history()[0]["transfer_status"],"human_confirmed")
+        self.assertEqual((await post(RESULT,action))[0],403)
 
     async def test_answered_without_acceptance_remains_uncertain(self):
         from abenext_engage.transfer_result_service import TransferCallbacks,RESULT
