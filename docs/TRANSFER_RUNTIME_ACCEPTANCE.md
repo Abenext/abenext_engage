@@ -38,3 +38,28 @@ Added in-process ASGI acceptance tests of the existing service with genuine Twil
 
 ## Shared contract compatibility vector
 Both review repositories contain the identical public synthetic Ed25519 vector for example.invalid, a fictional site and fixed historic test time. The private test key was discarded. Central tests compare its actual grant builder and canonical bytes to the vector; Engage tests consume it through its actual response validator and reject changed site, digest, expiry, limits and tampering. This is offline interoperability evidence only, not a real site grant, signing key provisioning, endpoint acceptance, permission to activate, or actual provider verification. No production configuration or existing AI licensing change. CI results pending.
+
+
+## Follow-up: review-only consent wording and pre-dispatch checks
+
+The coordinator rechecks authorization and remaining parent time after durable
+ringing reservation, before any child-leg adapter invocation. Revocation or
+insufficient time leaves the reservation uncertain for reconciliation; no retry
+or AI resume. Playback rechecks stop at the success boundary. Synthetic
+regression tests cover these paths. This does not add a carrier adapter or
+establish production media ownership.
+
+Draft natural Urdu consent wording for owner/voice review only (not deployed):
+
+- AI disclosure: السلام علیکم۔ میں ایک خودکار اے آئی معاون ہوں۔ آپ سے بات کرنے کے لیے آپ کی آواز اے آئی سروس کے ذریعے استعمال ہوگی۔ کیا آپ اس پر رضامند ہیں؟
+- Artifact disclosure (include only requested uses and actual retention):
+  اس کال کی [ریکارڈنگ / گفتگو کی تحریر / اے آئی خلاصہ] زیادہ سے زیادہ [مدت] دن تک محفوظ رکھا جائے گا۔ کیا آپ اس کی الگ سے اجازت دیتے ہیں؟
+- Decline: ٹھیک ہے، آپ کی اجازت کے بغیر یہ عمل نہیں کیا جائے گا۔
+
+Existing keypad consent remains unchanged. Do not use a generated or recorded
+asset until its exact content, voice, language, digest and delivery are approved;
+do not interpret silence, interruption, mere playback completion or a transfer
+request as affirmative consent. Actual speech consent recognition and playback
+integration, authenticated child-leg adapter, hold ownership, confirmed human
+handover, fresh resume, callback persistence and real provider acceptance remain
+open. Main, Central licensing and installed sites are unchanged.

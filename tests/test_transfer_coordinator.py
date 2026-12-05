@@ -83,3 +83,18 @@ class CoordinatorTests(unittest.IsolatedAsyncioTestCase):
         a.stop=True
         self.assertEqual((await self.run_case(a))["status"],"not_started")
         self.assertFalse(a.trace)
+
+    async def test_revoked_after_ringing_reservation_never_dispatches(self):
+        class Revoked(Fixture):
+            async def record(self,event,group_size):
+                result=await super().record(event,group_size)
+                if event=="ringing":
+                    self.deny="authorize"
+                return result
+        a=Revoked(("human_confirmed",))
+        result=await self.run_case(a)
+        self.assertEqual(result["status"],"uncertain")
+        self.assertIn(("record","ringing",1),a.trace)
+        self.assertFalse(any(x[0]=="attempt" for x in a.trace))
+        self.assertIn(("quarantine",),a.trace)
+        self.assertNotIn(("resume",),a.trace)

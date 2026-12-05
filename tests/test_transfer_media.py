@@ -58,3 +58,18 @@ class PlaybackTests(unittest.IsolatedAsyncioTestCase):
         c=Carrier()
         with self.assertRaises(PermissionError):await play(c,S,(bytes(160),),lambda:True,timeout=2)
         self.assertNotIn("media",[x["event"] for x in c.sent])
+
+    async def test_stop_at_success_boundary_clears_playback(self):
+        c=Carrier()
+        # Match the exact final mark, but revoke authorization before play()
+        # can publish success. The check in receive() is not sufficient.
+        after_mark=0
+        def stop():
+            nonlocal after_mark
+            if any(e["event"]=="mark" for e in c.sent):
+                after_mark+=1
+                return after_mark>=3
+            return False
+        with self.assertRaises(PermissionError):
+            await play(c,S,(bytes(160),),stop,timeout=2)
+        self.assertEqual(c.sent[-1]["event"],"clear")

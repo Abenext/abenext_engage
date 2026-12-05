@@ -84,6 +84,10 @@ async def play(carrier,stream,frames,stop_check,*,timeout):
                 done,active=await asyncio.wait(active,return_when=asyncio.FIRST_COMPLETED)
                 for t in done:t.result()
                 if receiver in done:
+                    # Recheck the local stop switch at the actual success
+                    # boundary, even if the matching mark won the task race.
+                    if stop_check():
+                        raise PermissionError("Playback stopped")
                     completed=True
                     return True
     finally:

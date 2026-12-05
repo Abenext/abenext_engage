@@ -112,7 +112,13 @@ async def coordinate(adapter,settings,reason,*,remaining_seconds,leg_limit,round
             # A durable event precedes dispatch: a retry must not treat an
             # earlier unresolved reservation as a new attempt.
             await record("ringing",len(group))
+            # Reservation itself can outlive the authorization or consume
+            # the remaining ring window. Never dispatch against that stale
+            # snapshot. An unresolved reservation is quarantined, not retried.
             legs+=len(group)
+            await auth()
+            if left()<cfg["ring_timeout"]+5:
+                raise TransferUnavailable("Reserved leg no longer fits parent deadline")
             outcome=await bounded(adapter.attempt,group,limit=cfg["ring_timeout"]+5)
             if outcome not in OUTCOMES or outcome=="uncertain":
                 raise TransferUnavailable("Carrier outcome unconfirmed")
