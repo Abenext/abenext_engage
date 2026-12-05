@@ -5,7 +5,7 @@ from pathlib import Path
 from abenext_engage.live_artifact_crypto import initialize
 from abenext_engage.live_call_ledger import Ledger,Denied
 from abenext_engage.live_phone_policy import defaults
-from abenext_engage.transfer_history import append_observation
+from abenext_engage.transfer_history import append_observation, record_callback_evidence
 
 class TransferHistoryTests(unittest.TestCase):
     def setUp(self):
@@ -70,3 +70,52 @@ class TransferHistoryTests(unittest.TestCase):
         self.ledger.purge_expired(now=future)
         with self.ledger.transaction() as db:
             self.assertEqual(db.execute("SELECT COUNT(*) FROM live_transfer_history").fetchone()[0],0)
+
+    def callback(self,event,sequence,peer="+12025550101"):
+        return record_callback_evidence(self.ledger,self.request,self.sid,self.digest,
+            "no_answer",sequence,peer,evidence=event)
+
+    def exhausted(self):
+        self.add("announcement_completed",1)
+        self.add("ringing",2,1)
+        self.add("no_answer",3)
+        self.add("unavailable",4)
+
+    def test_callback_requires_offer_then_explicit_choice_and_original_peer(self):
+        self.exhausted()
+        with self.assertRaises(Denied):self.callback("callback_accepted",5)
+        with self.assertRaises(Denied):self.add("callback_offer_completed",5)
+        with self.assertRaises(Denied):self.callback("callback_offer_completed",5,"+12025550103")
+        self.assertTrue(self.callback("callback_offer_completed",5))
+        with self.assertRaises(Denied):self.callback("silence",6)
+        self.assertTrue(self.callback("callback_accepted",6))
+        self.assertFalse(self.callback("callback_accepted",6))
+        with self.assertRaises(Denied):self.callback("callback_accepted",6,"+12025550103")
+        with self.assertRaises(Denied):self.callback("callback_declined",6)
+        row=Ledger(self.ledger.private).history()[0]
+        self.assertEqual(row["transfer_status"],"callback_accepted")
+        self.assertEqual(row["transfer_attempt_count"],1)
+        with self.ledger.transaction() as db:
+            payload=db.execute("SELECT payload FROM live_transfer_history").fetchone()[0]
+            self.assertNotIn(b"callback_accepted",payload)
+            self.assertNotIn(b"+12025550101",payload)
+
+    def test_callback_decline_is_final(self):
+        self.exhausted()
+        self.callback("callback_offer_completed",5)
+        self.assertTrue(self.callback("callback_declined",6))
+        with self.assertRaises(Denied):self.callback("callback_accepted",7)
+
+    def test_callback_stop_expiry_or_closed_media_blocks_choice(self):
+        self.exhausted()
+        self.callback("callback_offer_completed",5)
+        with self.ledger.transaction() as db:
+            db.execute("UPDATE live_context SET expires=? WHERE request=?",(time.time()-1,self.request))
+        with self.assertRaises(Denied):self.callback("callback_accepted",6)
+        with self.ledger.transaction() as db:
+            db.execute("UPDATE live_context SET expires=?,media_closed=1 WHERE request=?",(time.time()+60,self.request))
+        with self.assertRaises(Denied):self.callback("callback_accepted",6)
+        with self.ledger.transaction() as db:
+            db.execute("UPDATE live_context SET media_closed=0 WHERE request=?",(self.request,))
+        self.ledger.request_end(self.request)
+        with self.assertRaises(Denied):self.callback("callback_accepted",6)

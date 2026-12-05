@@ -63,3 +63,19 @@ request as affirmative consent. Actual speech consent recognition and playback
 integration, authenticated child-leg adapter, hold ownership, confirmed human
 handover, fresh resume, callback persistence and real provider acceptance remain
 open. Main, Central licensing and installed sites are unchanged.
+
+
+## Callback review evidence persistence
+
+The existing encrypted transfer history now supports a completed callback
+offer followed by a distinct accepted or declined observation. A dedicated
+internal interface binds evidence to the original parent SID, route digest,
+peer hash and outgoing number policy, requires active consented media and
+rejects new choices after stop, expiration or media closure. Replays are
+idempotent; conflicting or out-of-order observations are denied. The
+original peer number is not added to the history. Existing retention and
+administrator status access apply. This is a manual review status, not a
+callback queue, scheduled call, verified speech detector or authorization to
+dial. Actual authenticated offer/choice recognition, fresh media resume,
+contact resolution, callback scheduling and carrier handover remain pending.
+No new public endpoints, provider requests, license changes or deployment.

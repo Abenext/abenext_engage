@@ -6,9 +6,11 @@ sharing. The parent call and original encrypted route must already exist.
 """
 import datetime as dt
 import json
+import hashlib
+import hmac
 import time
 from abenext_engage.live_call_ledger import REQUEST,CALL_SID,DIGEST,Denied
-from abenext_engage.live_phone_policy import validate
+from abenext_engage.live_phone_policy import validate, permits
 from abenext_engage.live_artifact_crypto import seal,unseal
 from abenext_engage.transfer_draft_policy import TRIGGERS
 
@@ -18,8 +20,11 @@ NEXT={
     "busy":{"ringing","unavailable","stopped"},
     "no_answer":{"ringing","unavailable","stopped"},
     "failed":{"ringing","unavailable","stopped"},
+    "unavailable":{"callback_offer_completed","stopped"},
+    "callback_offer_completed":{"callback_accepted","callback_declined","stopped"},
 }
 MAX_EVENTS=24
+CALLBACK_EVENTS={"callback_offer_completed","callback_accepted","callback_declined"}
 
 def append_observation(ledger,request,sid,digest,reason,event,sequence,group_size=0):
     """Append a status-only observation from a trusted, authorized runtime.
@@ -29,6 +34,25 @@ def append_observation(ledger,request,sid,digest,reason,event,sequence,group_siz
     occur in the actual runtime before this method is called. An uncertain
     observation prohibits further automated attempts.
     """
+    if not isinstance(event,str) or event in CALLBACK_EVENTS:
+        raise Denied("Use the dedicated callback evidence interface")
+    return _append(ledger,request,sid,digest,reason,event,sequence,group_size)
+
+def record_callback_evidence(ledger,request,sid,digest,reason,sequence,peer,*,evidence):
+    """Record a completed offer or separate affirmative/negative caller choice.
+
+    Trusted runtime only: it must independently verify the actual caller,
+    exact offer playback and explicit participant choice, current route
+    authorization, and permission to offer a future call. Never pass model
+    guesses, silence, transcript text or browser input as evidence.
+    This records a status-only manual review request, not a scheduled call,
+    dispatch authorization or contact permission for any later dial.
+    """
+    if not isinstance(evidence,str) or evidence not in CALLBACK_EVENTS or not isinstance(peer,str):
+        raise Denied("Explicit authenticated callback evidence required")
+    return _append(ledger,request,sid,digest,reason,evidence,sequence,0,callback_peer=peer)
+
+def _append(ledger,request,sid,digest,reason,event,sequence,group_size,*,callback_peer=None):
     if (not isinstance(request,str) or not REQUEST.fullmatch(request)
             or not isinstance(sid,str) or not CALL_SID.fullmatch(sid)
             or not isinstance(digest,str) or not DIGEST.fullmatch(digest)
@@ -40,7 +64,8 @@ def append_observation(ledger,request,sid,digest,reason,event,sequence,group_siz
     now=time.time()
     with ledger.transaction() as db:
         parent=db.execute("""SELECT a.sid,a.digest,a.state,a.created,c.consent_stage,
-            t.claimed,e.request AS stop_request FROM attempts a
+            t.claimed,c.peer_hash,c.expires AS consent_expires,c.media_closed,
+            e.request AS stop_request FROM attempts a
             JOIN live_context c ON a.request=c.request
             LEFT JOIN media_tickets t ON a.request=t.request
             LEFT JOIN live_end_requests e ON a.request=e.request
@@ -67,6 +92,9 @@ def append_observation(ledger,request,sid,digest,reason,event,sequence,group_siz
             data={"reason":reason,"events":[],"attempt_count":0}
         events=data["events"]
         observation={"event":event,"group_size":group_size}
+        if event in CALLBACK_EVENTS and not hmac.compare_digest(parent["peer_hash"],
+                hashlib.sha256((digest+callback_peer).encode()).hexdigest()):
+            raise Denied("Original callback peer mismatch")
         if sequence<=len(events):
             if all(events[sequence-1][k]==v for k,v in observation.items()):
                 return False
@@ -81,6 +109,18 @@ def append_observation(ledger,request,sid,digest,reason,event,sequence,group_siz
         if event=="ringing" and (parent["state"]!="submitted" or parent["stop_request"]
                 or data["attempt_count"]+group_size>10):
             raise Denied("Transfer attempt unavailable")
+        if event in CALLBACK_EVENTS:
+            if (parent["state"]!="submitted" or parent["stop_request"]
+                    or parent["media_closed"] or now>=parent["consent_expires"]
+                    or not hmac.compare_digest(parent["peer_hash"],
+                        hashlib.sha256((digest+callback_peer).encode()).hexdigest())):
+                raise Denied("Active consented original peer required")
+            original=db.execute("SELECT payload FROM live_route_archive WHERE digest=?",(digest,)).fetchone()
+            if not original:raise Denied("Original route unavailable")
+            route=json.loads(unseal(ledger.private,digest,"carrier_route",original["payload"]))
+            if (route.get("authorized") is not True or route.get("digest")!=digest
+                    or not permits(validate(route["settings"]),"outgoing",callback_peer)):
+                raise Denied("Original peer is not eligible for callback review")
         data["attempt_count"]+=group_size
         events.append({**observation,"observed_at":dt.datetime.fromtimestamp(now,dt.timezone.utc).isoformat()})
         payload=seal(ledger.private,request,"transfer_history",json.dumps(data,separators=(",",":")).encode())
