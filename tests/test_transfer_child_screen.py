@@ -104,3 +104,41 @@ class ScreeningTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(len(posts),1)
         self.assertIn("<Dial",parse_qs(posts[0].data.decode())["Twiml"][0])
         self.assertEqual(self.ledger.history()[0]["transfer_status"],"ringing")
+
+    async def test_opt_in_signed_child_and_result_endpoints(self):
+        from abenext_engage.transfer_result_service import TransferCallbacks,CHILD,RESULT
+        from abenext_engage.live_media_service import create_app
+        from httpx import AsyncClient,ASGITransport
+        claim_plan(self.ledger,self.ctx)
+        service=TransferCallbacks(self.ledger,self.load,lambda ctx:self.validator,self.read)
+        app=create_app(self.ledger,self.load,lambda ctx:self.validator,None,
+            stop_check=lambda:False,transfer_callbacks=service)
+        default=create_app(self.ledger,self.load,lambda ctx:self.validator,None,stop_check=lambda:False)
+        self.assertNotIn(RESULT,[r.path for r in default.routes])
+        async with AsyncClient(transport=ASGITransport(app=app),base_url=self.base) as client:
+            async def post(path,fields,valid=True):
+                sig=self.validator.compute_signature(self.base+path,fields) if valid else "invalid"
+                return await client.post(path,data=fields,headers={"X-Twilio-Signature":sig})
+            child={"CallSid":self.sid,"AccountSid":self.account,"ParentCallSid":self.parent}
+            self.assertEqual((await post(CHILD,child,False)).status_code,403)
+            self.assertEqual((await post(CHILD,child)).status_code,200)
+            self.assertEqual((await post(SCREEN,child)).status_code,200)
+            self.assertEqual((await post(CHOICE,{**child,"Digits":"1"})).status_code,200)
+            self.child["status"]="completed"
+            action={"CallSid":self.parent,"AccountSid":self.account,"DialCallSid":self.sid,
+                "DialBridged":"true","DialCallStatus":"completed"}
+            response=await post(RESULT,action)
+            self.assertEqual(response.status_code,200)
+            self.assertIsNotNone(fromstring(response.text).find("Hangup"))
+            self.assertEqual(self.ledger.history()[0]["transfer_status"],"human_confirmed")
+            self.assertEqual((await post(RESULT,action)).status_code,403)
+
+    async def test_answered_without_acceptance_remains_uncertain(self):
+        from abenext_engage.transfer_result_service import TransferCallbacks,RESULT
+        claim_plan(self.ledger,self.ctx)
+        self.child["status"]="completed"
+        service=TransferCallbacks(self.ledger,self.load,lambda ctx:self.validator,self.read)
+        form={"CallSid":self.parent,"AccountSid":self.account,"DialCallSid":self.sid,
+            "DialBridged":"true","DialCallStatus":"completed"}
+        await service.handle(RESULT,urlencode(form).encode(),self.validator.compute_signature(self.base+RESULT,form))
+        self.assertEqual(self.ledger.history()[0]["transfer_status"],"uncertain")

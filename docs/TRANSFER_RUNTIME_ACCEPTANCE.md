@@ -161,3 +161,24 @@ signed endpoint registration and actual bridge/result reconciliation are
 required before enabling redirect. Approved audio, fresh AI media admission,
 callback scheduler registration and actual authorized end-to-end calls
 remain open. No main, Central, installed-site or licensing change.
+
+
+## Opt-in signed child status and Dial result endpoints
+
+Added a TransferCallbacks service and optional registration on create_app.
+No production startup injection is configured. The service verifies exact
+Twilio SDK-compatible signatures, parent/account and independent child
+reads, persists encrypted child identity/status, rejects conflicting
+terminal evidence, and checks signed DialBridged with the separately
+accepted representative and all expected terminal child legs. Missing or
+inconsistent evidence remains uncertain. No result callback can assert
+human handover from answer alone. The conservative result returns Hangup,
+not a fabricated fresh media ticket or a new dial. This differs from the
+desired final fallback and must be replaced by an accepted ownership
+transition before enabling the feature. ASGI synthetic signed regression
+tests added. Twilio references:
+https://www.twilio.com/docs/voice/twiml/dial
+https://www.twilio.com/docs/voice/twiml/number
+Production media ownership transition, resume ticket, actual hold audio
+provision, scheduler and provider acceptance remain pending. Main,
+licensing and deployed sites unchanged.

@@ -98,7 +98,7 @@ def live_setup(route):
         config["setup"].pop("outputAudioTranscription",None)
     return config
 
-def create_app(ledger,load_authorized_route,validator_factory,connect_ai,summary_provider=None,*,stop_check=None,call_stop_check=None):
+def create_app(ledger,load_authorized_route,validator_factory,connect_ai,summary_provider=None,*,stop_check=None,call_stop_check=None,transfer_callbacks=None):
     """Persistent ASGI app with injectable dependencies; no implicit live enablement.
 
     load_authorized_route must check live entitlement, operator stop switch,
@@ -137,6 +137,16 @@ def create_app(ledger,load_authorized_route,validator_factory,connect_ai,summary
                 await flow.terminal(raw,sig)
                 return PlainTextResponse("OK")
             result=await flow.incoming(raw,sig) if path==INCOMING else await flow.consent(raw,sig,path==ARTIFACTS)
+            return PlainTextResponse(result,media_type="application/xml")
+        except Exception:
+            return PlainTextResponse("Unavailable",status_code=403)
+
+    async def transfer_webhook(request):
+        try:
+            if stop_check():raise PermissionError("Operator stop requested")
+            raw,sig=await form(request)
+            result=await transfer_callbacks.handle(request.url.path,raw,sig)
+            if result is None:return PlainTextResponse("OK")
             return PlainTextResponse(result,media_type="application/xml")
         except Exception:
             return PlainTextResponse("Unavailable",status_code=403)
@@ -223,4 +233,8 @@ def create_app(ledger,load_authorized_route,validator_factory,connect_ai,summary
                 await ws.close(code=1000 if accepted and request else 1008)
             except Exception:
                 pass
-    return Starlette(routes=[Route(HEALTH,health),WebSocketRoute(MEDIA,media)]+[Route(p,webhook,methods=["POST"]) for p in (INCOMING,CONSENT,ARTIFACTS,STATUS)],lifespan=lifespan)
+    routes=[Route(HEALTH,health),WebSocketRoute(MEDIA,media)]+[Route(p,webhook,methods=["POST"]) for p in (INCOMING,CONSENT,ARTIFACTS,STATUS)]
+    if transfer_callbacks is not None:
+        from abenext_engage.transfer_result_service import PATHS
+        routes.extend(Route(p,transfer_webhook,methods=["POST"]) for p in PATHS)
+    return Starlette(routes=routes,lifespan=lifespan)
