@@ -80,6 +80,9 @@ class Ledger:
                 request TEXT PRIMARY KEY, expires REAL NOT NULL, transcript TEXT,
                 received_wav BLOB, sent_wav BLOB, summary_state TEXT NOT NULL,
                 summary TEXT, metrics TEXT NOT NULL)""")
+            db.execute("""CREATE TABLE IF NOT EXISTS live_transfer_history(
+                request TEXT PRIMARY KEY REFERENCES attempts(request), expires REAL NOT NULL,
+                payload BLOB NOT NULL)""")
             yield db
             db.commit()
         except BaseException:
@@ -345,6 +348,7 @@ class Ledger:
     def purge_expired(self,*,now=None):
         now=time.time() if now is None else now
         with self.transaction() as db:
+            db.execute("DELETE FROM live_transfer_history WHERE expires<=?",(now,))
             return db.execute("DELETE FROM live_artifacts WHERE expires<=?",(now,)).rowcount
 
     def history(self,*,now=None):
@@ -358,7 +362,13 @@ class Ledger:
                 FROM attempts a LEFT JOIN live_artifacts b ON a.request=b.request AND b.expires>?
                 LEFT JOIN live_carrier_observation o ON o.request=a.request
                 ORDER BY a.created DESC LIMIT 100""",(now,)).fetchall()
-            return [dict(row) for row in rows]
+            from abenext_engage.transfer_history import history_metadata
+            result=[]
+            for row in rows:
+                item=dict(row)
+                item.update(history_metadata(self.private,db,item["request"],now))
+                result.append(item)
+            return result
 
     def artifact(self,request,kind,*,now=None):
         now=time.time() if now is None else now
