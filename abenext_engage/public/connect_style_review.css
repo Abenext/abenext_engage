@@ -1,0 +1,18 @@
+/* Compact Connect-inspired UI; existing permissions and actions unchanged. */
+.engage-list-toolbar{display:grid;grid-template-columns:minmax(180px,2fr) minmax(130px,1fr) minmax(130px,1fr) auto;gap:12px;align-items:end;margin:14px 0 8px}
+.engage-list-toolbar .studio-field{margin:0;min-width:0}
+.engage-row-actions{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.engage-action-icon{display:inline-grid;place-items:center;width:34px;height:34px;border:1px solid #cbd5e1;border-radius:7px;background:transparent;color:inherit;cursor:pointer}
+.engage-action-icon svg{width:18px;height:18px}
+.engage-action-icon:hover:not(:disabled){background:#2563eb;color:white;border-color:#2563eb}
+.engage-action-icon:focus-visible{outline:2px solid #2563eb;outline-offset:2px}
+.engage-action-icon:disabled{opacity:.45;cursor:not-allowed}
+.engage-inline-step{border:1px solid #cbd5e1;border-radius:9px;margin:12px 0;padding:0;overflow:visible}
+.engage-inline-step>summary{display:flex;align-items:center;gap:12px;padding:14px;cursor:pointer;font-weight:600;list-style:none}
+.engage-inline-step>summary::-webkit-details-marker{display:none}
+.engage-inline-step>summary:after{content:"›";margin-left:auto;font-size:20px}
+.engage-inline-step[open]>summary:after{transform:rotate(90deg)}
+.engage-step-marker{display:inline-grid;place-items:center;background:#2563eb;color:white;border-radius:50%;width:26px;height:26px;flex:none}
+.engage-inline-step-body{padding:0 14px 14px}
+.engage-inline-step-body>.workspace-summary{margin:0}
+@media(max-width:760px){.engage-list-toolbar{grid-template-columns:1fr 1fr}.engage-list-toolbar>:first-child{grid-column:1/-1}}
