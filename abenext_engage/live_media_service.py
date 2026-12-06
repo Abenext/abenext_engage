@@ -98,7 +98,7 @@ def live_setup(route):
         config["setup"].pop("outputAudioTranscription",None)
     return config
 
-def create_app(ledger,load_authorized_route,validator_factory,connect_ai,summary_provider=None,*,stop_check=None,call_stop_check=None,transfer_callbacks=None,callback_scheduler=None,transfer_runtime=None,callback_offer_loader=None,transfer_speech_loader=None,transfer_recording_loader=None):
+def create_app(ledger,load_authorized_route,validator_factory,connect_ai,summary_provider=None,*,stop_check=None,call_stop_check=None,transfer_callbacks=None,callback_scheduler=None,transfer_runtime=None,callback_offer_loader=None,transfer_speech_loader=None,transfer_recording_loader=None,transfer_escalation_loader=None):
     """Persistent ASGI app with injectable dependencies; no implicit live enablement.
 
     load_authorized_route must check live entitlement, operator stop switch,
@@ -225,11 +225,22 @@ def create_app(ledger,load_authorized_route,validator_factory,connect_ai,summary
                 if await asyncio.wait_for(transfer_speech_loader(request,current),5) is True:
                     bridge.transient_transfer=True
                     config["inputAudioTranscription"]={}
-            async def run_relay():
+            escalation_bundle=None
+            if transfer_enabled and transfer_escalation_loader is not None:
+                from abenext_engage.transfer_escalation import validate_bundle,Advisory
+                escalation_bundle=await asyncio.wait_for(transfer_escalation_loader(request,current),5)
+                if escalation_bundle is not None:
+                    approved=validate_bundle(escalation_bundle,current["language"])
+                    bridge.advisory=Advisory(approved["triggers"],approved["failed_attempts"])
+                    config["outputAudioTranscription"]={}
+            async def run_relay(greet=True):
+                import math
+                left=min(seconds,math.floor(deadline-asyncio.get_running_loop().time()))
+                if left<1:raise PermissionError("Original call deadline exhausted")
                 async with connect_ai(current) as ai:
-                    await relay(ws,ai,bridge,config,seconds=seconds,
+                    await relay(ws,ai,bridge,config,seconds=left,
                                 transfer_digit="9" if transfer_enabled else None,
-                                greet=options["automatic_greeting"] and resumed is None,
+                                greet=greet and options["automatic_greeting"] and resumed is None,
                                 greeting_prompt="Speak the saved greeting briefly, identify yourself as AI, then listen.")
             def stop():
                 return stop_check() or ledger.end_requested(request) or (
@@ -241,16 +252,38 @@ def create_app(ledger,load_authorized_route,validator_factory,connect_ai,summary
                         callback_offer_loader,deadline,stop)
                     if choice=="stopped" or stop():raise PermissionError("Callback offer stopped")
                 await guarded_relay(run_relay,stop)
+                if bridge.suggested_reason and not bridge.carrier_ended and not stop():
+                    from abenext_engage.transfer_escalation import confirm
+                    reason=bridge.suggested_reason
+                    bridge.suggested_reason=None
+                    bridge.advisory=None
+                    if await asyncio.wait_for(transfer_escalation_loader(request,current),5)!=escalation_bundle:
+                        raise PermissionError("Escalation policy changed")
+                    choice=await confirm(ws,stream,approved["frames"],stop,deadline)
+                    if choice=="stopped" or stop():raise PermissionError("Escalation stopped")
+                    if choice=="accepted":
+                        if await asyncio.wait_for(transfer_escalation_loader(request,current),5)!=escalation_bundle or stop():
+                            raise PermissionError("Escalation approval changed")
+                        bridge.transfer_requested=True
+                        bridge.transfer_reason=reason
+                    else:
+                        # One advisory offer per call. Caller can continue AI
+                        # or explicitly request a human, within original time.
+                        from abenext_engage.gemini_telephone_audio import TelephoneAudio
+                        bridge.audio=TelephoneAudio()
+                        bridge.pending.clear()
+                        if not options["transcript"]:config.pop("outputAudioTranscription",None)
+                        await guarded_relay(lambda:run_relay(False),stop)
                 # AI context and both relay tasks have exited before handing
                 # exclusive access to the authenticated carrier socket.
-                if transfer_enabled and bridge.transfer_requested and not stop():
+                if transfer_enabled and bridge.transfer_requested and not bridge.carrier_ended and not stop():
                     if recording_handoff:
                         if await asyncio.wait_for(transfer_recording_loader(request,current),5) is not True or stop():
                             raise PermissionError("Recording handoff authorization changed")
                         from abenext_engage.live_artifact_worker import park_ai_segment
                         await asyncio.to_thread(park_ai_segment,ledger,request,options,bridge)
                         segment_parked=True
-                    parked=await transfer_runtime.handoff(ws,request,sid,stream,current,deadline,stop)
+                    parked=await transfer_runtime.handoff(ws,request,sid,stream,current,deadline,stop,reason=bridge.transfer_reason)
             relay_ok=not parked
             # Never treat a media stop as a terminal carrier status.
         except Exception:

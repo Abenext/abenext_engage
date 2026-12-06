@@ -78,6 +78,12 @@ class Bridge:
         self.transient_transfer=transient_transfer is True
         self.transfer_text=""
         self.transfer_text_invalid=False
+        self.advisory=None
+        self.advisory_text=""
+        self.advisory_invalid=False
+        self.suggested_reason=None
+        self.transfer_reason="human_requested"
+        self.carrier_ended=False
 
     def _event(self):
         self.events+=1
@@ -91,6 +97,9 @@ class Bridge:
         kind=event.get("event")
         if kind=="stop" or (kind=="dtmf" and event.get("dtmf",{}).get("digit")=="0"):
             self.stop_requested=kind=="dtmf"
+            self.carrier_ended=True
+            self.transfer_requested=False
+            self.suggested_reason=None
             return None
         if kind=="mark":
             mark=event.get("mark",{}).get("name")
@@ -159,6 +168,27 @@ class Bridge:
                 text=content.get(key,{}).get("text","")
                 if isinstance(text,str):
                     self.fragments[role]=(self.fragments[role]+text)[:2000]
+        if self.advisory is not None:
+            output=content.get("outputTranscription",{})
+            if isinstance(output,dict) and "text" in output:
+                fragment=output["text"]
+                if not isinstance(fragment,str) or len(self.advisory_text)+len(fragment)>240:
+                    self.advisory_invalid=True
+                elif not self.advisory_invalid:self.advisory_text+=fragment
+            if content.get("interrupted"):
+                self.advisory_text=""
+                self.advisory_invalid=False
+                self.advisory.count=0
+            elif content.get("turnComplete"):
+                reason=self.advisory.turn("" if self.advisory_invalid else self.advisory_text)
+                self.advisory_text=""
+                self.advisory_invalid=False
+                if reason and not self.carrier_ended:
+                    self.suggested_reason=reason
+                    self.flush_transcript()
+                    self.audio.interrupt_output()
+                    self.pending.clear()
+                    return [{"event":"clear","streamSid":self.stream}]
         if content.get("interrupted"):
             self.flush_transcript()
             self.audio.interrupt_output()
@@ -219,7 +249,7 @@ async def relay(carrier,ai,bridge,configuration,seconds=MAX_SECONDS,greet=False,
                     await carrier.send_json(event)
                     if bridge.tracks is not None and event.get("event")=="media":
                         bridge.tracks.append("agent_sent",event["media"]["payload"])
-                if bridge.transfer_requested:return
+                if bridge.transfer_requested or bridge.suggested_reason:return
         tasks=[asyncio.create_task(upstream()),asyncio.create_task(downstream())]
         try:
             done,_=await asyncio.wait(tasks,return_when=asyncio.FIRST_COMPLETED)
@@ -232,6 +262,11 @@ async def relay(carrier,ai,bridge,configuration,seconds=MAX_SECONDS,greet=False,
             bridge.flush_transcript()
             bridge.transfer_text=""
             bridge.transfer_text_invalid=False
+            bridge.advisory_text=""
+            bridge.advisory_invalid=False
+            if bridge.carrier_ended:
+                bridge.transfer_requested=False
+                bridge.suggested_reason=None
     return {"input_frames":bridge.received,"output_frames":bridge.sent,"turns":bridge.turns,"interruptions":bridge.interruptions}
 
 def self_test():

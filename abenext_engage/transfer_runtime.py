@@ -22,7 +22,7 @@ class TransferRuntime:
         self.ledger=ledger;self.carrier=carrier;self.load=load_context
         self.assets=load_assets;self.evidence=load_resume_evidence
         self.sessions={}
-    async def handoff(self,ws,request,sid,stream,route,deadline,stop):
+    async def handoff(self,ws,request,sid,stream,route,deadline,stop,*,reason="human_requested"):
         """Exclusive old socket owner after relay shutdown.
 
         Keep socket open until provider stop after REST redirect, rather than
@@ -41,7 +41,8 @@ class TransferRuntime:
                     or ctx.get("request")!=request or ctx.get("parent_sid")!=sid
                     or ctx.get("digest")!=route["digest"] or ctx.get("sequence")!=2
                     or ctx.get("settings",{}).get("enabled") is not True
-                    or "human_requested" not in ctx["settings"]["triggers"]
+                    or reason not in ("human_requested","unrecognized","no_answer","complex_query")
+                    or reason not in ctx["settings"]["triggers"]
                     or not isinstance(ctx.get("indices"),tuple)
                     or type(ctx.get("leg_limit")) is not int
                     or not 1<=len(ctx["indices"])<=ctx["leg_limit"]<=10
@@ -49,6 +50,7 @@ class TransferRuntime:
                 raise Denied("Exact independently approved transfer group required")
             if state["retaining"] and ctx.get("ai_segments_only") is not True:
                 raise Denied("Separate AI-only recording handoff approval required")
+            state["reason"]=reason
             state["context"]=ctx
             state["original_context"]=ctx
             state["attempted_indices"]=set(ctx["indices"])
@@ -56,15 +58,16 @@ class TransferRuntime:
             assets=await asyncio.wait_for(self.assets(ctx),5)
             if stop():raise Denied("Stopped")
             await ws.send_json({"event":"clear","streamSid":stream})
-            for key in ("announcement","hold"):
+            announcement="announcement" if reason=="human_requested" else "announcement_"+reason
+            for key in (announcement,"hold"):
                 raw,digest=assets[key]
                 frames=hold_frames(raw,digest)
                 if await play(ws,stream,frames,stop,timeout=25) is not True or stop():
                     raise Denied("Approved playback not confirmed")
             await asyncio.to_thread(append_observation,self.ledger,request,sid,route["digest"],
-                "human_requested","announcement_completed",1)
+                reason,"announcement_completed",1)
             await asyncio.to_thread(append_observation,self.ledger,request,sid,route["digest"],
-                "human_requested","ringing",2,len(ctx["indices"]))
+                reason,"ringing",2,len(ctx["indices"]))
             async def exact():
                 fresh=await asyncio.wait_for(self.load(request),5)
                 if fresh!=ctx or stop():raise Denied("Transfer permission changed")
@@ -164,7 +167,7 @@ class TransferRuntime:
         if state["stop"]() or math.floor(state["deadline"]-asyncio.get_running_loop().time())<candidate["remaining_seconds"]:
             return None
         recorded=await asyncio.to_thread(append_observation,self.ledger,ctx["request"],ctx["parent_sid"],ctx["digest"],
-            "human_requested","ringing",candidate["sequence"],1)
+            state.get("reason","human_requested"),"ringing",candidate["sequence"],1)
         if recorded is not True:raise Denied("Next group already reserved")
         body=await asyncio.to_thread(claim_plan,self.ledger,candidate)
         if state["stop"]() or await asyncio.wait_for(self.load(ctx["request"]),5)!=original:
