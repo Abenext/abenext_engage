@@ -43,3 +43,22 @@ input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px soli
 .engage-progress:after{background:var(--cta)}
 .engage-progress-label{color:var(--cta);border-color:#f0cedb}
 @media(min-width:761px){.workspace-sidebar{padding:18px 12px}.workspace-nav{gap:3px}.workspace-nav-item{padding:7px 10px;font-size:12px;border-radius:6px;min-height:34px}}
+
+.engage-local-list-tools{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin:12px 0}
+.engage-local-list-tools>input[type=search],.engage-local-list-tools>select{font:inherit;min-height:36px;max-width:100%;border:1px solid var(--border);border-radius:7px;background:white;padding:7px 10px;color:var(--navy)}
+.engage-selected-filter,.engage-list-options label{display:flex;align-items:center;gap:7px;font-size:13px}
+.engage-list-settings{position:relative}
+.engage-list-settings>summary{cursor:pointer;border:1px solid var(--border);border-radius:7px;background:white;padding:7px 10px;font-size:13px}
+.engage-list-options{position:absolute;z-index:5;right:0;top:calc(100% + 4px);min-width:195px;background:white;border:1px solid var(--border);border-radius:8px;padding:12px;box-shadow:0 5px 15px #000b2015;display:grid;gap:8px}
+.engage-local-list-tools>.studio-help{margin:0 0 0 auto}
+.provider-table[data-connect-list] tr[hidden],.provider-table[data-connect-list] td[hidden],.provider-table[data-connect-list] th[hidden]{display:none!important}
+.provider-table[data-connect-list] th:first-child,.engage-select-cell{width:36px;text-align:center}
+.engage-action-cell{white-space:normal}
+.engage-list-action{display:inline-flex;align-items:center;justify-content:center;gap:6px;margin:2px;padding:7px 10px;min-height:34px}
+.engage-list-action svg{width:17px;height:17px;flex:none;pointer-events:none}
+.engage-list-action.engage-icon-only{width:34px;height:34px;min-width:34px;padding:0;font-size:0;border:1px solid #d7e0ec;border-radius:8px;background:white;color:#526178;vertical-align:middle}
+.engage-list-action[data-connect-icon=view]{background:#edf4ff;color:#2458b5;border-color:#cbdcf9}
+.engage-list-action[data-connect-icon=delete]{background:white;color:#b42318;border-color:#f1d0cc}
+.engage-list-action[data-connect-icon=delete]:hover:not(:disabled){background:#fff1ef;color:#941c14}
+.engage-list-action[data-connect-icon=view]:hover:not(:disabled){background:#2458b5;color:white}
+.engage-list-action:disabled{opacity:.45}
