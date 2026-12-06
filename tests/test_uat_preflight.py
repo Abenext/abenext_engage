@@ -21,6 +21,7 @@ class PreflightTests(unittest.TestCase):
             self.assertTrue(result["checks"]["clean_checkout"])
             self.assertTrue(result["checks"]["artifact_key_metadata"])
             self.assertTrue(result["checks"]["protected_audio_directory"])
+            self.assertFalse(result["checks"]["preferred_hold_sample_matches"])
             self.assertFalse(result["actual_uat_verified"])
             self.assertFalse(result["signed_entitlement_verified"])
             self.assertFalse(result["site_app_installation_verified"])

@@ -2,6 +2,9 @@
 """Read-only local UAT preflight. Never loads secrets, calls providers or enables services."""
 import argparse
 import json
+import hashlib
+import wave
+import io
 import os
 import re
 import stat
@@ -18,6 +21,24 @@ def git(app,*args):
         p=subprocess.run(["git","-C",str(app),*args],capture_output=True,text=True,timeout=10,check=True)
         return p.stdout.strip()
     except (OSError,subprocess.SubprocessError):return None
+
+def preferred_hold_ready(private):
+    """Read bounded approved sample bytes, never credentials or arbitrary paths."""
+    folder=private/"engage-transfer-audio"
+    if not protected(folder,stat.S_ISDIR):return False
+    try:
+        d=os.open(folder,os.O_RDONLY|os.O_DIRECTORY|os.O_NOFOLLOW)
+        try:
+            fd=os.open("hold-soft-piano-v1.wav",os.O_RDONLY|os.O_NOFOLLOW|os.O_NONBLOCK,dir_fd=d)
+            with os.fdopen(fd,"rb") as stream:
+                s=os.fstat(stream.fileno())
+                if not stat.S_ISREG(s.st_mode) or s.st_uid!=os.getuid() or s.st_mode&0o077:return False
+                raw=stream.read(330001)
+        finally:os.close(d)
+        if hashlib.sha256(raw).hexdigest()!="070e2a36e66d2aff9f966f3dd9e898e3d77fdf2e863e834a87f7526204964c22":return False
+        with wave.open(io.BytesIO(raw),"rb") as w:
+            return (w.getnchannels(),w.getsampwidth(),w.getframerate(),w.getnframes(),w.getcomptype())==(1,2,8000,120000,"NONE")
+    except (OSError,ValueError,EOFError,wave.Error):return False
 
 def report(bench,site):
     if not isinstance(site,str) or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9.-]{0,252}",site) or ".." in site or site.endswith("."):
@@ -47,6 +68,7 @@ def report(bench,site):
         "private_python":(private/"engage-e1-venv/bin/python").is_file(),
         "artifact_key_metadata":key_meta,
         "protected_audio_directory":protected(private/"engage-transfer-audio",stat.S_ISDIR),
+        "preferred_hold_sample_matches":preferred_hold_ready(private),
         "stop_switch_present":os.path.lexists(private/"engage-live-stop"),
     }
     return {"site":site,"commit":commit if commit and re.fullmatch(r"[0-9a-f]{40,64}",commit) else None,

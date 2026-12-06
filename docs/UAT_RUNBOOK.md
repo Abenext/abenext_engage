@@ -149,3 +149,26 @@ route-specific audio bundle or live call entitlement. Include the entry
 in the independently reviewed manifest. Do not execute against customer
 sites or activate services as part of this step. Actual continuous
 ringing hold and carrier tests remain blocked.
+
+
+## Continuous hold and Urdu recording review
+
+The offline conference_hold_review module now illustrates a two-person
+moderated conference with the caller waiting, approved piano asset loop,
+and screened representative starting the conference. The wait document
+uses a same-origin Play and Redirect loop. None of its endpoints are
+registered, and no REST participant creation or live bridge is enabled.
+The live Dial path remains unchanged. Before delivery to a carrier,
+implement and independently test durable room and participant claims,
+signed callback admission, exact conference SID reconciliation, the
+approved static asset endpoint, one winner, deadline-driven hangup,
+failure cleanup and fresh media resume. This is not a live implementation.
+Reference: https://www.twilio.com/docs/voice/twiml/conference
+
+See URDU_AUDIO_RECORDING.md for actual voice recording scripts and
+review requirements. The locally accepted piano WAV is checked by
+uat_preflight.py after safe provisioning. The metadata preflight does
+not verify full bundle approval or production authorization. Default
+serve() still does not activate a production transfer admission
+implementation or callback scheduler. No live installation, paid call,
+or licensing change was performed.
