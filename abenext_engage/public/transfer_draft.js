@@ -15,7 +15,7 @@ for(const [value,label] of Object.entries(kinds)){const o=document.createElement
 kind.value=d.kind;
 const label=document.createElement("input");label.placeholder="Representative / department";label.setAttribute("aria-label","Destination label");label.maxLength=60;label.value=d.label;
 const dest=document.createElement("input");dest.setAttribute("aria-label","Destination");dest.maxLength=64;dest.value=d.destination;
-function hint(){dest.placeholder=["mobile","landline"].includes(kind.value)?"+923XXXXXXXXX":"Approved PBX route reference";}
+function hint(){dest.placeholder=["mobile","landline"].includes(kind.value)?"+ international number":"Approved PBX route reference";}
 kind.addEventListener("change",hint);hint();
 function move(delta){if(busy)return;const other=delta<0?box.previousElementSibling:box.nextElementSibling;if(other){if(delta<0)rows.insertBefore(box,other);else rows.insertBefore(other,box);}}
 for(const el of [kind,label,dest])box.append(el);
