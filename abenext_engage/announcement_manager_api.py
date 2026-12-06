@@ -4,7 +4,8 @@ import secrets
 import frappe
 from abenext_engage.agent_api import require_admin
 from abenext_engage.agent_policy import valid_id
-from abenext_engage.provider_credentials import private_dir,read_cipher,store_cipher
+from abenext_engage.provider_credentials import private_dir
+from abenext_engage.announcement_draft_storage import read_cipher,store_cipher
 from abenext_engage.e1_policy import attempt_lock
 from abenext_engage.gemini_setup import protected_post
 from abenext_engage.transfer_draft_api import check_agent
