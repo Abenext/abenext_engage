@@ -36,7 +36,7 @@ def issue_resume(ledger,request,sid,digest,settings,public_origin,*,evidence):
             or not isinstance(evidence,dict) or any(evidence.get(k) is not True for k in required)
             or evidence.get("stopped") is not False or type(evidence.get("remaining_seconds")) is not int
             or not 1<=evidence["remaining_seconds"]<=cfg["max_seconds"]
-            or any(cfg[k] for k in ("recording","transcript","automatic_summary"))):
+            or (any(cfg[k] for k in ("recording","transcript","automatic_summary")) and evidence.get("ai_segments_only") is not True)):
         raise Denied("Verified non-retaining fresh media transition required")
     now=time.time()
     token=secrets.token_hex(32)
@@ -46,9 +46,12 @@ def issue_resume(ledger,request,sid,digest,settings,public_origin,*,evidence):
             JOIN media_tickets t ON t.request=a.request LEFT JOIN live_end_requests e ON a.request=e.request
             WHERE a.request=?""",(request,)).fetchone()
         if (not row or row["sid"]!=sid or row["digest"]!=digest or row["state"]!="submitted"
-                or row["consent_stage"]!=1 or row["media_closed"] or row["claimed"]!=1
+                or row["consent_stage"]!=(2 if any(cfg[k] for k in ("recording","transcript","automatic_summary")) else 1) or row["media_closed"] or row["claimed"]!=1
                 or row["stop_request"] or row["expires"]<=now):
             raise Denied("Active parent and claimed old ticket required")
+        if any(cfg[k] for k in ("recording","transcript","automatic_summary")):
+            if not db.execute("SELECT 1 FROM live_parked_media WHERE request=? AND expires>?",(request,now)).fetchone():
+                raise Denied("Consented parked AI segment required")
         h=db.execute("SELECT expires,payload FROM live_transfer_history WHERE request=?",(request,)).fetchone()
         if not h or h["expires"]<=now:raise Denied("Transfer history absent")
         data=json.loads(unseal(ledger.private,request,"transfer_history",h["payload"]))

@@ -32,7 +32,8 @@ class TransferRuntime:
         self.prune()
         if self.sessions or stop():raise Denied("Transfer already owned or stopped")
         state={"released":asyncio.Event(),"deadline":deadline,"stop":stop,"confirmed":False,
-               "retention_days":route.get("settings",{}).get("retention_days",1)}
+               "retention_days":route.get("settings",{}).get("retention_days",1),
+               "retaining":any(route.get("settings",{}).get(k) for k in ("recording","transcript","automatic_summary"))}
         self.sessions[request]=state
         try:
             ctx=await asyncio.wait_for(self.load(request),5)
@@ -46,6 +47,8 @@ class TransferRuntime:
                     or not 1<=len(ctx["indices"])<=ctx["leg_limit"]<=10
                     or (len(ctx["indices"])>1 and ctx["settings"].get("strategy")!="simultaneous")):
                 raise Denied("Exact independently approved transfer group required")
+            if state["retaining"] and ctx.get("ai_segments_only") is not True:
+                raise Denied("Separate AI-only recording handoff approval required")
             state["context"]=ctx
             state["original_context"]=ctx
             state["attempted_indices"]=set(ctx["indices"])
@@ -113,7 +116,8 @@ class TransferRuntime:
                 current["settings"],ctx["public_origin"],evidence={
                     "old_relay_closed":True,"old_socket_released":True,"hold_stopped":True,
                     "bridge_released":True,"parent_present":True,"fresh_authorization":True,
-                    "remaining_seconds":seconds,"stopped":False})
+                    "remaining_seconds":seconds,"stopped":False,
+                    "ai_segments_only":ctx.get("ai_segments_only") is True and current.get("ai_segments_only") is True})
             rotated=True
             return response
         finally:

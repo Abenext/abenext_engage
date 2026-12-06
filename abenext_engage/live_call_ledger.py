@@ -83,6 +83,9 @@ class Ledger:
             db.execute("""CREATE TABLE IF NOT EXISTS live_transfer_history(
                 request TEXT PRIMARY KEY REFERENCES attempts(request), expires REAL NOT NULL,
                 payload BLOB NOT NULL)""")
+            db.execute("""CREATE TABLE IF NOT EXISTS live_parked_media(
+                request TEXT PRIMARY KEY REFERENCES attempts(request), expires REAL NOT NULL,
+                transcript BLOB, received_wav BLOB, sent_wav BLOB)""")
             yield db
             db.commit()
         except BaseException:
@@ -326,25 +329,58 @@ class Ledger:
                 raise Denied("Expired or duplicate consent")
             db.execute("UPDATE live_context SET consent_stage=? WHERE request=?",(stage,request))
 
+    def park_media(self,request,expires,transcript,received_wav,sent_wav):
+        """Persist the consented first AI segment, never the human leg."""
+        import json
+        from abenext_engage.live_artifact_crypto import seal
+        content=json.dumps(transcript,ensure_ascii=False).encode() if transcript is not None else None
+        if (content is not None and len(content)>60000) or any(x is not None and len(x)>2_000_000 for x in (received_wav,sent_wav)):
+            raise Denied("Artifact size limit")
+        with self.transaction() as db:
+            row=db.execute("""SELECT a.state,c.media_closed,c.consent_stage,t.claimed
+                FROM attempts a JOIN live_context c ON c.request=a.request
+                JOIN media_tickets t ON t.request=a.request
+                LEFT JOIN live_end_requests e ON e.request=a.request
+                WHERE a.request=? AND e.request IS NULL""",(request,)).fetchone()
+            if not row or row["state"]!="submitted" or row["media_closed"] or row["consent_stage"]!=2 or row["claimed"]!=1:
+                raise Denied("Consented active media required")
+            if db.execute("SELECT 1 FROM live_parked_media WHERE request=?",(request,)).fetchone():
+                raise Denied("Media already parked")
+            db.execute("INSERT INTO live_parked_media VALUES(?,?,?,?,?)",(request,expires,
+                seal(self.private,request,"parked_transcript",content),
+                seal(self.private,request,"parked_received_audio",received_wav),
+                seal(self.private,request,"parked_sent_audio",sent_wav)))
+
     def close_media(self,request,expires,transcript,received_wav,sent_wav,summary_requested,metrics):
         import json
-        content=json.dumps(transcript,ensure_ascii=False) if transcript is not None else None
-        if (content is not None and len(content.encode())>60000) or any(x is not None and len(x)>2_000_000 for x in (received_wav,sent_wav)):
-            raise Denied("Artifact size limit")
-        from abenext_engage.live_artifact_crypto import seal
-        content=seal(self.private,request,"transcript",content.encode() if content is not None else None)
-        received_wav=seal(self.private,request,"received_audio",received_wav)
-        sent_wav=seal(self.private,request,"sent_audio",sent_wav)
+        from abenext_engage.live_artifact_crypto import seal,unseal
+        from abenext_engage.live_artifact_worker import merge_wavs
         with self.transaction() as db:
             row=db.execute("""SELECT c.media_closed,c.consent_stage,t.claimed
                 FROM live_context c JOIN media_tickets t ON c.request=t.request WHERE c.request=?""",(request,)).fetchone()
             if not row or not row["claimed"] or row["media_closed"]:
                 raise Denied("Media completion not authorized")
-            if (content or received_wav or sent_wav or summary_requested) and row["consent_stage"]!=2:
+            old=db.execute("SELECT * FROM live_parked_media WHERE request=?",(request,)).fetchone()
+            if (old or transcript is not None or received_wav is not None or sent_wav is not None or summary_requested) and row["consent_stage"]!=2:
                 raise Denied("Artifact consent absent")
+            if old:
+                if old["expires"]<=time.time():raise Denied("Parked media expired")
+                expires=min(expires,old["expires"])
+                raw=unseal(self.private,request,"parked_transcript",old["transcript"])
+                if raw is not None:
+                    transcript=(json.loads(raw)+(transcript or []))[:100]
+                received_wav=merge_wavs(unseal(self.private,request,"parked_received_audio",old["received_wav"]),received_wav)
+                sent_wav=merge_wavs(unseal(self.private,request,"parked_sent_audio",old["sent_wav"]),sent_wav)
+                metrics={**metrics,"ai_segments_only":True,"human_leg_recorded":False,"parked_segment_preserved":True}
+            content=json.dumps(transcript,ensure_ascii=False).encode() if transcript is not None else None
+            if (content is not None and len(content)>60000) or any(x is not None and len(x)>2_000_000 for x in (received_wav,sent_wav)):
+                raise Denied("Artifact size limit")
             db.execute("INSERT INTO live_artifacts VALUES(?,?,?,?,?,?,?,?)",
-                       (request,expires,content,received_wav,sent_wav,
+                       (request,expires,seal(self.private,request,"transcript",content),
+                        seal(self.private,request,"received_audio",received_wav),
+                        seal(self.private,request,"sent_audio",sent_wav),
                         "pending" if summary_requested and transcript else "not_requested",None,json.dumps(metrics)))
+            db.execute("DELETE FROM live_parked_media WHERE request=?",(request,))
             db.execute("UPDATE live_context SET media_closed=1 WHERE request=?",(request,))
             db.execute("UPDATE attempts SET state='uncertain' WHERE request=? AND state='submitted'",(request,))
 
@@ -387,6 +423,7 @@ class Ledger:
                 db.execute("DELETE FROM live_resume_claim WHERE expires<=? AND request IN (SELECT request FROM attempts WHERE state='terminal')",(now,))
             db.execute("""DELETE FROM live_transfer_screen WHERE expires<=?
                 AND request NOT IN (SELECT request FROM live_transfer_history)""",(now,))
+            db.execute("DELETE FROM live_parked_media WHERE expires<=?",(now,))
             return db.execute("DELETE FROM live_artifacts WHERE expires<=?",(now,)).rowcount
 
     def history(self,*,now=None):

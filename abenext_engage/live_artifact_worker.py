@@ -50,3 +50,26 @@ async def summary_tick(ledger,load_route,provider):
         pass
     await asyncio.to_thread(ledger.save_summary,request,result)
     return result is not None
+
+
+def merge_wavs(first,second):
+    """Concatenate two exact PCM AI tracks, without recording the gap."""
+    if first is None:return second
+    if second is None:return first
+    output=io.BytesIO()
+    with wave.open(output,"wb") as out:
+        out.setnchannels(1);out.setsampwidth(2);out.setframerate(8000)
+        for data in (first,second):
+            with wave.open(io.BytesIO(data),"rb") as source:
+                if (source.getnchannels(),source.getsampwidth(),source.getframerate(),source.getcomptype())!=(1,2,8000,"NONE"):
+                    raise ValueError("Exact PCM audio required")
+                out.writeframes(source.readframes(source.getnframes()))
+    if len(output.getvalue())>2_000_000:raise ValueError("Merged audio size limit")
+    return output.getvalue()
+
+def park_ai_segment(ledger,request,options,bridge):
+    bridge.flush_transcript()
+    tracks=bridge.tracks.buffers if options["recording"] and bridge.tracks else {}
+    ledger.park_media(request,time.time()+options["retention_days"]*86400,
+        bridge.transcript if options["transcript"] else None,
+        wav(tracks.get("tester")),wav(tracks.get("agent_sent")))

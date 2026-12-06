@@ -98,7 +98,7 @@ def live_setup(route):
         config["setup"].pop("outputAudioTranscription",None)
     return config
 
-def create_app(ledger,load_authorized_route,validator_factory,connect_ai,summary_provider=None,*,stop_check=None,call_stop_check=None,transfer_callbacks=None,callback_scheduler=None,transfer_runtime=None,callback_offer_loader=None,transfer_speech_loader=None):
+def create_app(ledger,load_authorized_route,validator_factory,connect_ai,summary_provider=None,*,stop_check=None,call_stop_check=None,transfer_callbacks=None,callback_scheduler=None,transfer_runtime=None,callback_offer_loader=None,transfer_speech_loader=None,transfer_recording_loader=None):
     """Persistent ASGI app with injectable dependencies; no implicit live enablement.
 
     load_authorized_route must check live entitlement, operator stop switch,
@@ -182,6 +182,7 @@ def create_app(ledger,load_authorized_route,validator_factory,connect_ai,summary
         options=None
         relay_ok=False
         parked=False
+        segment_parked=False
         try:
             if stop_check():raise PermissionError("Operator stop requested")
             route=await asyncio.wait_for(load_authorized_route(),5)
@@ -215,8 +216,11 @@ def create_app(ledger,load_authorized_route,validator_factory,connect_ai,summary
             seconds=options["max_seconds"] if resumed is None else min(options["max_seconds"],resumed)
             if seconds<1:raise PermissionError("Original call deadline exhausted")
             deadline=asyncio.get_running_loop().time()+seconds
-            transfer_enabled=(transfer_runtime is not None and resumed is None
-                and not any(options[k] for k in ("recording","transcript","automatic_summary")))
+            retaining=any(options[k] for k in ("recording","transcript","automatic_summary"))
+            recording_handoff=False
+            if retaining and transfer_runtime is not None and resumed is None and transfer_recording_loader is not None:
+                recording_handoff=await asyncio.wait_for(transfer_recording_loader(request,current),5) is True
+            transfer_enabled=(transfer_runtime is not None and resumed is None and (not retaining or recording_handoff))
             if transfer_enabled and transfer_speech_loader is not None:
                 if await asyncio.wait_for(transfer_speech_loader(request,current),5) is True:
                     bridge.transient_transfer=True
@@ -240,6 +244,12 @@ def create_app(ledger,load_authorized_route,validator_factory,connect_ai,summary
                 # AI context and both relay tasks have exited before handing
                 # exclusive access to the authenticated carrier socket.
                 if transfer_enabled and bridge.transfer_requested and not stop():
+                    if recording_handoff:
+                        if await asyncio.wait_for(transfer_recording_loader(request,current),5) is not True or stop():
+                            raise PermissionError("Recording handoff authorization changed")
+                        from abenext_engage.live_artifact_worker import park_ai_segment
+                        await asyncio.to_thread(park_ai_segment,ledger,request,options,bridge)
+                        segment_parked=True
                     parked=await transfer_runtime.handoff(ws,request,sid,stream,current,deadline,stop)
             relay_ok=not parked
             # Never treat a media stop as a terminal carrier status.
@@ -250,7 +260,11 @@ def create_app(ledger,load_authorized_route,validator_factory,connect_ai,summary
                 # Until independently authenticated terminal carrier evidence
                 # arrives, prevent another attempt even after media disconnect.
                 try:
-                    if bridge is not None:
+                    if segment_parked:
+                        import time
+                        await asyncio.to_thread(ledger.close_media,request,time.time()+options["retention_days"]*86400,
+                            None,None,None,False,{"relay_completed":False,"transfer_interrupted":True})
+                    elif bridge is not None:
                         await asyncio.to_thread(finalize_media,ledger,request,options,bridge,relay_ok)
                     else:
                         await asyncio.to_thread(ledger.uncertain,request)
