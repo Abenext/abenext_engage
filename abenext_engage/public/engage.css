@@ -170,3 +170,61 @@ input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px soli
 .engage-list-action:disabled{opacity:.45}
 
 .engage-record-name{border:0;background:transparent;color:var(--navy);font:inherit;font-weight:650;padding:0;text-align:left;cursor:pointer;overflow-wrap:anywhere}.engage-record-name:hover:not(:disabled){color:var(--cta);text-decoration:underline}.engage-record-name:disabled{cursor:not-allowed;opacity:.65}
+
+/* Compact forms and connected setup timeline — shared across Engage workspaces. */
+.studio{padding:16px;border-radius:7px;box-shadow:none;margin-top:12px}
+.studio-heading{gap:10px;margin-bottom:14px;align-items:center}
+.studio-heading .card-icon{width:36px;height:36px;flex-basis:36px;border-radius:7px}
+.studio-heading .card-icon .icon{width:20px;height:20px}
+.studio .studio-heading h2{font:700 20px/1.3 Inter,system-ui,sans-serif;margin:0 0 3px}
+.studio-heading .section-kicker{display:none}
+.studio-heading p,.studio-help{font-size:12px;line-height:1.5}
+.workspace-summary{padding:14px;border-radius:7px;margin-top:12px}
+.studio h3,.workspace-summary h3{font:650 14px/1.4 Inter,system-ui,sans-serif}
+.studio-field{min-width:0;margin:6px 0;gap:6px}
+.studio-field label{font:650 13px/1.4 Inter,system-ui,sans-serif;overflow-wrap:anywhere}
+.studio-field input:not([type=checkbox]):not([type=radio]),.studio-field select,.studio-field textarea{box-sizing:border-box;min-width:0;width:100%;min-height:38px;border-radius:7px;border:1px solid #d4dce7;padding:8px 10px;font:400 13px/1.4 Inter,system-ui,sans-serif;background:#fff;color:var(--navy)}
+.studio-field input:disabled,.studio-field select:disabled,.studio-field textarea:disabled{background:#f5f7fa;color:#64748b}
+.studio-field input[readonly]{background:#f5f7fa}
+.studio-field :focus{outline:2px solid var(--pink);outline-offset:1px}
+.engage-field-grid,.studio form[id]:not(#ai-settings-form),.voice-region-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,max(185px,calc((100% - 24px)/3))),1fr));align-items:start;gap:12px;margin:10px 0 14px}
+.studio form[id]:not(#ai-settings-form)>*,.engage-field-grid>*{min-width:0;grid-column:1/-1}
+.studio form[id]:not(#ai-settings-form)>.studio-field,.engage-field-grid>.studio-field{grid-column:auto;margin:0}
+.studio form[id]:not(#ai-settings-form)>.studio-field:has(textarea),.studio form[id]:not(#ai-settings-form)>.studio-field:has(input[type=file]),.engage-field-grid>.studio-field:has(textarea),.engage-field-grid>.studio-field:has(input[type=file]){grid-column:1/-1}
+.studio form[id]:not(#ai-settings-form)[hidden],.studio [hidden]{display:none!important}
+.studio .voice-region-grid{grid-template-columns:repeat(auto-fill,minmax(min(100%,185px),1fr))}
+.studio-buttons{gap:8px;margin:10px 0}
+.studio-buttons button,.studio-save,.studio-reset,.directory-open{min-height:36px;border-radius:7px;font-size:13px}
+.studio-buttons button:disabled{cursor:not-allowed}
+.engage-process{border:1px solid #dce4ef;border-radius:7px;padding:16px 18px;margin:10px 0;background:white}
+.engage-process-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:14px}
+.engage-process-heading strong{font-size:15px;color:#142138}
+.engage-process-heading span{font-size:12px;color:#526178;font-weight:600}
+.engage-process-step{position:relative;padding:0 0 12px 32px;min-width:0;border:0;margin:0}
+.engage-process-step:not(#ai-step-3)::after{content:"";position:absolute;left:10px;top:27px;bottom:0;width:2px;background:#e3e8ef;pointer-events:none}
+.engage-process-step>summary{display:grid;grid-template-columns:minmax(0,1fr) auto 12px;align-items:center;gap:10px;position:relative;list-style:none;cursor:pointer;padding:8px 10px;border:1px solid #dce4ef;border-radius:7px;min-height:44px;background:#fff}
+.engage-process-step>summary::-webkit-details-marker{display:none}
+.engage-process-step>summary::marker{content:""}
+.engage-process-step>summary:hover{background:#f7f9fc}
+.engage-process-step[open]>summary{border-radius:7px 7px 0 0;background:#f5f7f8}
+.engage-process-marker{position:absolute;left:-33px;top:10px;width:22px;height:22px;display:grid;place-items:center;background:#fff;border:1.5px solid #d2dae6;border-radius:50%;font-size:11px;font-weight:650;color:#64748b;z-index:1}
+.engage-process-copy{display:grid;gap:3px;min-width:0}
+.engage-process-copy strong{font-size:13px;color:#263442;font-weight:650}
+.engage-process-copy small{font-size:12px;color:#64748b;font-weight:400}
+.engage-process-state{font-size:12px;font-weight:600;color:#64748b;text-align:right}
+.engage-process-arrow{font-size:19px;color:#64748b;line-height:1;transition:transform .15s}
+.engage-process-step[open] .engage-process-arrow{transform:rotate(90deg)}
+.engage-process-body{border:1px solid #dce4ef;border-top:0;border-radius:0 0 7px 7px;padding:12px 14px;background:white}
+.engage-process-step[data-state=done] .engage-process-marker{background:#18834d;color:white;border-color:#18834d}
+.engage-process-step[data-state=done] .engage-process-state{color:#187447}
+.engage-process-step[data-state=current] .engage-process-marker{background:var(--soft);color:var(--cta);border-color:var(--cta)}
+.engage-process-step[data-state=current] .engage-process-state,.engage-process-step[data-state=running] .engage-process-state{color:var(--cta)}
+.engage-process-step[data-state=running] .engage-process-marker{border:2px solid #f0cedb;border-top-color:var(--cta);animation:engage-live-spin .8s linear infinite}
+.engage-process-step[data-state=error] .engage-process-marker{background:#b42318;color:white;border-color:#b42318}
+.engage-process-step[data-state=error] .engage-process-state{color:#b42318}
+#ai-settings .engage-process-body .workspace-summary{margin:0;padding:0;border:0;box-shadow:none}
+#ai-settings .engage-process-body label:has(input[type=checkbox]){display:flex;align-items:flex-start;gap:7px;font-size:12px;margin:10px 0;line-height:1.5}
+#ai-settings .engage-process-body label:has(input[type=checkbox]) input{margin-top:2px}
+#ai-settings .engage-process-body .studio-help:empty{display:none}
+@media(max-width:650px){.studio{padding:12px}.engage-process{padding:12px}.engage-process-step>summary{grid-template-columns:minmax(0,1fr) 12px;gap:5px}.engage-process-state{grid-row:2;grid-column:1;text-align:left}.engage-process-arrow{grid-column:2;grid-row:1/3}.engage-field-grid,.studio form[id]:not(#ai-settings-form),.studio .voice-region-grid{grid-template-columns:minmax(0,1fr)}}
+@media(prefers-reduced-motion:reduce){.engage-process-step[data-state=running] .engage-process-marker{animation:none}.engage-process-arrow{transition:none}}
