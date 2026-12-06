@@ -98,7 +98,7 @@ def live_setup(route):
         config["setup"].pop("outputAudioTranscription",None)
     return config
 
-def create_app(ledger,load_authorized_route,validator_factory,connect_ai,summary_provider=None,*,stop_check=None,call_stop_check=None,transfer_callbacks=None,callback_scheduler=None,transfer_runtime=None):
+def create_app(ledger,load_authorized_route,validator_factory,connect_ai,summary_provider=None,*,stop_check=None,call_stop_check=None,transfer_callbacks=None,callback_scheduler=None,transfer_runtime=None,callback_offer_loader=None):
     """Persistent ASGI app with injectable dependencies; no implicit live enablement.
 
     load_authorized_route must check live entitlement, operator stop switch,
@@ -227,6 +227,11 @@ def create_app(ledger,load_authorized_route,validator_factory,connect_ai,summary
                 return stop_check() or ledger.end_requested(request) or (
                     call_stop_check is not None and call_stop_check(request))
             async with asyncio.timeout(seconds):
+                if resumed is not None and callback_offer_loader is not None:
+                    from abenext_engage.transfer_callback_offer import offer_callback
+                    choice=await offer_callback(ledger,ws,request,sid,stream,current,
+                        callback_offer_loader,deadline,stop)
+                    if choice=="stopped" or stop():raise PermissionError("Callback offer stopped")
                 await guarded_relay(run_relay,stop)
                 # AI context and both relay tasks have exited before handing
                 # exclusive access to the authenticated carrier socket.

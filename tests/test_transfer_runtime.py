@@ -24,6 +24,7 @@ class RuntimeTests(unittest.IsolatedAsyncioTestCase):
         socket.receive_json.return_value={"event":"stop","streamSid":stream}
         runtime=TransferRuntime(object(),carrier,load,assets,evidence)
         with patch("abenext_engage.transfer_runtime.hold_frames",return_value=(b"x"*160,)),patch("abenext_engage.transfer_runtime.play",new_callable=AsyncMock) as play,patch("abenext_engage.transfer_runtime.append_observation") as append,patch("abenext_engage.transfer_runtime.issue_resume",return_value="<Response/>") as resume:
+            play.return_value=True
             self.assertTrue(await runtime.handoff(socket,request,sid,stream,{"digest":digest},asyncio.get_running_loop().time()+30,lambda:False))
             runtime.release_socket(request)
             self.assertEqual(play.await_count,2)
@@ -51,3 +52,17 @@ class RuntimeTests(unittest.IsolatedAsyncioTestCase):
         ledger.close_media.assert_called_once()
         self.assertEqual(ledger.close_media.call_args.args[0],request)
         self.assertEqual(runtime.sessions,{})
+
+    async def test_simultaneous_group_records_actual_leg_count(self):
+        request="out:"+"a"*32;sid="CA"+"b"*32;stream="MZ"+"c"*32;digest="d"*64
+        ctx={"transfer_authorized":True,"request":request,"parent_sid":sid,"digest":digest,
+            "sequence":2,"settings":{"enabled":True,"triggers":["human_requested"],"strategy":"simultaneous"},
+            "indices":(0,1,2),"leg_limit":3,"handlers_ready":True,"remaining_seconds":10}
+        carrier=AsyncMock()
+        carrier.redirect_transfer.return_value={"submitted":True}
+        socket=AsyncMock();socket.receive_json.return_value={"event":"stop","streamSid":stream}
+        runtime=TransferRuntime(object(),carrier,AsyncMock(return_value=ctx),
+            AsyncMock(return_value={"announcement":(b"draft","hash"),"hold":(b"draft","hash")}),None)
+        with patch("abenext_engage.transfer_runtime.hold_frames",return_value=(b"x"*160,)),patch("abenext_engage.transfer_runtime.play",new_callable=AsyncMock,return_value=True),patch("abenext_engage.transfer_runtime.append_observation") as append:
+            self.assertTrue(await runtime.handoff(socket,request,sid,stream,{"digest":digest},asyncio.get_running_loop().time()+30,lambda:False))
+            self.assertEqual(append.call_args.args[-1],3)

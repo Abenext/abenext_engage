@@ -3,7 +3,7 @@
 The factory caller supplies independently approved contexts and assets.
 No default production registration, grant, contact resolver or secret.
 Explicit DTMF 9 is the implemented trigger; model-based transfer evaluation
-is not enabled. Only non-retaining calls and one destination per handoff.
+is not enabled. Non-retaining calls only; one approved group per handoff.
 """
 import asyncio
 import hashlib
@@ -39,8 +39,11 @@ class TransferRuntime:
                     or ctx.get("digest")!=route["digest"] or ctx.get("sequence")!=2
                     or ctx.get("settings",{}).get("enabled") is not True
                     or "human_requested" not in ctx["settings"]["triggers"]
-                    or len(ctx.get("indices",()))!=1 or ctx.get("leg_limit")!=1):
-                raise Denied("Exact independently approved single-leg context required")
+                    or not isinstance(ctx.get("indices"),tuple)
+                    or type(ctx.get("leg_limit")) is not int
+                    or not 1<=len(ctx["indices"])<=ctx["leg_limit"]<=10
+                    or (len(ctx["indices"])>1 and ctx["settings"].get("strategy")!="simultaneous")):
+                raise Denied("Exact independently approved transfer group required")
             state["context"]=ctx
             assets=await asyncio.wait_for(self.assets(ctx),5)
             if stop():raise Denied("Stopped")
@@ -48,12 +51,12 @@ class TransferRuntime:
             for key in ("announcement","hold"):
                 raw,digest=assets[key]
                 frames=hold_frames(raw,digest)
-                await play(ws,stream,frames,stop,timeout=25)
-                if stop():raise Denied("Stopped")
+                if await play(ws,stream,frames,stop,timeout=25) is not True or stop():
+                    raise Denied("Approved playback not confirmed")
             await asyncio.to_thread(append_observation,self.ledger,request,sid,route["digest"],
                 "human_requested","announcement_completed",1)
             await asyncio.to_thread(append_observation,self.ledger,request,sid,route["digest"],
-                "human_requested","ringing",2,1)
+                "human_requested","ringing",2,len(ctx["indices"]))
             async def exact():
                 fresh=await asyncio.wait_for(self.load(request),5)
                 if fresh!=ctx or stop():raise Denied("Transfer permission changed")
