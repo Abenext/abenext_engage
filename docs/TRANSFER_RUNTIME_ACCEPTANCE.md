@@ -249,3 +249,24 @@ multi-leg/recording transfer scenarios, real-provider and Frappe install
 acceptance. The optional runtime currently supports one explicit DTMF-9
 single-leg transfer for non-retaining calls. Never substitute permissive
 loaders. No deployment, licensing change or actual carrier write occurred.
+
+
+## Consolidated callback offer and simultaneous group update
+
+The opt-in runtime now reserves an actual approved group of up to ten
+simultaneous child destinations, with the existing exact mapping and
+signed result reconciliation. Sequential/round-robin still selects only
+one group for a handoff; no automatic second redirect is permitted.
+The resumed authenticated media path can play an approved callback
+appointment prompt before opening AI, then accept an explicit keypad
+choice. The original active caller is independently read from the
+carrier, not supplied by a browser or model. The exact UTC appointment,
+language and audio are digest-bound; stop, stale approval, silence or
+unconfirmed playback cannot schedule a callback. Production composition
+accepts this only through an independently authorized callback_offer
+loader and continues to require separate current permission at dispatch.
+Synthetic regressions added; actual provider acceptance and audio approval
+are not established. Natural speech consent, speech-based transfer
+triggers, continuous custom ringing hold, sequential retry and
+recording-enabled handoff remain incomplete. No deployment or licensing
+change.

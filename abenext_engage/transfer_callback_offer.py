@@ -21,7 +21,7 @@ from abenext_engage.transfer_media import play,wav_frames
 def offer_text(due_at,language):
     if type(due_at) not in (int,float) or not math.isfinite(due_at) or due_at!=int(due_at):
         raise Denied("Exact integer UTC appointment required")
-    stamp=dt.datetime.fromtimestamp(due_at,dt.timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
+    stamp=dt.datetime.fromtimestamp(due_at,dt.timezone.utc).strftime("%Y-%m-%d %H:%M:%S UTC")
     if language=="Urdu":
         return "ہمارا نمائندہ ابھی دستیاب نہیں ہے۔ کیا ہم آپ کو "+stamp+" پر اسی نمبر پر واپس کال کر سکتے ہیں؟ اجازت کے لیے ایک، انکار کے لیے دو دبائیں۔"
     if language in ("English","English + Urdu"):
@@ -65,6 +65,7 @@ async def offer_callback(ledger,ws,request,sid,stream,route,load,deadline,stop):
     if deadline-asyncio.get_running_loop().time()<len(frames)*.02+12:return "skipped"
     reason,seq,event=await asyncio.to_thread(_previous,ledger,request)
     if stop() or await asyncio.wait_for(load(request,route),5)!=context:return "stopped"
+    if deadline-asyncio.get_running_loop().time()<len(frames)*.02+10:return "skipped"
     if await play(ws,stream,frames,stop,timeout=25) is not True or stop():return "stopped"
     if event!="unavailable":
         seq+=1
@@ -95,7 +96,7 @@ async def offer_callback(ledger,ws,request,sid,stream,route,load,deadline,stop):
         if not task.done():task.cancel()
         await asyncio.gather(task,return_exceptions=True)
     if choice=="stopped" or stop():return "stopped"
-    if await asyncio.wait_for(load(request,route),5)!=context or stop():return "stopped"
+    if await asyncio.wait_for(load(request,route),5)!=context or stop() or asyncio.get_running_loop().time()>=deadline:return "stopped"
     await asyncio.to_thread(record_callback_evidence,ledger,request,sid,route["digest"],reason,seq+1,peer,
         evidence="callback_accepted" if choice=="1" else "callback_declined")
     return "accepted" if choice=="1" else "declined"

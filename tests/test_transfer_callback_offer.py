@@ -5,7 +5,7 @@ import unittest
 import wave
 from unittest.mock import AsyncMock,patch
 from abenext_engage.live_phone_policy import defaults
-from abenext_engage.transfer_callback_offer import approval_digest,offer_callback
+from abenext_engage.transfer_callback_offer import approval_digest,offer_callback,offer_text
 
 class CallbackOfferTests(unittest.IsolatedAsyncioTestCase):
     async def test_explicit_choice_and_changed_audio(self):
@@ -28,3 +28,6 @@ class CallbackOfferTests(unittest.IsolatedAsyncioTestCase):
         with self.assertRaises(ValueError):
             await offer_callback(object(),ws,request,sid,stream,route,
                 AsyncMock(return_value={**context,"due_at":when+60}),asyncio.get_running_loop().time()+30,lambda:False)
+
+    def test_appointment_text_preserves_seconds(self):
+        self.assertIn("00:00:01 UTC",offer_text(1767225601,"English"))

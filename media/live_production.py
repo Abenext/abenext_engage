@@ -91,6 +91,18 @@ class Production:
                 return {"authorized":True,"route":route,"peer":peer}
             scheduler=CallbackScheduler(self.ledger,resolve,self.flow,self.carrier,stop)
             extra={"transfer_runtime":runtime,"transfer_callbacks":callbacks,"callback_scheduler":scheduler}
+            if callable(getattr(a,"callback_offer",None)):
+                async def offer_loader(request,route):
+                    if stop():raise PermissionError("Service stopped")
+                    verified,peer=await self.carrier.read_active_callback_peer(request,route["digest"])
+                    if verified!=route:raise PermissionError("Offer route changed")
+                    offer=await a.callback_offer(request,verified,peer)
+                    if stop():raise PermissionError("Service stopped")
+                    if offer is None:return None
+                    if not isinstance(offer,dict) or set(offer)!={"due_at","audio","approval_digest"}:
+                        raise PermissionError("Exact approved offer required")
+                    return {**offer,"peer":peer}
+                extra["callback_offer_loader"]=offer_loader
         app=create_app(self.ledger,self.current,self.validator,lambda r:connection(r["ai_key"]),self.summary,
                        stop_check=stop,call_stop_check=self.ledger.end_requested,**extra)
         async def health(request):

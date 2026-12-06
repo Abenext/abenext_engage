@@ -205,3 +205,21 @@ class Carrier:
                 or number==route["calling_number"]):
             raise PermissionError("Original callback peer unavailable")
         return route,number
+
+
+    async def read_active_callback_peer(self,request,expected_digest):
+        """Authenticated original in-progress parent read for an offer, not a dial."""
+        known=await asyncio.to_thread(self.ledger.bound_attempt,request)
+        route=await asyncio.wait_for(self.load(),5)
+        self._credentials(route)
+        if (known["state"]!="submitted" or known["digest"]!=expected_digest
+                or route["digest"]!=expected_digest):
+            raise PermissionError("Exact active original route required")
+        row=await asyncio.to_thread(self._request,route,known["sid"])
+        direction,number=self._peer(route,row)
+        matched=await asyncio.to_thread(self.ledger.matched_call,known["sid"],expected_digest,number,direction)
+        if (matched["request"]!=request or row.get("status")!="in-progress"
+                or matched["media_closed"] or not permits(route["settings"],"outgoing",number)
+                or number==route["calling_number"] or await asyncio.to_thread(self.ledger.end_requested,request)):
+            raise PermissionError("Active original callback peer unavailable")
+        return route,number
