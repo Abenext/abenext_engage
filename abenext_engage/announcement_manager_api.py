@@ -112,3 +112,47 @@ def generate_voice(agent,revision,role,confirmation=None):
                 "approved":False,"live_enabled":False}
     except Exception:
         return {"generated":False,"reason":"Review generation not confirmed. Check saved speech provider configuration, voice and isolated provider access; reconcile charges before retrying."}
+
+@frappe.whitelist(methods=["POST"])
+def upload_custom_wav(agent,revision,role,audio_b64,confirmation=None):
+    require_admin()
+    if not protected_post() or confirmation!="STORE_OWNED_CUSTOM_REVIEW_WAV":
+        frappe.throw("Protected upload and audio ownership confirmation required",frappe.PermissionError)
+    from abenext_engage import announcement_custom_wav as wav
+    try:
+        with attempt_lock(private_dir()):
+            settings=review_draft(agent,revision,role)
+            if settings["provider"]!="Manual WAV":raise ValueError("Select Manual WAV")
+            meta=wav.store(private_dir(),agent,revision,role,wav.decode(audio_b64))
+        return {"saved":True,**meta}
+    except Exception:
+        return {"saved":False,"reason":"Upload not confirmed. Use owned mono PCM16 8 kHz WAV, maximum 20 seconds, and save the current Manual WAV draft."}
+
+@frappe.whitelist(methods=["POST"])
+def preview_custom_wav(agent,revision,role,confirmation=None):
+    require_admin()
+    if not protected_post() or confirmation!="PREVIEW_CUSTOM_REVIEW_WAV":
+        frappe.throw("Protected preview required",frappe.PermissionError)
+    import base64
+    from abenext_engage import announcement_custom_wav as wav
+    try:
+        with attempt_lock(private_dir()):
+            settings=review_draft(agent,revision,role)
+            if settings["provider"]!="Manual WAV":raise ValueError("Select Manual WAV")
+            meta,raw=wav.load(private_dir(),agent,revision,role)
+        return {"available":True,"audio_b64":base64.b64encode(raw).decode("ascii"),**meta}
+    except Exception:
+        return {"available":False,"reason":"No valid custom WAV for this exact saved draft."}
+
+@frappe.whitelist(methods=["POST"])
+def delete_custom_wav(agent,revision,role,sha256,confirmation=None):
+    require_admin()
+    if not protected_post() or confirmation!="DELETE_CUSTOM_REVIEW_WAV":
+        frappe.throw("Explicit review deletion required",frappe.PermissionError)
+    from abenext_engage import announcement_custom_wav as wav
+    try:
+        with attempt_lock(private_dir()):
+            review_draft(agent,revision,role)
+            wav.remove(private_dir(),agent,revision,role,sha256)
+        return {"deleted":True}
+    except Exception:return {"deleted":False,"reason":"Review changed or unavailable; reload before deletion."}
