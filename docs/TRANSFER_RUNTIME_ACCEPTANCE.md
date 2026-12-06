@@ -270,3 +270,15 @@ are not established. Natural speech consent, speech-based transfer
 triggers, continuous custom ringing hold, sequential retry and
 recording-enabled handoff remain incomplete. No deployment or licensing
 change.
+
+
+## Explicit spoken transfer trigger
+
+Optional production admission can separately approve transient input
+transcription for a non-retaining transfer-enabled call. Whole-utterance
+Urdu/English/Roman Urdu phrases request a human transfer; partial,
+negative, interrupted, oversized, or model-output text does not.
+No stored transcript is created by this trigger. The existing DTMF-9
+path remains. This is a limited explicit request recognizer, not a
+general AI intent classifier or a consent mechanism. No provider
+accuracy or natural-speech consent acceptance is claimed.

@@ -98,7 +98,7 @@ def live_setup(route):
         config["setup"].pop("outputAudioTranscription",None)
     return config
 
-def create_app(ledger,load_authorized_route,validator_factory,connect_ai,summary_provider=None,*,stop_check=None,call_stop_check=None,transfer_callbacks=None,callback_scheduler=None,transfer_runtime=None,callback_offer_loader=None):
+def create_app(ledger,load_authorized_route,validator_factory,connect_ai,summary_provider=None,*,stop_check=None,call_stop_check=None,transfer_callbacks=None,callback_scheduler=None,transfer_runtime=None,callback_offer_loader=None,transfer_speech_loader=None):
     """Persistent ASGI app with injectable dependencies; no implicit live enablement.
 
     load_authorized_route must check live entitlement, operator stop switch,
@@ -217,6 +217,10 @@ def create_app(ledger,load_authorized_route,validator_factory,connect_ai,summary
             deadline=asyncio.get_running_loop().time()+seconds
             transfer_enabled=(transfer_runtime is not None and resumed is None
                 and not any(options[k] for k in ("recording","transcript","automatic_summary")))
+            if transfer_enabled and transfer_speech_loader is not None:
+                if await asyncio.wait_for(transfer_speech_loader(request,current),5) is True:
+                    bridge.transient_transfer=True
+                    config["inputAudioTranscription"]={}
             async def run_relay():
                 async with connect_ai(current) as ai:
                     await relay(ws,ai,bridge,config,seconds=seconds,

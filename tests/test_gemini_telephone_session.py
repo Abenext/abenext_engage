@@ -60,3 +60,30 @@ class RelayTests(unittest.IsolatedAsyncioTestCase):
         result=await relay(FakeCarrier(),ai,Bridge(S),{"setup":{}},seconds=2)
         self.assertEqual(result["input_frames"],1)
         self.assertEqual(len(ai.sent),2)
+
+
+class SpeechTransferTests(unittest.TestCase):
+    def test_only_explicit_complete_input_request(self):
+        for text in ("connect me to a human","مجھے نمائندے سے بات کرنی ہے"):
+            b=Bridge(S,transient_transfer=True)
+            b.provider({"serverContent":{"inputTranscription":{"text":text}}})
+            self.assertFalse(b.transfer_requested)
+            self.assertEqual(b.provider({"serverContent":{"turnComplete":True}}),[{"event":"clear","streamSid":S}])
+            self.assertTrue(b.transfer_requested)
+            self.assertEqual(b.transfer_text,"")
+            self.assertEqual(b.transcript,[])
+        for text in ("do not connect me to a human","connect me to a human maybe","yes","x"*161):
+            b=Bridge(S,transient_transfer=True)
+            b.provider({"serverContent":{"inputTranscription":{"text":text},"turnComplete":True}})
+            self.assertFalse(b.transfer_requested)
+        b=Bridge(S)
+        b.provider({"serverContent":{"inputTranscription":{"text":"connect me to a human"},"turnComplete":True}})
+        self.assertFalse(b.transfer_requested)
+    def test_model_output_and_interrupted_turn_are_not_requests(self):
+        b=Bridge(S,transient_transfer=True)
+        b.provider({"serverContent":{"outputTranscription":{"text":"connect me to a human"},"turnComplete":True}})
+        self.assertFalse(b.transfer_requested)
+        b.provider({"serverContent":{"inputTranscription":{"text":"connect me to a human"}}})
+        b.provider({"serverContent":{"interrupted":True}})
+        b.provider({"serverContent":{"turnComplete":True}})
+        self.assertFalse(b.transfer_requested)

@@ -103,6 +103,11 @@ class Production:
                         raise PermissionError("Exact approved offer required")
                     return {**offer,"peer":peer}
                 extra["callback_offer_loader"]=offer_loader
+            if callable(getattr(a,"speech_allowed",None)):
+                async def speech_loader(request,route):
+                    if stop() or await self.current()!=route:return False
+                    return await a.speech_allowed(request,route) is True and not stop()
+                extra["transfer_speech_loader"]=speech_loader
         app=create_app(self.ledger,self.current,self.validator,lambda r:connection(r["ai_key"]),self.summary,
                        stop_check=stop,call_stop_check=self.ledger.end_requested,**extra)
         async def health(request):

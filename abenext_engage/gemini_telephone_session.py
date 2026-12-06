@@ -3,6 +3,7 @@ import asyncio
 import base64
 import json
 import re
+import unicodedata
 from urllib.parse import urlencode
 from abenext_engage.gemini_policy import MODELS, VOICES, validate_key
 from abenext_engage.gemini_telephone_audio import TelephoneAudio
@@ -40,9 +41,22 @@ def decode(value,limit):
 def encode(raw):
     return base64.b64encode(raw).decode("ascii")
 
+def explicit_transfer_request(text):
+    """Conservative whole-utterance match; never infer consent or a destination."""
+    if not isinstance(text,str) or not 1<=len(text)<=160:return False
+    text=unicodedata.normalize("NFKC",text).casefold()
+    text=" ".join(text.strip(" .!?؟۔،").split())
+    return text in {
+        "connect me to a human","transfer me to a human","please transfer me to a representative",
+        "i want to speak to a human","let me speak to a representative",
+        "مجھے کسی نمائندے سے بات کرائیں","مجھے نمائندے سے بات کرنی ہے",
+        "میری کال نمائندے کو منتقل کریں","مجھے کسی انسان سے بات کرنی ہے",
+        "mujhe representative se baat karni hai","meri call representative ko transfer kar dein",
+    }
+
 class Bridge:
     """Construct only after the existing signed, one-use stream claim."""
-    def __init__(self,stream,tracks=None,retain_transcript=False):
+    def __init__(self,stream,tracks=None,retain_transcript=False,transient_transfer=False):
         self.tracks=tracks
         self.retain_transcript=retain_transcript is True
         self.transcript=[]
@@ -61,6 +75,9 @@ class Bridge:
         self.acknowledged=0
         self.stop_requested=False
         self.transfer_requested=False
+        self.transient_transfer=transient_transfer is True
+        self.transfer_text=""
+        self.transfer_text_invalid=False
 
     def _event(self):
         self.events+=1
@@ -117,6 +134,26 @@ class Bridge:
         if not isinstance(event,dict) or "error" in event or "goAway" in event or "toolCall" in event:
             raise ValueError("Provider session ended or unsupported event")
         content=event.get("serverContent",{})
+        if self.transient_transfer:
+            incoming=content.get("inputTranscription",{})
+            if isinstance(incoming,dict) and "text" in incoming:
+                fragment=incoming["text"]
+                if not isinstance(fragment,str) or len(self.transfer_text)+len(fragment)>160:
+                    self.transfer_text_invalid=True
+                elif not self.transfer_text_invalid:
+                    self.transfer_text+=fragment
+            if content.get("interrupted"):
+                self.transfer_text=""
+                self.transfer_text_invalid=False
+            elif content.get("turnComplete"):
+                requested=not self.transfer_text_invalid and explicit_transfer_request(self.transfer_text)
+                self.transfer_text=""
+                self.transfer_text_invalid=False
+                if requested:
+                    self.transfer_requested=True
+                    self.audio.interrupt_output()
+                    self.pending.clear()
+                    return [{"event":"clear","streamSid":self.stream}]
         if self.retain_transcript:
             for role,key in (("tester","inputTranscription"),("agent","outputTranscription")):
                 text=content.get(key,{}).get("text","")
@@ -182,6 +219,7 @@ async def relay(carrier,ai,bridge,configuration,seconds=MAX_SECONDS,greet=False,
                     await carrier.send_json(event)
                     if bridge.tracks is not None and event.get("event")=="media":
                         bridge.tracks.append("agent_sent",event["media"]["payload"])
+                if bridge.transfer_requested:return
         tasks=[asyncio.create_task(upstream()),asyncio.create_task(downstream())]
         try:
             done,_=await asyncio.wait(tasks,return_when=asyncio.FIRST_COMPLETED)
@@ -192,6 +230,8 @@ async def relay(carrier,ai,bridge,configuration,seconds=MAX_SECONDS,greet=False,
                 task.cancel()
             await asyncio.gather(*tasks,return_exceptions=True)
             bridge.flush_transcript()
+            bridge.transfer_text=""
+            bridge.transfer_text_invalid=False
     return {"input_frames":bridge.received,"output_frames":bridge.sent,"turns":bridge.turns,"interruptions":bridge.interruptions}
 
 def self_test():
