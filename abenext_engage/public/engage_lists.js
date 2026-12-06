@@ -60,7 +60,7 @@ function enhance(table){
  }
  all.addEventListener("change",()=>{for(const r of records())if(!r.hidden)rowSelection.get(r).checked=all.checked;render();});
  for(const el of [search,filter,selectedOnly])el.addEventListener(el===search?"input":"change",render);
- clear.addEventListener("click",()=>{search.value="";filter.value="";if(originalSearch&&originalSearch.value){originalSearch.value="";originalSearch.dispatchEvent(new Event("input",{bubbles:true}));}if(originalState&&originalState.value){originalState.value="";originalState.dispatchEvent(new Event("change",{bubbles:true}));}selectedOnly.checked=false;for(const r of records())rowSelection.get(r).checked=false;render();});
+ clear.addEventListener("click",()=>{search.value="";filter.value="";if(originalSearch&&originalSearch.value){originalSearch.value="";originalSearch.dispatchEvent(new Event("input",{bubbles:true}));}if(originalState&&originalState.value){originalState.value="";originalState.dispatchEvent(new Event("change",{bubbles:true}));}selectedOnly.checked=false;for(const r of records()){const check=rowSelection.get(r);if(check)check.checked=false;}render();});
  // Render after existing app replaces rows. Observe child changes only;
  // don't alter application permissions, handlers or backend state.
  let queued=false;
