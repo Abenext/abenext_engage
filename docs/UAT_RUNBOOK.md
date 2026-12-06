@@ -51,8 +51,11 @@ activity, not a claim that this branch is production-ready.
 - Run incoming/outgoing test calls, stop button/DTMF 0, invalid signature,
   changed grant, changed configuration, limits and duplicate request.
 - Test explicit Urdu/English/Roman Urdu transfer requests and keypad 9.
-  Test model output, incomplete and negative speech. General complex
-  query classification is not complete.
+  Test model output, incomplete and negative speech. Also test opt-in complex query, no answer and repeated misunderstanding
+  advisory detection: no automatic dial, exact approved confirmation prompt,
+  keypad 1 transfers, keypad 2 or silence resumes AI within the original
+  deadline, zero stops. Whole-utterance matching is limited; general
+  semantic classification and provider accuracy remain unverified.
 - Test sequential/round robin/simultaneous routing with approved test
   destinations; successful representative acceptance and independently
   verified bridge, rejected screen, voicemail, busy/no-answer/failed,
@@ -88,3 +91,20 @@ Licensing: Central contract and customer activation at the end, using
 the approved authority. Real production startup depends on the existing
 grant gate; no local bypass even for UAT. If a valid test entitlement
 is not available, only offline/staging non-call UAT can be performed.
+
+
+## Read-only UAT preflight
+
+From the app checkout, run:
+
+```bash
+python release/uat_preflight.py --bench /home/frappe/frappe-bench --site abenext.com
+```
+
+Use the actual approved bench/site if different. This command reports the
+checked-out commit, dirty tree, installed site listing, protected runtime
+and artifact-key metadata, approved-audio directory metadata and stop
+switch status, without loading credentials, opening the private ledger,
+creating a key, running a migration, calling a provider or enabling service.
+A clean local preflight does not imply signed authorization, audio approval,
+live runtime or UAT pass. Run offline tests separately and record results.

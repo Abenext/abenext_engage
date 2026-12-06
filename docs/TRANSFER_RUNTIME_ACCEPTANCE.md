@@ -329,3 +329,25 @@ call recordings. An artifact-enabled resume requires the durable parked
 segment, original route and stage-2 consent. Regression covers encrypted
 park, duplicate denial, one-use fresh ticket, merge and cleanup. No
 provider call has been performed. See UAT_RUNBOOK.md for remaining gates.
+
+
+## Bounded caller-confirmed escalation
+
+An optional independently approved escalation bundle binds the language,
+exact confirmation prompt, WAV digest, selected reasons and repeat count.
+Transient complete AI output utterances can suggest complex_query,
+no_answer or repeated unrecognized. Model output alone cannot authorize
+a transfer. The existing relay and AI socket shut down before exclusive
+confirmation playback. Only a post-playback keypad 1 authorizes a
+handoff; keypad 2 or timeout continues the original call within its
+remaining budget, with no second advisory offer. Stop or uncertain
+playback ends the path. Reason is preserved in transfer history and
+sequential retry, and requires the approved reason-specific announcement.
+The transient classifier is deliberately limited to exact phrases, not
+general semantic or provider-validated intent detection. The default
+production entrypoint still has no independently approved transfer
+admission. Continuous custom hold, approved assets, real-provider and
+site UAT remain blocked. No licensing or deployment change.
+
+Read-only release/uat_preflight.py helps identify local installation
+metadata and explicitly reports remaining acceptance as unverified.
