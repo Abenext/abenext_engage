@@ -26,7 +26,8 @@ class TransferRuntime:
         locally closing Connect/Stream before submitting Dial. A stop event
         is only stream release evidence, not proof the caller is still present.
         """
-        if request in self.sessions or stop():raise Denied("Transfer already owned or stopped")
+        self.prune()
+        if self.sessions or stop():raise Denied("Transfer already owned or stopped")
         state={"released":asyncio.Event(),"deadline":deadline,"stop":stop,"confirmed":False}
         self.sessions[request]=state
         try:
@@ -38,6 +39,7 @@ class TransferRuntime:
                     or "human_requested" not in ctx["settings"]["triggers"]
                     or len(ctx.get("indices",()))!=1 or ctx.get("leg_limit")!=1):
                 raise Denied("Exact independently approved single-leg context required")
+            state["context"]=ctx
             assets=await asyncio.wait_for(self.assets(ctx),5)
             if stop():raise Denied("Stopped")
             await ws.send_json({"event":"clear","streamSid":stream})
@@ -66,7 +68,6 @@ class TransferRuntime:
                 if not isinstance(event,dict) or event.get("streamSid")!=stream:raise Denied("Stream mismatch")
                 if event.get("event")=="stop":
                     state["confirmed"]=True
-                    state["released"].set()
                     return True
                 if event.get("event")=="dtmf" and event.get("dtmf",{}).get("digit")=="0":
                     raise Denied("Caller stopped")
@@ -83,7 +84,7 @@ class TransferRuntime:
         if state is None:return hangup()
         try:
             await asyncio.wait_for(state["released"].wait(),5)
-            if not state["confirmed"] or state["stop"]():return hangup()
+            if outcome not in ("busy","no_answer","failed") or not state["confirmed"] or state["stop"]():return hangup()
             current=await asyncio.wait_for(self.evidence(ctx),5)
             if (not isinstance(current,dict) or current.get("parent_present") is not True
                     or current.get("fresh_authorization") is not True or current.get("bridge_released") is not True):
@@ -97,5 +98,25 @@ class TransferRuntime:
                     "remaining_seconds":seconds,"stopped":False})
         finally:
             self.sessions.pop(request,None)
+    async def current_context(self):
+        """Resolve the sole active owner; never trust webhook destination input."""
+        self.prune()
+        if len(self.sessions)!=1:raise Denied("Single active transfer owner required")
+        request,state=next(iter(self.sessions.items()))
+        if state["stop"]() or "context" not in state:raise Denied("Transfer unavailable")
+        current=await asyncio.wait_for(self.load(request),5)
+        if current!=state["context"]:raise Denied("Transfer context changed")
+        return current
+
+    def release_socket(self,request):
+        state=self.sessions.get(request)
+        if state and state["confirmed"]:state["released"].set()
+
     def discard(self,request):
-        self.sessions.pop(request,None)
+        state=self.sessions.pop(request,None)
+        if state:state["released"].set()
+
+    def prune(self):
+        now=asyncio.get_running_loop().time()
+        for request,state in list(self.sessions.items()):
+            if now>=state["deadline"] or state["stop"]():self.discard(request)

@@ -25,6 +25,7 @@ class RuntimeTests(unittest.IsolatedAsyncioTestCase):
         runtime=TransferRuntime(object(),carrier,load,assets,evidence)
         with patch("abenext_engage.transfer_runtime.hold_frames",return_value=(b"x"*160,)),patch("abenext_engage.transfer_runtime.play",new_callable=AsyncMock) as play,patch("abenext_engage.transfer_runtime.append_observation") as append,patch("abenext_engage.transfer_runtime.issue_resume",return_value="<Response/>") as resume:
             self.assertTrue(await runtime.handoff(socket,request,sid,stream,{"digest":digest},asyncio.get_running_loop().time()+30,lambda:False))
+            runtime.release_socket(request)
             self.assertEqual(play.await_count,2)
             self.assertEqual(append.call_count,2)
             self.assertEqual(await runtime.resume(ctx,"busy"),"<Response/>")

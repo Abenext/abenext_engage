@@ -249,8 +249,9 @@ def create_app(ledger,load_authorized_route,validator_factory,connect_ai,summary
                     pass
             try:
                 await ws.close(code=1000 if accepted and request else 1008)
+                if parked:transfer_runtime.release_socket(request)
             except Exception:
-                pass
+                if parked:transfer_runtime.discard(request)
     routes=[Route(HEALTH,health),WebSocketRoute(MEDIA,media)]+[Route(p,webhook,methods=["POST"]) for p in (INCOMING,CONSENT,ARTIFACTS,STATUS)]
     if transfer_callbacks is not None:
         from abenext_engage.transfer_result_service import PATHS

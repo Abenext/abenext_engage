@@ -135,6 +135,6 @@ class TransferCallbacks:
         outcome=final_outcome(ctx,targets,rows,accepted,form)
         await asyncio.to_thread(append_observation,self.ledger,ctx["request"],ctx["parent_sid"],
             ctx["digest"],reason,outcome,ctx["sequence"]+1)
-        if outcome in ("busy","no_answer","failed") and self.resume is not None:
+        if self.resume is not None:
             return await asyncio.wait_for(self.resume(ctx,outcome),8)
         return hangup()
