@@ -2,6 +2,7 @@
 import asyncio
 from abenext_engage.transfer_history import due_callback_reviews
 from abenext_engage.transfer_callback_dispatch import dispatch_due
+from abenext_engage.live_call_ledger import Denied
 
 class CallbackScheduler:
     def __init__(self,ledger,resolve,flow,carrier,stop_check):
@@ -21,5 +22,11 @@ class CallbackScheduler:
                 ctx=await self.resolve(request)
                 if self.stop():raise PermissionError("Scheduler stopped")
                 return ctx
-            result=await dispatch_due(self.ledger,due[0]["request"],resolve,self.flow,self.carrier)
-            return result.get("submitted") is True
+            # Denied jobs should not starve the rest of the queue.
+            for job in due[:5]:
+                if self.stop():return False
+                try:result=await dispatch_due(self.ledger,job["request"],resolve,self.flow,self.carrier)
+                except (Denied,PermissionError):continue
+                # Stop on any claimed/uncertain result.
+                return result.get("submitted") is True
+            return False

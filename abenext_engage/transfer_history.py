@@ -152,7 +152,8 @@ def history_metadata(private,db,request,now):
         data=json.loads(unseal(private,request,"transfer_history",row["payload"]))
         return {"transfer_status":data["events"][-1]["event"],
                 "transfer_attempt_count":data["attempt_count"],"transfer_reason":data["reason"],
-                "callback_due_at":data.get("callback_due_at") if data.get("callback_schedule_state")=="scheduled_review" else None}
+                "callback_due_at":data.get("callback_due_at") if data.get("callback_schedule_state")=="scheduled_review" else None,
+                "callback_schedule_state":data.get("callback_schedule_state")}
     except Exception:
         return {**empty,"transfer_status":"unavailable"}
 
@@ -176,6 +177,6 @@ def due_callback_reviews(ledger,*,now=None):
             when=data.get("callback_due_at")
             if (data.get("callback_schedule_state")=="scheduled_review" and
                     data["events"][-1]["event"]=="callback_accepted" and
-                    type(when) in (int,float) and when<=now):
+                    type(when) in (int,float) and when<=now<when+900):
                 due.append({"request":row["request"],"due_at":when,"state":"review_due"})
         return sorted(due,key=lambda x:(x["due_at"],x["request"]))

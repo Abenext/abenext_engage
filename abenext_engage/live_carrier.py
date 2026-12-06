@@ -183,3 +183,25 @@ class Carrier:
             return {"submitted":True,"bridge_confirmed":False}
         except Exception:
             return {"submitted":False,"uncertain":True,"bridge_confirmed":False}
+
+
+    async def read_callback_peer(self,request):
+        """Resolve a terminal original peer via fixed-origin authenticated GET.
+
+        This is not contact permission. Caller must independently verify the
+        accepted due request, current opt-out, charges and route authority.
+        No plaintext number is stored in the callback history.
+        """
+        known=await asyncio.to_thread(self.ledger.bound_attempt,request)
+        route=await asyncio.wait_for(self.load(),5)
+        self._credentials(route)
+        if known["state"]!="terminal" or route["digest"]!=known["digest"]:
+            raise PermissionError("Original closed route required")
+        row=await asyncio.to_thread(self._request,route,known["sid"])
+        direction,number=self._peer(route,row)
+        matched=await asyncio.to_thread(self.ledger.matched_call,known["sid"],route["digest"],number,direction)
+        if (matched["request"]!=request or row.get("status") not in TERMINAL
+                or not matched["media_closed"] or not permits(route["settings"],"outgoing",number)
+                or number==route["calling_number"]):
+            raise PermissionError("Original callback peer unavailable")
+        return route,number
