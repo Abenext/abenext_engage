@@ -1,3 +1,5 @@
 # Connect-style UI / basic calling review
 
 Separate branch from production main 0.1.112, not the transfer or multilingual feature branch. First UI slice: live call history search and filters for direction/carrier status, count of loaded records, compact icon actions for existing private artifacts, empty/error/loading feedback. No new provider requests, data export or permission changes. The filter applies to the records returned by the existing bounded history endpoint only. Existing Engage progress and notice mechanisms remain in use. No transfer or licensing changes. Browser review required.
+
+Second UI slice: compact expandable numbered sections for microphone, AI voice, conversation preview, GUI check, speech lab and messaging setup. Live telephone controls and emergency stop stay visible. The four-step call setup strip is guidance only, not fabricated readiness or success status. No change to live runtime or authorization. Incoming/outgoing call tests must be conducted separately, after verifying the exact route and existing grant. No transfer features merged.

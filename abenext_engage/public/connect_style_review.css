@@ -16,3 +16,7 @@
 .engage-inline-step-body{padding:0 14px 14px}
 .engage-inline-step-body>.workspace-summary{margin:0}
 @media(max-width:760px){.engage-list-toolbar{grid-template-columns:1fr 1fr}.engage-list-toolbar>:first-child{grid-column:1/-1}}
+
+.engage-step-original-heading{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.engage-call-stages{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}
+.engage-call-stages span{border:1px solid #cbd5e1;border-radius:7px;padding:7px 10px;font-size:.88rem}
