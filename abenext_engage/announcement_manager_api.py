@@ -107,6 +107,8 @@ def generate_voice(agent,revision,role,confirmation=None):
             # Never install, approve or change live audio from this endpoint.
             if review_draft(agent,revision,role)!=settings:
                 raise ValueError("Draft changed during review")
+            from abenext_engage import announcement_custom_wav as wav
+            wav.store(private_dir(),agent,revision,role,result["audio"])
         return {"generated":True,"sha256":result["sha256"],"seconds":result["seconds"],
                 "audio_b64":base64.b64encode(result["audio"]).decode("ascii"),
                 "approved":False,"live_enabled":False}
@@ -138,9 +140,11 @@ def preview_custom_wav(agent,revision,role,confirmation=None):
     try:
         with attempt_lock(private_dir()):
             settings=review_draft(agent,revision,role)
-            if settings["provider"]!="Manual WAV":raise ValueError("Select Manual WAV")
             meta,raw=wav.load(private_dir(),agent,revision,role)
-        return {"available":True,"audio_b64":base64.b64encode(raw).decode("ascii"),**meta}
+            from abenext_engage.announcement_review_receipt import status
+            from frappe.utils.password import decrypt
+            reviewed=status(private_dir(),agent,revision,role,settings,raw,decrypt)
+        return {"available":True,"audio_b64":base64.b64encode(raw).decode("ascii"),"quality_reviewed":reviewed,**meta}
     except Exception:
         return {"available":False,"reason":"No valid custom WAV for this exact saved draft."}
 
@@ -156,3 +160,19 @@ def delete_custom_wav(agent,revision,role,sha256,confirmation=None):
             wav.remove(private_dir(),agent,revision,role,sha256)
         return {"deleted":True}
     except Exception:return {"deleted":False,"reason":"Review changed or unavailable; reload before deletion."}
+
+@frappe.whitelist(methods=["POST"])
+def approve_review_wav(agent,revision,role,sha256,confirmation=None):
+    require_admin()
+    if not protected_post() or confirmation!="I_LISTENED_AND_REVIEWED_EXACT_ANNOUNCEMENT":
+        frappe.throw("Explicit human audio quality review required",frappe.PermissionError)
+    from abenext_engage import announcement_custom_wav as wav
+    from abenext_engage.announcement_review_receipt import save
+    from frappe.utils.password import encrypt,decrypt
+    try:
+        with attempt_lock(private_dir()):
+            settings=review_draft(agent,revision,role)
+            _,raw=wav.load(private_dir(),agent,revision,role)
+            result=save(private_dir(),agent,revision,role,settings,raw,sha256,encrypt,decrypt)
+        return result
+    except Exception:return {"quality_reviewed":False,"reason":"Exact saved audio or draft changed; reload and listen again."}
