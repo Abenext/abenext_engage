@@ -172,3 +172,19 @@ not verify full bundle approval or production authorization. Default
 serve() still does not activate a production transfer admission
 implementation or callback scheduler. No live installation, paid call,
 or licensing change was performed.
+
+
+## Terminal media recovery regression
+
+The media maintenance loop now attempts bounded local recovery of an
+orphaned claimed media reservation only after existing authenticated
+terminal call evidence and the original consent lifetime plus a
+120-second grace period. It preserves already parked, consented AI
+segments within their original retention deadline; incomplete recordings
+are explicitly labeled. It does not infer success, create a new recording,
+dispatch another call, or release any active or uncertain carrier call.
+Reopening the same ledger is idempotent. UAT: terminate the original call
+after an interrupted transfer/failed resume, verify the reservation
+remains closed only after terminal evidence and grace, verify any parked
+audio and expiry, then verify the next authorized call is no longer
+blocked by stale media ownership. Actual carrier UAT remains pending.

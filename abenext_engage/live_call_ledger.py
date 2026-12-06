@@ -351,14 +351,28 @@ class Ledger:
                 seal(self.private,request,"parked_received_audio",received_wav),
                 seal(self.private,request,"parked_sent_audio",sent_wav)))
 
-    def close_media(self,request,expires,transcript,received_wav,sent_wav,summary_requested,metrics):
+    def close_media(self,request,expires,transcript,received_wav,sent_wav,summary_requested,metrics,*,_terminal_recovery=False):
         import json
         from abenext_engage.live_artifact_crypto import seal,unseal
         from abenext_engage.live_artifact_worker import merge_wavs
         with self.transaction() as db:
-            row=db.execute("""SELECT c.media_closed,c.consent_stage,t.claimed
-                FROM live_context c JOIN media_tickets t ON c.request=t.request WHERE c.request=?""",(request,)).fetchone()
-            if not row or not row["claimed"] or row["media_closed"]:
+            row=db.execute("""SELECT c.media_closed,c.consent_stage,t.claimed,c.expires,
+                a.state,a.terminal FROM live_context c JOIN media_tickets t ON c.request=t.request
+                JOIN attempts a ON a.request=c.request WHERE c.request=?""",(request,)).fetchone()
+            if not row or row["media_closed"]:
+                raise Denied("Media completion not authorized")
+            if _terminal_recovery:
+                # Never override an active media owner or infer carrier
+                # termination from a timeout. Leave a generous grace period
+                # after the original consent lifetime for the normal finalizer.
+                if (row["state"]!="terminal" or row["terminal"] not in TERMINAL
+                        or row["expires"]+120>time.time() or row["consent_stage"] not in (1,2)
+                        or not (row["claimed"] or db.execute(
+                            "SELECT 1 FROM live_parked_media WHERE request=?",(request,)).fetchone())):
+                    raise Denied("Terminal media recovery not authorized")
+                if any(x is not None for x in (transcript,received_wav,sent_wav)) or summary_requested:
+                    raise Denied("Recovery may only preserve existing parked artifacts")
+            elif not row["claimed"]:
                 raise Denied("Media completion not authorized")
             old=db.execute("SELECT * FROM live_parked_media WHERE request=?",(request,)).fetchone()
             if (old or transcript is not None or received_wav is not None or sent_wav is not None or summary_requested) and row["consent_stage"]!=2:
@@ -383,6 +397,52 @@ class Ledger:
             db.execute("DELETE FROM live_parked_media WHERE request=?",(request,))
             db.execute("UPDATE live_context SET media_closed=1 WHERE request=?",(request,))
             db.execute("UPDATE attempts SET state='uncertain' WHERE request=? AND state='submitted'",(request,))
+
+    def recover_terminal_media(self):
+        """Recover an orphaned media reservation, without a carrier request.
+
+        Only trusted existing terminal observations and the original expired
+        call lifetime qualify. A 120-second grace exceeds the bounded relay.
+        Never mark transfer success, synthesize audio or reroute a call.
+        """
+        now=time.time()
+        with self.transaction() as db:
+            rows=db.execute("""SELECT a.request,a.digest,c.expires,p.expires AS parked_expiry
+                FROM attempts a JOIN live_context c ON a.request=c.request
+                JOIN media_tickets t ON a.request=t.request
+                LEFT JOIN live_parked_media p ON p.request=a.request
+                WHERE a.state='terminal' AND c.media_closed=0 AND c.expires<=?
+                AND c.consent_stage IN (1,2) AND (t.claimed=1 OR p.request IS NOT NULL)
+                ORDER BY c.expires LIMIT 20""",(now-120,)).fetchall()
+            pending=[dict(r) for r in rows]
+        count=0
+        for row in pending:
+            try:
+                route=self.original_route(row["digest"])
+                days=validate(route["settings"])["retention_days"]
+                expiry=row["expires"]-180+days*86400
+                # Old parked expiry can only shorten retention. Expired
+                # artifacts must not be resurrected by recovery.
+                if row["parked_expiry"] is not None:
+                    expiry=min(expiry,row["parked_expiry"])
+                if expiry<=now:
+                    with self.transaction() as db:
+                        current=db.execute("""SELECT a.state,c.expires,c.media_closed
+                            FROM attempts a JOIN live_context c ON a.request=c.request
+                            WHERE a.request=?""",(row["request"],)).fetchone()
+                        if not current or current["state"]!="terminal" or current["expires"]+120>time.time() or current["media_closed"]:
+                            continue
+                        db.execute("DELETE FROM live_parked_media WHERE request=?",(row["request"],))
+                        db.execute("UPDATE live_context SET media_closed=1 WHERE request=?",(row["request"],))
+                else:
+                    self.close_media(row["request"],expiry,None,None,None,False,
+                        {"relay_completed":False,"recovered_terminal_media":True,
+                         "recording_may_be_incomplete":True},_terminal_recovery=True)
+                count+=1
+            except (Denied,ValueError,KeyError):
+                # Conflicting or unreadable evidence remains quarantined.
+                continue
+        return count
 
     def claim_summary(self,digest,*,now=None):
         import json
