@@ -56,7 +56,7 @@ class Carrier:
             return "outgoing",row.get("to")
         raise ValueError("Carrier number or direction mismatch")
 
-    async def submit(self,request,expected_digest,**kw):
+    async def submit(self,request,expected_digest,*,dispatch_guard=None,**kw):
         """CallFlow is the only intended caller, after durable reservation."""
         route=await asyncio.wait_for(self.load(),5)
         self._credentials(route)
@@ -76,6 +76,8 @@ class Carrier:
         await asyncio.to_thread(self.ledger.claim_dispatch,request,expected_digest,number)
         fresh=await asyncio.wait_for(self.load(),5)
         if fresh!=route:raise PermissionError("Route changed before provider write")
+        if dispatch_guard is not None:
+            if await asyncio.wait_for(dispatch_guard(),5) is not True:raise PermissionError("Callback contact authorization changed before provider write")
         form={"To":number,"From":route["calling_number"],"Twiml":kw["twiml"],"Timeout":20,
               "TimeLimit":options["max_seconds"],"Record":"false","StatusCallback":kw["status_callback"],
               "StatusCallbackMethod":"POST","StatusCallbackEvent":"completed"}

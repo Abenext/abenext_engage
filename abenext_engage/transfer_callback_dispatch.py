@@ -63,7 +63,14 @@ async def dispatch_due(ledger,request,resolve,flow,carrier):
             return {"submitted":False,"uncertain":True}
         # Existing call flow requires the exact same independently approved
         # route when invoking the carrier, and obtains new participant consent.
+        async def guard():
+            return await asyncio.wait_for(resolve(request),5)==ctx
+        class GuardedCarrier:
+            async def submit(self,request_id,expected_digest,**kw):
+                if request_id!="out:"+new_id or expected_digest!=route["digest"]:
+                    raise Denied("Exact claimed callback required")
+                return await carrier.submit(request_id,expected_digest,dispatch_guard=guard,**kw)
         return await flow.outgoing(new_id,ctx["peer"],
-            "AUTHORIZE_APPROVED_OUTGOING_CALL_AND_CHARGES",carrier=carrier,expected_digest=route["digest"])
+            "AUTHORIZE_APPROVED_OUTGOING_CALL_AND_CHARGES",carrier=GuardedCarrier(),expected_digest=route["digest"])
     except Exception:
         return {"submitted":False,"uncertain":True}

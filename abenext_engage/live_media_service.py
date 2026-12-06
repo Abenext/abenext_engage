@@ -98,7 +98,7 @@ def live_setup(route):
         config["setup"].pop("outputAudioTranscription",None)
     return config
 
-def create_app(ledger,load_authorized_route,validator_factory,connect_ai,summary_provider=None,*,stop_check=None,call_stop_check=None,transfer_callbacks=None,callback_scheduler=None,transfer_runtime=None,callback_offer_loader=None,transfer_speech_loader=None,transfer_recording_loader=None,transfer_escalation_loader=None):
+def create_app(ledger,load_authorized_route,validator_factory,connect_ai,summary_provider=None,*,stop_check=None,call_stop_check=None,transfer_callbacks=None,callback_scheduler=None,transfer_runtime=None,callback_offer_loader=None,transfer_speech_loader=None,transfer_recording_loader=None,transfer_escalation_loader=None,conference_wait=None):
     """Persistent ASGI app with injectable dependencies; no implicit live enablement.
 
     load_authorized_route must check live entitlement, operator stop switch,
@@ -150,6 +150,21 @@ def create_app(ledger,load_authorized_route,validator_factory,connect_ai,summary
             return PlainTextResponse(result,media_type="application/xml")
         except Exception:
             return PlainTextResponse("Unavailable",status_code=403)
+
+    async def conference_wait_webhook(request):
+        try:
+            raw,sig=await form(request)
+            result=await conference_wait.wait(raw,sig)
+            return PlainTextResponse(result,media_type="application/xml",headers={"Cache-Control":"no-store"})
+        except Exception:return PlainTextResponse("Unavailable",status_code=403)
+
+    async def conference_hold_audio(request):
+        from starlette.responses import Response
+        try:
+            if request.url.query:raise ValueError("Unexpected query")
+            raw=await conference_wait.audio(request.path_params["nonce"],request.path_params["filename"])
+            return Response(raw,media_type="audio/wav",headers={"Cache-Control":"private, no-store"})
+        except Exception:return PlainTextResponse("Unavailable",status_code=403)
 
     @asynccontextmanager
     async def lifespan(app):
@@ -313,4 +328,8 @@ def create_app(ledger,load_authorized_route,validator_factory,connect_ai,summary
     if transfer_callbacks is not None:
         from abenext_engage.transfer_result_service import PATHS
         routes.extend(Route(p,transfer_webhook,methods=["POST"]) for p in PATHS)
+    if conference_wait is not None:
+        from abenext_engage.conference_wait_service import WAIT,AUDIO
+        routes.extend([Route(WAIT,conference_wait_webhook,methods=["POST"]),
+            Route(AUDIO+"{nonce}/{filename}",conference_hold_audio,methods=["GET"])])
     return Starlette(routes=routes,lifespan=lifespan)

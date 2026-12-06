@@ -97,3 +97,32 @@ class CallbackTests(unittest.IsolatedAsyncioTestCase):
             self.assertTrue((await dispatch_due(self.ledger,self.request,self.resolve,self,object()))["uncertain"])
             with self.assertRaises(Denied):await dispatch_due(self.ledger,self.request,self.resolve,self,object())
         self.assertEqual(self.calls,[])
+
+
+    async def test_final_dispatch_guard_revocation(self):
+        from unittest.mock import patch
+        from abenext_engage.live_carrier import Carrier
+        from abenext_engage.live_call_flow import CallFlow
+        self._route={**self._route,"auth_token":"b"*32,"language":"English"}
+        route=self._route
+        requests=[]
+        class Opener:
+            def open(self,req,timeout):
+                requests.append(req)
+                raise AssertionError("No provider write allowed")
+        async def original(digest):return route.copy()
+        carrier=Carrier(self.ledger,self.route,original,opener=Opener())
+        flow=CallFlow(self.ledger,self.route,None)
+        count=0
+        async def resolver(request):
+            nonlocal count
+            count+=1
+            return {"authorized":count<3,"peer":self.peer,"route":route}
+        with patch("abenext_engage.transfer_callback_dispatch.time.time",return_value=self.due+1):
+            result=await dispatch_due(self.ledger,self.request,resolver,flow,carrier)
+            self.assertFalse(result["submitted"])
+            self.assertTrue(result["uncertain"])
+            self.assertEqual(count,3)
+            self.assertEqual(requests,[])
+            with self.assertRaises(Denied):
+                await dispatch_due(self.ledger,self.request,resolver,flow,carrier)
