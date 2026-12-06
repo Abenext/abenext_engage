@@ -14,6 +14,8 @@ from abenext_engage.transfer_history import append_observation
 from abenext_engage.transfer_media import play
 from abenext_engage.transfer_consent_assets import hold_frames
 from abenext_engage.transfer_resume import issue_resume
+from abenext_engage.transfer_child_screen import claim_plan
+from abenext_engage.transfer_carrier_plan import dial_plan
 
 class TransferRuntime:
     def __init__(self,ledger,carrier,load_context,load_assets,load_resume_evidence):
@@ -45,6 +47,9 @@ class TransferRuntime:
                     or (len(ctx["indices"])>1 and ctx["settings"].get("strategy")!="simultaneous")):
                 raise Denied("Exact independently approved transfer group required")
             state["context"]=ctx
+            state["original_context"]=ctx
+            state["attempted_indices"]=set(ctx["indices"])
+            state["attempted_targets"]=set()
             assets=await asyncio.wait_for(self.assets(ctx),5)
             if stop():raise Denied("Stopped")
             await ws.send_json({"event":"clear","streamSid":stream})
@@ -66,6 +71,8 @@ class TransferRuntime:
             # Handler readiness remains an explicit separately approved
             # context requirement, not inferred from an HTTP response.
             if ctx.get("handlers_ready") is not True:raise Denied("Signed handlers not accepted")
+            if ctx.get("sequential_retry") is True:
+                state["attempted_targets"].update(self._plan(ctx)["targets"])
             result=await self.carrier.redirect_transfer(exact)
             if result.get("submitted") is not True:raise Denied("Redirect uncertain")
             while not stop():
@@ -88,6 +95,7 @@ class TransferRuntime:
         state=self.sessions.get(request)
         if state is None:return hangup()
         rotated=False
+        continued=False
         try:
             await asyncio.wait_for(state["released"].wait(),5)
             if outcome not in ("busy","no_answer","failed") or not state["confirmed"] or state["stop"]():return hangup()
@@ -97,6 +105,10 @@ class TransferRuntime:
                 return hangup()
             seconds=math.floor(state["deadline"]-asyncio.get_running_loop().time())
             if seconds<1 or state["stop"]():return hangup()
+            next_twiml=await self.next_group(ctx,state,seconds)
+            if next_twiml is not None:
+                continued=True
+                return next_twiml
             response=await asyncio.to_thread(issue_resume,self.ledger,request,ctx["parent_sid"],ctx["digest"],
                 current["settings"],ctx["public_origin"],evidence={
                     "old_relay_closed":True,"old_socket_released":True,"hold_stopped":True,
@@ -105,16 +117,61 @@ class TransferRuntime:
             rotated=True
             return response
         finally:
-            self.sessions.pop(request,None)
+            if not continued:self.sessions.pop(request,None)
             # If no fresh ticket was issued, close the original non-retaining
             # media reservation only after confirmed socket release. Carrier
             # reconciliation still independently establishes terminal status.
-            if not rotated and state["confirmed"] and state["released"].is_set():
+            if not continued and not rotated and state["confirmed"] and state["released"].is_set():
                 try:
                     await asyncio.to_thread(self.ledger.close_media,request,
                         time.time()+state["retention_days"]*86400,None,None,None,False,
                         {"transfer_result":outcome,"relay_completed":False})
                 except Exception:pass
+    def _plan(self,ctx):
+        return dial_plan(ctx["settings"],ctx["mapping"],ctx["mapping_digest"],ctx["indices"],
+            public_origin=ctx["public_origin"],caller_id=ctx["calling_number"],
+            remaining_seconds=ctx["remaining_seconds"],leg_limit=ctx["leg_limit"])
+
+    async def next_group(self,ctx,state,seconds):
+        """Return a new one-use Dial action only after a verified failed group.
+
+        The original approved context must explicitly permit sequential retry.
+        No additional REST redirect; the signed Dial action owns continuation.
+        A failed reservation or claim is not retried or treated as success.
+        """
+        original=state.get("original_context",ctx)
+        if original.get("sequential_retry") is not True:return None
+        cfg=original["settings"]
+        if cfg["strategy"] not in ("sequential","round_robin"):return None
+        used=state["attempted_indices"]
+        count=len(cfg["destinations"])
+        if len(used)>=min(original["leg_limit"],count) or ctx["sequence"]+2>22:return None
+        index=(ctx["indices"][-1]+1)%count
+        if index in used or (cfg["strategy"]=="sequential" and index<=ctx["indices"][-1]):return None
+        if seconds<cfg["ring_timeout"]+9:return None
+        candidate={**original,"indices":(index,),"sequence":ctx["sequence"]+2,
+            "remaining_seconds":min(seconds-2,original["remaining_seconds"])}
+        if candidate["remaining_seconds"]<cfg["ring_timeout"]+6:return None
+        plan=self._plan(candidate)
+        if state["attempted_targets"].intersection(plan["targets"]):raise Denied("Duplicate transfer target")
+        if (self.sessions.get(ctx["request"]) is not state or state["context"]!=ctx or state["stop"]()
+                or await asyncio.wait_for(self.load(ctx["request"]),5)!=original):
+            raise Denied("Original transfer authority changed")
+        if state["stop"]() or math.floor(state["deadline"]-asyncio.get_running_loop().time())<candidate["remaining_seconds"]:
+            return None
+        recorded=await asyncio.to_thread(append_observation,self.ledger,ctx["request"],ctx["parent_sid"],ctx["digest"],
+            "human_requested","ringing",candidate["sequence"],1)
+        if recorded is not True:raise Denied("Next group already reserved")
+        body=await asyncio.to_thread(claim_plan,self.ledger,candidate)
+        if state["stop"]() or await asyncio.wait_for(self.load(ctx["request"]),5)!=original:
+            raise Denied("Retry permission changed")
+        if state["stop"]() or math.floor(state["deadline"]-asyncio.get_running_loop().time())<candidate["remaining_seconds"]:
+            raise Denied("Retry deadline exhausted")
+        state["context"]=candidate
+        used.add(index)
+        state["attempted_targets"].update(plan["targets"])
+        return body
+
     async def current_context(self):
         """Resolve the sole active owner; never trust webhook destination input."""
         self.prune()
@@ -122,8 +179,8 @@ class TransferRuntime:
         request,state=next(iter(self.sessions.items()))
         if state["stop"]() or "context" not in state:raise Denied("Transfer unavailable")
         current=await asyncio.wait_for(self.load(request),5)
-        if current!=state["context"]:raise Denied("Transfer context changed")
-        return current
+        if current!=state.get("original_context",state["context"]):raise Denied("Transfer context changed")
+        return state["context"]
 
     def release_socket(self,request):
         state=self.sessions.get(request)

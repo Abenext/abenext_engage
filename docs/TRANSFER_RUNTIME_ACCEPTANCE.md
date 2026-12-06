@@ -282,3 +282,18 @@ No stored transcript is created by this trigger. The existing DTMF-9
 path remains. This is a limited explicit request recognizer, not a
 general AI intent classifier or a consent mechanism. No provider
 accuracy or natural-speech consent acceptance is claimed.
+
+
+## Bounded sequential retry and standard ringback
+
+The signed Dial action can now return the next separately reserved,
+one-use Dial document after verified busy/no-answer/failed, if the
+original independently approved context explicitly permits
+sequential_retry. Retry stays within the original mapping, ordered
+destination and remaining lifetime/leg budget. Conflicting/replayed
+result events cannot trigger another continuation; unknown outcomes
+do not retry. The Dial document requests answerOnBridge and normal
+carrier ringback; this is not custom continuous hold music. No
+additional REST redirect is issued for the subsequent group. Live
+provider validation remains required. See Twilio Dial and Number
+documentation. No production enablement or entitlement change.

@@ -51,7 +51,7 @@ def dial_plan(settings,mapping,approved_digest,indices,*,public_origin,caller_id
     root=Element("Response")
     dial=SubElement(root,"Dial",callerId=caller_id,timeout=str(cfg["ring_timeout"]),
         timeLimit=str(remaining_seconds-cfg["ring_timeout"]-5),
-        action=base+"/engage-live/transfer-result",method="POST",record="do-not-record")
+        action=base+"/engage-live/transfer-result",method="POST",record="do-not-record",answerOnBridge="true")
     for i in indices:
         row=cfg["destinations"][i]
         number=row["kind"] in ("mobile","landline")

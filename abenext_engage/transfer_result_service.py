@@ -133,8 +133,9 @@ class TransferCallbacks:
         if await asyncio.wait_for(self.load(),5)!=ctx:raise Denied("Admission changed")
         for row in rows:await asyncio.to_thread(observe_child,self.ledger,ctx,row)
         outcome=final_outcome(ctx,targets,rows,accepted,form)
-        await asyncio.to_thread(append_observation,self.ledger,ctx["request"],ctx["parent_sid"],
+        recorded=await asyncio.to_thread(append_observation,self.ledger,ctx["request"],ctx["parent_sid"],
             ctx["digest"],reason,outcome,ctx["sequence"]+1)
+        if recorded is not True:raise Denied("Result already consumed")
         if self.resume is not None:
             return await asyncio.wait_for(self.resume(ctx,outcome),8)
         return hangup()
