@@ -5,7 +5,7 @@ from abenext_engage.announcement_synthesis import NoRedirect,synthesize as azure
 from abenext_engage.announcement_manager_policy import validate,ROLES
 from abenext_engage.transfer_media import wav_frames
 
-PROVIDERS=("Microsoft Azure","OpenAI","ElevenLabs")
+PROVIDERS=("Microsoft Azure","OpenAI","ElevenLabs","Google Cloud","Amazon Polly")
 OPENAI_VOICES=("alloy","ash","ballad","coral","echo","fable","nova","onyx","sage","shimmer","verse","marin","cedar")
 
 def validate_key(key):
@@ -50,6 +50,9 @@ def pcm_to_wav(raw,rate):
     return file.getvalue()
 
 def generate(settings,role,credential,*,opener=None):
+    if settings["provider"] in ("Google Cloud","Amazon Polly"):
+        from abenext_engage.announcement_cloud_speech import generate as cloud
+        return cloud(settings,role,credential)
     if settings["provider"]=="Microsoft Azure":
         return azure(settings,role,**credential,opener=opener)
     if not isinstance(credential,dict) or set(credential)!={"key"}:raise ValueError("Provider-specific key required")

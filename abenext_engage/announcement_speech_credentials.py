@@ -34,6 +34,9 @@ def provider_path(provider):
 
 def load_provider(provider):
     if provider=="Microsoft Azure":return load()
+    if provider in ("Google Cloud","Amazon Polly"):
+        from abenext_engage.announcement_cloud_credentials import load as cloud_load
+        return cloud_load(provider)
     from frappe.utils.password import decrypt
     from abenext_engage.announcement_multi_speech import validate_key
     return {"key":validate_key(decrypt(read_cipher(provider_path(provider))))}
