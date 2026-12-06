@@ -108,3 +108,22 @@ switch status, without loading credentials, opening the private ledger,
 creating a key, running a migration, calling a provider or enabling service.
 A clean local preflight does not imply signed authorization, audio approval,
 live runtime or UAT pass. Run offline tests separately and record results.
+
+
+## Audio bundle review
+
+The original eight-second hold draft can be generated without provider
+requests: `python release/generate_hold_draft.py /path/to/new/hold-draft.wav`.
+Listen to the draft and to every recorded announcement. The optional
+production admission adapter may supply an exact audio_manifest(ctx,route)
+result containing manifest and owner_digest. The manifest contains site,
+route_digest, mapping_digest, language and assets. Each asset contains a
+simple WAV filename and SHA256; files live in the existing protected
+engage-transfer-audio directory. transfer_audio_bundle.scripts lists the
+required announcement texts for the configured trigger set. review()
+validates content and returns an exact manifest digest for independent
+owner review; computing a digest is not approval. approved_assets()
+requires the independently approved digest. Changed site/route/mapping,
+missing/extra assets, changed audio, or changed language deny admission.
+This mechanism covers announcements and the pre-ring hold clip, not the
+separate initial consent or appointment-specific callback audio.

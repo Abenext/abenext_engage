@@ -351,3 +351,21 @@ site UAT remain blocked. No licensing or deployment change.
 
 Read-only release/uat_preflight.py helps identify local installation
 metadata and explicitly reports remaining acceptance as unverified.
+
+
+## Exact announcement/hold bundle review
+
+Added a private WAV bundle verifier, with optional production composition
+through the independently authorized admission adapter. Site, route,
+mapping, configured trigger set, language, exact announcement scripts,
+filenames and audio hashes are bound to the owner-reviewed manifest digest.
+No voice file or manifest is auto-approved. A generated original eight-second
+hold draft remains a candidate asset. Existing Dial uses normal carrier
+ringback. Continuous custom hold while dialing requires an alternative
+Conference/Queue runtime with verified participant ownership, wait/hold
+media, screening, cancellation, reconciliation and authorized budget.
+It is not implemented by this audio bundle. No provider call or deployment.
+Provider references:
+https://www.twilio.com/docs/voice/twiml/dial
+https://www.twilio.com/docs/voice/twiml/conference
+https://www.twilio.com/docs/voice/api/conference-participant-resource

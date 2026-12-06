@@ -76,7 +76,24 @@ class Production:
             from abenext_engage.transfer_result_service import TransferCallbacks
             from abenext_engage.transfer_callback_scheduler import CallbackScheduler
             a=self.transfer_admission
-            runtime=TransferRuntime(self.ledger,self.carrier,a.context,a.assets,a.resume_evidence)
+            async def transfer_assets(ctx):
+                # Optional manifest-backed loader; approval must come from
+                # the independently authorized admission implementation.
+                if not callable(getattr(a,"audio_manifest",None)):
+                    return await a.assets(ctx)
+                from abenext_engage.transfer_audio_bundle import approved_assets
+                route=await self.current()
+                if stop() or route["digest"]!=ctx["digest"]:
+                    raise PermissionError("Audio route changed")
+                record=await a.audio_manifest(ctx,route)
+                if not isinstance(record,dict) or set(record)!={"manifest","owner_digest"}:
+                    raise PermissionError("Independent audio approval required")
+                assets=await asyncio.to_thread(approved_assets,self.private,ctx,route["language"],
+                    record["manifest"],record["owner_digest"])
+                if stop() or await self.current()!=route:
+                    raise PermissionError("Audio route changed")
+                return assets
+            runtime=TransferRuntime(self.ledger,self.carrier,a.context,transfer_assets,a.resume_evidence)
             def transfer_validator(ctx):
                 r=self.route
                 if stop() or not r or any(r[k]!=ctx[k] for k in ("digest","account_sid","public_origin")):
