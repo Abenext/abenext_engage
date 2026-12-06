@@ -84,6 +84,7 @@ class Bridge:
         self.suggested_reason=None
         self.transfer_reason="human_requested"
         self.carrier_ended=False
+        self.language_monitor=None
 
     def _event(self):
         self.events+=1
@@ -245,11 +246,23 @@ async def relay(carrier,ai,bridge,configuration,seconds=MAX_SECONDS,greet=False,
                     await ai.send(json.dumps(event))
         async def downstream():
             while True:
-                for event in bridge.provider(json.loads(await ai.recv())):
+                provider_event=json.loads(await ai.recv())
+                sample=None
+                if bridge.language_monitor is not None:
+                    from abenext_engage.live_language_review import turn_text
+                    sample=turn_text(bridge,provider_event)
+                for event in bridge.provider(provider_event):
                     await carrier.send_json(event)
                     if bridge.tracks is not None and event.get("event")=="media":
                         bridge.tracks.append("agent_sent",event["media"]["payload"])
                 if bridge.transfer_requested or bridge.suggested_reason:return
+                if sample is not None and bridge.language_monitor is not None:
+                    # Observation after existing consent, never a second provider request.
+                    # Disable on failure rather than blocking or retrying a live call.
+                    try:
+                        await asyncio.wait_for(asyncio.to_thread(bridge.language_monitor.observe,sample),0.5)
+                    except Exception:
+                        bridge.language_monitor=None
         tasks=[asyncio.create_task(upstream()),asyncio.create_task(downstream())]
         try:
             done,_=await asyncio.wait(tasks,return_when=asyncio.FIRST_COMPLETED)

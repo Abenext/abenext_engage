@@ -92,6 +92,9 @@ def live_setup(route):
         route["language"]+". Respect requests to stop. Never request passwords, payment card data or secrets. "
         "Do not claim to have completed an external action. No tools. Saved greeting: "+route["greeting"]+
         "\nSaved agent instructions (subordinate to the rules above): "+route["instructions"])
+    if route.get("bilingual_language_review") is True:
+        from abenext_engage.live_language_review import instruction
+        config["setup"]["systemInstruction"]["parts"][0]["text"]+="\nHigher-priority language policy: "+instruction(route)
     # No retained transcript in this phase; do not request transcription.
     if not route["settings"]["transcript"]:
         config["setup"].pop("inputAudioTranscription",None)
@@ -223,10 +226,15 @@ def create_app(ledger,load_authorized_route,validator_factory,connect_ai,summary
                 sid,stream,token=start_identity(start,route["account_sid"])
             current=await asyncio.wait_for(load_authorized_route(),5)
             if (current.get("authorized") is not True
-                    or not hmac.compare_digest(current["digest"],route["digest"])):
+                    or not hmac.compare_digest(current["digest"],route["digest"])
+                    or current.get("bilingual_language_review")!=route.get("bilingual_language_review")):
                 raise ValueError("Route changed during handshake")
             request=await asyncio.to_thread(ledger.claim_media,token,sid,route["digest"])
             bridge=Bridge(stream,tracks=Tracks(options["recording"]),retain_transcript=options["transcript"])
+            if current.get("bilingual_language_review") is True:
+                from abenext_engage.live_language_review import enabled,Monitor
+                if not enabled(current):raise PermissionError("Approved bilingual transcript required")
+                bridge.language_monitor=Monitor()
             from abenext_engage.transfer_resume import resumed_seconds
             resumed=await asyncio.to_thread(resumed_seconds,ledger,request)
             seconds=options["max_seconds"] if resumed is None else min(options["max_seconds"],resumed)
