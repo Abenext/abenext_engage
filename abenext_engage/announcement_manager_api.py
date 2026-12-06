@@ -98,12 +98,12 @@ def generate_voice(agent,revision,role,confirmation=None):
     if not protected_post() or confirmation!="GENERATE_ONE_REVIEW_WAV_AND_AUTHORIZE_CHARGES":
         frappe.throw("Explicit isolated speech budget authorization required",frappe.PermissionError)
     import base64
-    from abenext_engage.announcement_speech_credentials import load
-    from abenext_engage.announcement_synthesis import synthesize
+    from abenext_engage.announcement_speech_credentials import load_provider
+    from abenext_engage.announcement_multi_speech import generate
     try:
         with attempt_lock(private_dir()):
             settings=review_draft(agent,revision,role)
-            result=synthesize(settings,role,**load())
+            result=generate(settings,role,load_provider(settings["provider"]))
             # Never install, approve or change live audio from this endpoint.
             if review_draft(agent,revision,role)!=settings:
                 raise ValueError("Draft changed during review")
@@ -111,4 +111,4 @@ def generate_voice(agent,revision,role,confirmation=None):
                 "audio_b64":base64.b64encode(result["audio"]).decode("ascii"),
                 "approved":False,"live_enabled":False}
     except Exception:
-        return {"generated":False,"reason":"Review generation not confirmed. Check saved Azure configuration, voice and isolated provider access; reconcile charges before retrying."}
+        return {"generated":False,"reason":"Review generation not confirmed. Check saved speech provider configuration, voice and isolated provider access; reconcile charges before retrying."}
