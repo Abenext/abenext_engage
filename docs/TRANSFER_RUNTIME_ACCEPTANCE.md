@@ -315,3 +315,17 @@ No provider requests or live consent tests have been performed.
 References:
 https://www.twilio.com/docs/voice/twiml/gather
 https://docs.cloud.google.com/speech-to-text/docs/speech-to-text-supported-languages
+
+
+## Recording-enabled AI-segment handover and UAT
+
+The opt-in runtime can now park the separately consented AI audio and
+transcript in encrypted private storage, preserve the original retention
+deadline, and combine the pre-transfer and resumed AI segments when the
+parent finishes. A separate admission decision and context flag are
+required. Human/hold/screening audio is intentionally not recorded by
+this AI artifact mechanism; recordings must not be presented as full
+call recordings. An artifact-enabled resume requires the durable parked
+segment, original route and stage-2 consent. Regression covers encrypted
+park, duplicate denial, one-use fresh ticket, merge and cleanup. No
+provider call has been performed. See UAT_RUNBOOK.md for remaining gates.

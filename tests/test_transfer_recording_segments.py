@@ -20,7 +20,8 @@ class RecordingSegmentTests(unittest.TestCase):
             base="https://example.invalid"
             ledger.reserve(req,digest,"outgoing","+12025550101",cfg)
             ledger.bind(req,sid)
-            ledger.archive_route({"authorized":True,"digest":digest,"settings":cfg,"public_origin":base})
+            ledger.archive_route({"authorized":True,"digest":digest,"settings":cfg,"public_origin":base,
+                "account_sid":"AC"+"d"*32,"auth_token":"fixture","calling_number":"+12025550102"})
             ledger.advance_consent(req,sid,digest,1);ledger.advance_consent(req,sid,digest,2)
             old=ledger.issue_media(req,sid,digest,required_stage=2);ledger.claim_media(old,sid,digest)
             for seq,event,size in [(1,"announcement_completed",0),(2,"ringing",1),(3,"busy",0)]:

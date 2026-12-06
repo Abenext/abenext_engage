@@ -1,0 +1,90 @@
+# Abenext Engage — UAT and release runbook
+
+Scope: review branch intelligent-transfer-review, target abenext.com first.
+Do not test real customers, disclose credentials, force-push main, bypass
+the signed grant, or mark synthetic fixtures as live evidence. Licensing
+and final customer release remain deferred. UAT is an explicit acceptance
+activity, not a claim that this branch is production-ready.
+
+## Gate 1 — review candidate and prepare isolated environment
+
+- Record exact commit, CI run URLs and conclusions. Require green CI on
+  the exact candidate; review diffs before installation. Current branch
+  contains optional runtime paths that default production serve() does
+  not activate.
+- Use an approved isolated Frappe test site and test-only accounts,
+  approved provider/test numbers and budget. Back up database, files,
+  configuration, and original private artifact key. Verify restore plan.
+- Run existing offline checks in the private runtime, from app root:
+  `python -m unittest discover -s tests -v`, and the JS syntax checks
+  from CI. Existing `release/verify_live_install.py` performs an explicit
+  private-key initialization as part of verification; do not run it
+  against an unapproved site or use it to overwrite a key.
+- Record installation/package version and screenshots. Verify private
+  socket, permissions, loopback service, HTTPS ingress, CSRF, guest
+  denial, non-admin denial, tenant isolation and stop switch. Do not
+  treat a health response as carrier acceptance.
+
+## Gate 2 — GUI and saved configuration
+
+- Open every Engage workspace/page; inspect desktop/mobile layout,
+  left navigation, QuickBooks-style setup, headings, forms, checkboxes,
+  list filters, loading/error/empty states, and browser console.
+- Configure each offered provider using test credentials. Check masked
+  secrets, save/reload, invalid-key behavior, voice selection, Verify
+  Agent Voice, stop playback and replay existing audio without a new
+  charge. Verify settings do not bleed across sites/agents.
+- Configure Twilio/Gemini live route and every transfer destination:
+  mobile, landline, verified TLS SIP/3CX mapping, queue/PBX mapping.
+  Validate E.164, invalid references, duplicates, self-route and limits.
+- Confirm all runtime inputs are independently approved and bound to
+  the original route, and approved Urdu/English consent, announcement,
+  callback and hold WAVs have exact digests. Review the hold draft
+  generator; do not assume a generated tone or default ringback is
+  approved custom continuous music.
+
+## Gate 3 — live carrier UAT (blocked until authorized)
+
+- Verify separate AI/audio and artifact consent. Test keypad and Urdu
+  speech, both stages, missing/low confidence, silence and negative or
+  contradictory input. Validate real carrier recognition compatibility.
+- Run incoming/outgoing test calls, stop button/DTMF 0, invalid signature,
+  changed grant, changed configuration, limits and duplicate request.
+- Test explicit Urdu/English/Roman Urdu transfer requests and keypad 9.
+  Test model output, incomplete and negative speech. General complex
+  query classification is not complete.
+- Test sequential/round robin/simultaneous routing with approved test
+  destinations; successful representative acceptance and independently
+  verified bridge, rejected screen, voicemail, busy/no-answer/failed,
+  all busy, missing sibling and late/replayed signed events. Confirm
+  no duplicate attempt, no reroute when uncertain, and deadline holds.
+- Confirm approved announcement, pre-ring hold clip and normal ringback.
+  Continuous custom ringing hold is still not implemented: mark blocked
+  rather than passed. Actual continuous custom hold requires an accepted
+  carrier/conference design and separate tests.
+- Failed transfer: confirm new AI media ticket, old ticket denial,
+  original time limit, no parallel AI audio, explicit callback offer
+  and exact appointment; consent 1, decline 2, silence, stop, expired
+  appointment. Verify scheduler dispatch once, current contact policy,
+  opt-out, restart/crash, no duplicate charges. Production admission
+  implementation and signed authorization are prerequisites.
+- Recording mode: verify separate consent, encrypted pre-transfer AI
+  segment, fresh AI segment after failure, artifact expiry, privacy
+  boundaries, no recording of human leg, no summary implying full
+  recording. Confirm this limitation with owner; full human-leg
+  recording requires separate design and participant consent.
+
+## Gate 4 — sign-off and controlled release
+
+Record each case with ID, tester, exact version, result, evidence and
+defect. Do not attach phone numbers, raw credentials, transcripts or
+private audio to public issue comments. Require all critical cases pass,
+no unresolved critical/high defects and explicit owner approval. Any
+blocked feature remains disabled; no unverified claims. Merge and install
+only after review and accepted UAT plan; never use main as an experiment.
+Confirm rollback on the isolated site before touching customer sites.
+
+Licensing: Central contract and customer activation at the end, using
+the approved authority. Real production startup depends on the existing
+grant gate; no local bypass even for UAT. If a valid test entitlement
+is not available, only offline/staging non-call UAT can be performed.
