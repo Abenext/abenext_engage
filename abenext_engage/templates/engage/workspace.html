@@ -420,7 +420,7 @@
 <link rel="stylesheet" href="/assets/abenext_engage/engage.css?v=0.1.112">
 <script src="/assets/abenext_engage/engage_notice.js?v=0.1.112" defer></script>
 <script src="/assets/abenext_engage/engage_progress.js?v=0.1.112"></script><script src="/assets/abenext_engage/engage_status.js?v=0.1.112" defer></script>
-<link rel="stylesheet" href="/assets/abenext_engage/connect_style_review.css?v=3">
+<link rel="stylesheet" href="/assets/abenext_engage/connect_style_review.css?v=4">
 </head>
 <body>
 <svg class="symbol-library" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
@@ -579,6 +579,7 @@
 <script src="/assets/abenext_engage/provider_directory.js?v=0.1.112" defer></script><script src="/assets/abenext_engage/twilio_account.js?v=0.1.112" defer></script><script src="/assets/abenext_engage/common_provider_account.js?v=0.1.112" defer></script>
 {% elif workspace_page == "agents" %}<section class="studio" id="voice-studio" aria-labelledby="studio-title">
 <div class="studio-heading"><div class="card-icon">{{ icon('mic') }}</div><div><div class="section-kicker">OFFLINE DEVELOPMENT</div><h2 id="studio-title">AI Agents</h2><p>Create, edit and review saved agent drafts.</p></div><span class="status-pill">{{ icon('lock') }} Live audio locked</span></div>
+<div class="provider-list-toolbar"><h3>Saved AI Agents</h3></div><div class="provider-table-wrap"><table class="provider-table"><thead><tr><th>Agent name</th><th>Language</th><th>AI Provider</th><th>Voice Provider</th><th>Action</th></tr></thead><tbody id="agent-list-body"></tbody></table></div>
 <div class="studio-grid">
 <section class="studio-form" id="agent-drafts">
 <h3>Agent configuration</h3><p class="studio-help">Fictional content only. No phone numbers, credentials or customer information.</p>
@@ -615,7 +616,7 @@
 <section class="studio-preview"><h3>Conversation preview</h3><span class="status-pill">Text-only simulation</span><div class="preview-chat"><div class="chat-agent"><span class="chat-avatar">{{ icon('agents') }}</span><div><small id="preview-name">New agent</small><p id="preview-greeting">Your greeting will appear here.</p></div></div><div class="chat-user">Hello, I am reviewing the agent.</div></div><div class="studio-note">{{ icon('info') }} <span>Preview displays your draft greeting only. No AI response is generated, no microphone is opened and no call is placed.</span></div><div class="studio-provider"><span>Country / region</span><strong id="preview-country">Not selected</strong><span>Voice provider preference</span><strong id="preview-provider">Not selected</strong><span>AI engine</span><strong id="preview-ai-engine">Not selected</strong></div></section>
 </div>
 </section>
-<script src="/assets/abenext_engage/studio.js?v=0.1.112" defer></script>
+<script src="/assets/abenext_engage/studio.js?v=connect-review2" defer></script>
 {% elif workspace_page == "history" %}
 <section class="studio" id="call-history"><div class="workspace-summary" id="live-call-history"><h3>Live Call History</h3><p class="studio-help">Separate live ledger. Recording and transcript access requires explicit Administrator action. Summaries are drafts; no automatic follow-up is sent.</p><button type="button" id="live-history-refresh" class="studio-reset">Refresh Live History</button><div class="engage-list-toolbar"><div class="studio-field"><label for="live-history-search">Search calls</label><input id="live-history-search" type="search" placeholder="Search date, status or direction"></div><div class="studio-field"><label for="live-history-direction">Direction</label><select id="live-history-direction"><option value="">All</option></select></div><div class="studio-field"><label for="live-history-carrier">Carrier status</label><select id="live-history-carrier"><option value="">All</option></select></div><button type="button" class="studio-reset" id="live-history-reset">Clear Filters</button></div><p id="live-history-count" class="studio-help" aria-live="polite"></p><p id="live-history-status" role="status" class="studio-help"></p><div class="provider-table-wrap"><table class="provider-table"><thead><tr><th>Created</th><th>Direction</th><th>Reservation</th><th>Carrier status</th><th>Duration</th><th>Summary</th><th>Action</th></tr></thead><tbody id="live-history-rows"></tbody></table></div><div id="live-history-artifact" aria-live="polite"></div></div><script src="/assets/abenext_engage/live_history.js?v=connect-review1" defer></script><div class="studio-heading"><div class="card-icon">{{ icon("history") }}</div><div><div class="section-kicker">CALL EVIDENCE</div><h2>Call History</h2><p>Technical evidence for the authorized single proof attempt.</p></div><span class="status-pill">{{ icon("lock") }} Live history locked</span></div>
 <div class="notice">{{ icon("info") }}<div><strong>Private call evidence only</strong><p>Only sanitized call evidence can appear on an explicitly enabled isolated Frappe-only test site. Raw transcripts, phone numbers, carrier IDs and recordings are not displayed. Recording is off by default and requires separate consent.</p></div></div>
@@ -781,6 +782,6 @@
 </main></div></div>
 <script src="/assets/abenext_engage/workspace_preferences.js?v=0.1.112" defer></script>
 <script src="/assets/abenext_engage/connect_style_review.js?v=1" defer></script>
-<script src="/assets/abenext_engage/connect_list_review.js?v=1" defer></script>
+<script src="/assets/abenext_engage/connect_list_review.js?v=2" defer></script>
 </body>
 </html>

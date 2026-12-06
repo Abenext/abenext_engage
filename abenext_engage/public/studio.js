@@ -60,6 +60,19 @@
     }
     preview();
   }
+  function renderAgents(){
+    const list=byId("agent-list-body");if(!list)return;
+    list.replaceChildren();
+    for(const row of drafts){
+      const tr=document.createElement("tr");
+      const name=document.createElement("td"),link=document.createElement("button");
+      const open=()=>{if(busy||!loaded)return;choose(row.name);byId("agent-drafts").scrollIntoView({block:"start"});fields.agent_name.focus({preventScroll:true});};
+      link.type="button";link.className="engage-record-name";link.textContent=row.agent_name||"Unnamed agent";link.disabled=busy||!loaded;link.addEventListener("click",open);name.append(link);tr.append(name);
+      for(const value of [row.language,row.ai_provider,row.custom_provider||row.voice_provider]){const td=document.createElement("td");td.textContent=value||"—";tr.append(td);}
+      const td=document.createElement("td"),edit=document.createElement("button");edit.type="button";edit.textContent="Edit";edit.className="studio-reset";edit.disabled=busy||!loaded;edit.addEventListener("click",open);td.append(edit);tr.append(td);list.append(tr);
+    }
+    if(!drafts.length){const tr=document.createElement("tr"),td=document.createElement("td");td.colSpan=5;td.textContent=loaded?"No saved agents.":"Agent list unavailable.";tr.append(td);list.append(tr);}
+  }
   function setBusy(value) {
     busy = value;
     save.disabled = value || !loaded || !csrf;
@@ -70,6 +83,7 @@
     connection.disabled = value || !loaded || !connectionsLoaded;
     ai.disabled=value||!loaded||!aiLoaded;
     manualButtons.forEach(button => { button.disabled = value || !loaded || !csrf; });
+    renderAgents();
   }
   async function api(method, data) {
     const options = {credentials:"same-origin", cache:"no-store", headers:{"Accept":"application/json"}};
