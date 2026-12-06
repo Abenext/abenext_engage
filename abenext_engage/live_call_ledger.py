@@ -383,6 +383,8 @@ class Ledger:
                 payload BLOB NOT NULL, PRIMARY KEY(request,sequence))""")
             db.execute("UPDATE live_transfer_screen SET payload=? WHERE expires<=?",(b"",now))
             db.execute("DELETE FROM live_transfer_history WHERE expires<=?",(now,))
+            if db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='live_resume_claim'").fetchone():
+                db.execute("DELETE FROM live_resume_claim WHERE expires<=? AND request IN (SELECT request FROM attempts WHERE state='terminal')",(now,))
             db.execute("""DELETE FROM live_transfer_screen WHERE expires<=?
                 AND request NOT IN (SELECT request FROM live_transfer_history)""",(now,))
             return db.execute("DELETE FROM live_artifacts WHERE expires<=?",(now,)).rowcount

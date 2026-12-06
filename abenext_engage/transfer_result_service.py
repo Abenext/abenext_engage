@@ -98,8 +98,8 @@ def final_outcome(ctx,targets,rows,accepted,form):
     return reconcile_group(ctx["parent_sid"],ctx["account_sid"],targets,rows)
 
 class TransferCallbacks:
-    def __init__(self,ledger,load_context,validator_factory,read_child):
-        self.ledger=ledger;self.load=load_context;self.validator=validator_factory;self.read=read_child
+    def __init__(self,ledger,load_context,validator_factory,read_child,*,resume=None):
+        self.ledger=ledger;self.load=load_context;self.validator=validator_factory;self.read=read_child;self.resume=resume
     async def handle(self,path,raw,signature):
         if path in (SCREEN,CHOICE):
             return await signed_screen(self.ledger,self.load,self.validator,self.read,path,raw,signature)
@@ -135,6 +135,6 @@ class TransferCallbacks:
         outcome=final_outcome(ctx,targets,rows,accepted,form)
         await asyncio.to_thread(append_observation,self.ledger,ctx["request"],ctx["parent_sid"],
             ctx["digest"],reason,outcome,ctx["sequence"]+1)
-        # Deliberate conservative termination until production ownership
-        # transition and fresh-session admission have been accepted.
+        if outcome in ("busy","no_answer","failed") and self.resume is not None:
+            return await asyncio.wait_for(self.resume(ctx,outcome),8)
         return hangup()

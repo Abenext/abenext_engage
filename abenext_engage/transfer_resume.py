@@ -7,6 +7,7 @@ stream. Artifact-enabled calls are deliberately excluded until segmentation
 and finalization are accepted.
 """
 import hashlib
+import math
 import json
 import secrets
 import time
@@ -59,11 +60,15 @@ def issue_resume(ledger,request,sid,digest,settings,public_origin,*,evidence):
         if route.get("authorized") is not True or route.get("digest")!=digest or route.get("public_origin")!=base or validate(route["settings"])!=cfg:
             raise Denied("Exact original route required")
         db.execute("""CREATE TABLE IF NOT EXISTS live_resume_claim(
-            request TEXT PRIMARY KEY, expires REAL NOT NULL)""")
+            request TEXT PRIMARY KEY, expires REAL NOT NULL, relay_deadline REAL)""")
         if db.execute("SELECT 1 FROM live_resume_claim WHERE request=?",(request,)).fetchone():
             raise Denied("Fresh media transition already claimed")
         expiry=min(row["expires"],now+evidence["remaining_seconds"],now+60)
-        db.execute("INSERT INTO live_resume_claim VALUES(?,?)",(request,h["expires"]))
+        # Upgrade pre-existing review-branch databases in place.
+        if "relay_deadline" not in {r[1] for r in db.execute("PRAGMA table_info(live_resume_claim)")}:
+            db.execute("ALTER TABLE live_resume_claim ADD COLUMN relay_deadline REAL")
+        db.execute("INSERT INTO live_resume_claim(request,expires,relay_deadline) VALUES(?,?,?)",
+            (request,h["expires"],expiry))
         db.execute("UPDATE media_tickets SET token_hash=?,expires=?,claimed=0 WHERE request=?",
             (hashlib.sha256(token.encode("ascii")).hexdigest(),expiry,request))
     root=Element("Response")
@@ -71,3 +76,15 @@ def issue_resume(ledger,request,sid,digest,settings,public_origin,*,evidence):
     SubElement(stream,"Parameter",name="ticket",value=token)
     SubElement(root,"Hangup")
     return tostring(root,encoding="unicode")
+
+
+def resumed_seconds(ledger,request):
+    """Remaining original lifetime for a rotated ticket, not a fresh budget."""
+    with ledger.transaction() as db:
+        if not db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='live_resume_claim'").fetchone():
+            return None
+        columns={r[1] for r in db.execute("PRAGMA table_info(live_resume_claim)")}
+        if "relay_deadline" not in columns:
+            return 0 if db.execute("SELECT 1 FROM live_resume_claim WHERE request=?",(request,)).fetchone() else None
+        row=db.execute("SELECT relay_deadline FROM live_resume_claim WHERE request=?",(request,)).fetchone()
+        return None if row is None else max(0,math.floor((row[0] or 0)-time.time()))

@@ -60,6 +60,7 @@ class Bridge:
         self.received=0
         self.acknowledged=0
         self.stop_requested=False
+        self.transfer_requested=False
 
     def _event(self):
         self.events+=1
@@ -153,7 +154,7 @@ async def configure(ai,configuration):
                 return
     raise ValueError("Provider setup not confirmed")
 
-async def relay(carrier,ai,bridge,configuration,seconds=MAX_SECONDS,greet=False,greeting_prompt=None):
+async def relay(carrier,ai,bridge,configuration,seconds=MAX_SECONDS,greet=False,greeting_prompt=None,transfer_digit=None):
     """Injected sockets; caller owns verified carrier handshake and cleanup.
     No retries, no persistent audio/transcripts, no carrier API actions.
     """
@@ -165,7 +166,12 @@ async def relay(carrier,ai,bridge,configuration,seconds=MAX_SECONDS,greet=False,
             await ai.send(json.dumps({"realtimeInput":{"text":greeting_prompt or "Start the authorized fictional test now. Speak the saved greeting briefly, identify yourself as an AI test agent, then listen."}}))
         async def upstream():
             while True:
-                events=bridge.carrier(await carrier.receive_json())
+                raw=await carrier.receive_json()
+                if (transfer_digit=="9" and isinstance(raw,dict) and raw.get("streamSid")==bridge.stream
+                        and raw.get("event")=="dtmf" and raw.get("dtmf",{}).get("digit")=="9"):
+                    bridge.transfer_requested=True
+                    return
+                events=bridge.carrier(raw)
                 if events is None:
                     return
                 for event in events:

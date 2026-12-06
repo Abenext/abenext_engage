@@ -201,3 +201,26 @@ scheduler instance or live activation exists. Existing admission and
 durable dispatch checks remain. Added synthetic regressions for ticket
 rotation, private assets and scheduler gating; CI pending. No provider
 call or deployment performed. Main and licensing unchanged.
+
+
+## Consolidated opt-in handoff runtime
+
+The ASGI relay can accept explicit caller DTMF 9 only when a separately
+injected runtime is present and retention features are off. It closes
+the AI connection and relay tasks before exclusive carrier playback,
+plays approved announcement and hold assets, reserves one child, submits
+the guarded REST redirect, and waits for the matched provider stream
+stop before skipping the old media finalizer. Signed failed Dial results
+can invoke the runtime fresh-ticket path after separate parent/release
+checks. Rotated tickets use their original remaining relay deadline,
+not a full new time allowance. Current limitation: single-leg transfer,
+no recording/transcript during handoff, one resume, explicit keypad
+trigger, pre-ring hold clip (not continuous ringing hold). Requires
+independently approved context, asset and parent-evidence loaders and
+opt-in registration. No implicit production activation or license change.
+The original media stream must not be closed before call redirection;
+see https://www.twilio.com/docs/voice/twiml/stream and
+https://www.twilio.com/docs/voice/media-streams/websocket-messages .
+Live test evidence, verified mappings, production loader/entitlement,
+actual approved audio and scheduler contact-permission resolver remain
+unavailable in this development session. Synthetic tests added.
