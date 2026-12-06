@@ -37,3 +37,17 @@ class RuntimeTests(unittest.IsolatedAsyncioTestCase):
         with self.assertRaises(Denied):
             await runtime.handoff(AsyncMock(),"request","sid","stream",{"digest":"digest"},asyncio.get_running_loop().time()+20,lambda:False)
         carrier.redirect_transfer.assert_not_awaited()
+
+    async def test_human_handover_closes_old_media_only_after_release(self):
+        ledger=AsyncMock()
+        from unittest.mock import Mock
+        ledger.close_media=Mock()
+        runtime=TransferRuntime(ledger,None,None,None,None)
+        request="out:"+"a"*32
+        release=asyncio.Event();release.set()
+        runtime.sessions[request]={"released":release,"confirmed":True,
+            "stop":lambda:False,"retention_days":1}
+        self.assertIn("Hangup",await runtime.resume({"request":request},"human_confirmed"))
+        ledger.close_media.assert_called_once()
+        self.assertEqual(ledger.close_media.call_args.args[0],request)
+        self.assertEqual(runtime.sessions,{})

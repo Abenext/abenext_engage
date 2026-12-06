@@ -8,6 +8,7 @@ is not enabled. Only non-retaining calls and one destination per handoff.
 import asyncio
 import hashlib
 import math
+import time
 from abenext_engage.live_call_ledger import Denied
 from abenext_engage.transfer_history import append_observation
 from abenext_engage.transfer_media import play
@@ -28,7 +29,8 @@ class TransferRuntime:
         """
         self.prune()
         if self.sessions or stop():raise Denied("Transfer already owned or stopped")
-        state={"released":asyncio.Event(),"deadline":deadline,"stop":stop,"confirmed":False}
+        state={"released":asyncio.Event(),"deadline":deadline,"stop":stop,"confirmed":False,
+               "retention_days":route.get("settings",{}).get("retention_days",1)}
         self.sessions[request]=state
         try:
             ctx=await asyncio.wait_for(self.load(request),5)
@@ -82,6 +84,7 @@ class TransferRuntime:
         request=ctx["request"]
         state=self.sessions.get(request)
         if state is None:return hangup()
+        rotated=False
         try:
             await asyncio.wait_for(state["released"].wait(),5)
             if outcome not in ("busy","no_answer","failed") or not state["confirmed"] or state["stop"]():return hangup()
@@ -91,13 +94,24 @@ class TransferRuntime:
                 return hangup()
             seconds=math.floor(state["deadline"]-asyncio.get_running_loop().time())
             if seconds<1 or state["stop"]():return hangup()
-            return await asyncio.to_thread(issue_resume,self.ledger,request,ctx["parent_sid"],ctx["digest"],
+            response=await asyncio.to_thread(issue_resume,self.ledger,request,ctx["parent_sid"],ctx["digest"],
                 current["settings"],ctx["public_origin"],evidence={
                     "old_relay_closed":True,"old_socket_released":True,"hold_stopped":True,
                     "bridge_released":True,"parent_present":True,"fresh_authorization":True,
                     "remaining_seconds":seconds,"stopped":False})
+            rotated=True
+            return response
         finally:
             self.sessions.pop(request,None)
+            # If no fresh ticket was issued, close the original non-retaining
+            # media reservation only after confirmed socket release. Carrier
+            # reconciliation still independently establishes terminal status.
+            if not rotated and state["confirmed"] and state["released"].is_set():
+                try:
+                    await asyncio.to_thread(self.ledger.close_media,request,
+                        time.time()+state["retention_days"]*86400,None,None,None,False,
+                        {"transfer_result":outcome,"relay_completed":False})
+                except Exception:pass
     async def current_context(self):
         """Resolve the sole active owner; never trust webhook destination input."""
         self.prune()

@@ -224,3 +224,28 @@ https://www.twilio.com/docs/voice/media-streams/websocket-messages .
 Live test evidence, verified mappings, production loader/entitlement,
 actual approved audio and scheduler contact-permission resolver remain
 unavailable in this development session. Synthetic tests added.
+
+
+## Consolidated production composition and acceptance boundary
+
+Production accepts an optional independently authorized transfer-admission
+implementation and composes runtime, signed callbacks, carrier reads and
+callback scheduler. Default serve() supplies none. The in-process owner
+resolves signed callback context; release is acknowledged after socket
+close. Result callbacks clean up the owner and finalize non-retaining old
+media when no fresh ticket is issued. Callback peer resolution verifies
+the original carrier call and current number policy plus independent
+contact permission. Expired callback windows do not block subsequent
+jobs; administrator history displays scheduled review and dispatch claim.
+An original eight-second hold draft generator is available:
+python release/generate_hold_draft.py /path/to/new/hold-draft.wav
+Listen and approve exact SHA before private provisioning. No automatic
+approval, third-party music or live generation.
+
+Still required: production admission implementation and approved grant,
+speech-based triggers and natural Urdu consent, approved Urdu and hold
+assets, continuous hold during ringing, actual callback offer integration,
+multi-leg/recording transfer scenarios, real-provider and Frappe install
+acceptance. The optional runtime currently supports one explicit DTMF-9
+single-leg transfer for non-retaining calls. Never substitute permissive
+loaders. No deployment, licensing change or actual carrier write occurred.
