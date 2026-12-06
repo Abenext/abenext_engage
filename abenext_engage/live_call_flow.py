@@ -1,6 +1,8 @@
 """Internal operator-owned call control service. No default authorization or startup."""
 import asyncio
 import re
+import math
+import unicodedata
 from xml.etree.ElementTree import Element,SubElement,tostring
 from abenext_engage.live_media_service import ConsentReceipt,prepare_media,origin
 from abenext_engage.live_webhook_policy import signed_inbound
@@ -15,6 +17,27 @@ STATUS="/engage-live/status"
 
 def hangup():
     root=Element("Response");SubElement(root,"Hangup");return tostring(root,encoding="unicode")
+
+def speech_consent_enabled(route):
+    # Only a separately approved, trusted route may request pre-AI speech
+    # recognition. The existing production broker does not issue this flag.
+    return (route.get("consent_speech_approved") is True
+        and route.get("language")=="Urdu"
+        and route.get("consent_speech_model")=="googlev2_chirp_3")
+
+def consent_choice(route,form,artifacts=False):
+    if form.get("Digits"):
+        return form.get("Digits")=="1" and not form.get("SpeechResult")
+    if not speech_consent_enabled(route):return False
+    text=form.get("SpeechResult")
+    if not isinstance(text,str) or not 1<=len(text)<=100:return False
+    try:confidence=float(form.get("Confidence",""))
+    except (ValueError,TypeError):return False
+    if not math.isfinite(confidence) or not .9<=confidence<=1:return False
+    text=" ".join(unicodedata.normalize("NFKC",text).strip(" .!?؟۔،").split())
+    expected="میں ریکارڈ محفوظ کرنے کی اجازت دیتا ہوں" if artifacts else "میں اے آئی سے بات کرنے کی اجازت دیتا ہوں"
+    alternate="میں ریکارڈ محفوظ کرنے کی اجازت دیتی ہوں" if artifacts else "میں اے آئی سے بات کرنے کی اجازت دیتی ہوں"
+    return text in (expected,alternate)
 
 def prompt(route,artifacts=False):
     options=validate(route["settings"])
@@ -31,7 +54,22 @@ def prompt(route,artifacts=False):
     else:
         text="This is an automated AI assistant. Your voice will be processed by our AI provider. Press one to agree to speak with AI, or hang up to decline."
         ur="یہ ایک خودکار اے آئی معاون ہے۔ آپ کی آواز اے آئی فراہم کنندہ کے ذریعے پراسیس ہوگی۔ رضامندی کے لیے ایک دبائیں، انکار کے لیے کال بند کریں۔"
-    if route["language"]!="English":
+    if speech_consent_enabled(route):
+        # Disclose speech recognition before opening the input window; never
+        # interrupt the disclosure via a premature keypad or speech response.
+        gather.set("input","dtmf speech")
+        gather.set("language","ur-PK")
+        gather.set("speechModel",route["consent_speech_model"])
+        gather.set("speechTimeout","2")
+        root.remove(gather)
+        voice=route.get("consent_tts_voice")
+        if not isinstance(voice,str) or not voice or len(voice)>100:
+            raise ValueError("Approved consent voice required for Urdu route")
+        disclosure="آپ کی رضامندی کے الفاظ پہچاننے کے لیے ٹیلی فون سروس آواز کو تحریر میں بدل سکتی ہے۔ "
+        phrase="میں ریکارڈ محفوظ کرنے کی اجازت دیتا ہوں" if artifacts else "میں اے آئی سے بات کرنے کی اجازت دیتا ہوں"
+        SubElement(root,"Say",voice=voice).text=disclosure+ur+" یا واضح طور پر کہیں: "+phrase+"۔"
+        root.append(gather)
+    elif route["language"]!="English":
         voice=route.get("consent_tts_voice")
         if not isinstance(voice,str) or not voice or len(voice)>100:
             raise ValueError("Approved consent voice required for Urdu route")
@@ -89,11 +127,12 @@ class CallFlow:
         r=await self.route()
         form=self.signed(r,ARTIFACTS if artifacts else CONSENT,raw,signature)
         row=await asyncio.to_thread(self.match,r,form)
-        if form.get("Digits")!="1":
-            return hangup()
         options=r["settings"]
         requested=any(options[k] for k in ("recording","transcript","automatic_summary"))
         if artifacts and not requested:
+            return hangup()
+        if not consent_choice(r,form,artifacts):
+            await asyncio.to_thread(self.ledger.decline_consent,row["request"],form["CallSid"],r["digest"],2 if artifacts else 1)
             return hangup()
         await asyncio.to_thread(self.ledger.advance_consent,row["request"],form["CallSid"],r["digest"],2 if artifacts else 1)
         if requested and not artifacts:
@@ -112,11 +151,13 @@ class CallFlow:
         await asyncio.to_thread(self.ledger.observe_carrier,row["request"],form["CallSid"],form["CallStatus"],duration)
         return await asyncio.to_thread(self.ledger.finish,row["request"],form["CallSid"],form["CallStatus"])
 
-    async def outgoing(self,request_id,number,confirmation,create_call=None,*,carrier=None):
+    async def outgoing(self,request_id,number,confirmation,create_call=None,*,carrier=None,expected_digest=None):
         """Requires authenticated operator and separately verified permission to contact recipient."""
         if confirmation!="AUTHORIZE_APPROVED_OUTGOING_CALL_AND_CHARGES":
             raise ValueError("Explicit operator authorization required")
         r=await self.route()
+        if expected_digest is not None and r["digest"]!=expected_digest:
+            raise PermissionError("Expected authorized route changed")
         if not isinstance(request_id,str) or not re.fullmatch(r"[0-9a-f]{32}",request_id):
             raise ValueError("Stable request identity required")
         body=prompt(r)

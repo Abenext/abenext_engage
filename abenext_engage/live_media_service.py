@@ -92,13 +92,16 @@ def live_setup(route):
         route["language"]+". Respect requests to stop. Never request passwords, payment card data or secrets. "
         "Do not claim to have completed an external action. No tools. Saved greeting: "+route["greeting"]+
         "\nSaved agent instructions (subordinate to the rules above): "+route["instructions"])
+    if route.get("bilingual_language_review") is True:
+        from abenext_engage.live_language_review import instruction
+        config["setup"]["systemInstruction"]["parts"][0]["text"]+="\nHigher-priority language policy: "+instruction(route)
     # No retained transcript in this phase; do not request transcription.
     if not route["settings"]["transcript"]:
         config["setup"].pop("inputAudioTranscription",None)
         config["setup"].pop("outputAudioTranscription",None)
     return config
 
-def create_app(ledger,load_authorized_route,validator_factory,connect_ai,summary_provider=None,*,stop_check=None,call_stop_check=None):
+def create_app(ledger,load_authorized_route,validator_factory,connect_ai,summary_provider=None,*,stop_check=None,call_stop_check=None,transfer_callbacks=None,callback_scheduler=None,transfer_runtime=None,callback_offer_loader=None,transfer_speech_loader=None,transfer_recording_loader=None,transfer_escalation_loader=None,conference_wait=None):
     """Persistent ASGI app with injectable dependencies; no implicit live enablement.
 
     load_authorized_route must check live entitlement, operator stop switch,
@@ -141,17 +144,46 @@ def create_app(ledger,load_authorized_route,validator_factory,connect_ai,summary
         except Exception:
             return PlainTextResponse("Unavailable",status_code=403)
 
+    async def transfer_webhook(request):
+        try:
+            if stop_check():raise PermissionError("Operator stop requested")
+            raw,sig=await form(request)
+            result=await transfer_callbacks.handle(request.url.path,raw,sig)
+            if result is None:return PlainTextResponse("OK")
+            return PlainTextResponse(result,media_type="application/xml")
+        except Exception:
+            return PlainTextResponse("Unavailable",status_code=403)
+
+    async def conference_wait_webhook(request):
+        try:
+            raw,sig=await form(request)
+            result=await conference_wait.wait(raw,sig)
+            return PlainTextResponse(result,media_type="application/xml",headers={"Cache-Control":"no-store"})
+        except Exception:return PlainTextResponse("Unavailable",status_code=403)
+
+    async def conference_hold_audio(request):
+        from starlette.responses import Response
+        try:
+            if request.url.query:raise ValueError("Unexpected query")
+            raw=await conference_wait.audio(request.path_params["nonce"],request.path_params["filename"])
+            return Response(raw,media_type="audio/wav",headers={"Cache-Control":"private, no-store"})
+        except Exception:return PlainTextResponse("Unavailable",status_code=403)
+
     @asynccontextmanager
     async def lifespan(app):
         async def loop():
             while True:
                 try:
                     if ledger.path.exists():
+                        await asyncio.to_thread(ledger.recover_terminal_media)
                         await asyncio.to_thread(ledger.purge_expired)
                     if summary_provider is not None and not stop_check():
                         await summary_tick(ledger,load_authorized_route,summary_provider)
                 except Exception:
                     pass
+                if callback_scheduler is not None and not stop_check():
+                    try:await callback_scheduler.tick()
+                    except Exception:pass
                 await asyncio.sleep(15)
         task=asyncio.create_task(loop())
         try: yield
@@ -168,6 +200,8 @@ def create_app(ledger,load_authorized_route,validator_factory,connect_ai,summary
         bridge=None
         options=None
         relay_ok=False
+        parked=False
+        segment_parked=False
         try:
             if stop_check():raise PermissionError("Operator stop requested")
             route=await asyncio.wait_for(load_authorized_route(),5)
@@ -192,27 +226,102 @@ def create_app(ledger,load_authorized_route,validator_factory,connect_ai,summary
                 sid,stream,token=start_identity(start,route["account_sid"])
             current=await asyncio.wait_for(load_authorized_route(),5)
             if (current.get("authorized") is not True
-                    or not hmac.compare_digest(current["digest"],route["digest"])):
+                    or not hmac.compare_digest(current["digest"],route["digest"])
+                    or current.get("bilingual_language_review")!=route.get("bilingual_language_review")):
                 raise ValueError("Route changed during handshake")
             request=await asyncio.to_thread(ledger.claim_media,token,sid,route["digest"])
             bridge=Bridge(stream,tracks=Tracks(options["recording"]),retain_transcript=options["transcript"])
-            async def run_relay():
+            if current.get("bilingual_language_review") is True:
+                from abenext_engage.live_language_review import enabled,Monitor
+                if not enabled(current):raise PermissionError("Approved bilingual transcript required")
+                bridge.language_monitor=Monitor()
+            from abenext_engage.transfer_resume import resumed_seconds
+            resumed=await asyncio.to_thread(resumed_seconds,ledger,request)
+            seconds=options["max_seconds"] if resumed is None else min(options["max_seconds"],resumed)
+            if seconds<1:raise PermissionError("Original call deadline exhausted")
+            deadline=asyncio.get_running_loop().time()+seconds
+            retaining=any(options[k] for k in ("recording","transcript","automatic_summary"))
+            recording_handoff=False
+            if retaining and transfer_runtime is not None and resumed is None and transfer_recording_loader is not None:
+                recording_handoff=await asyncio.wait_for(transfer_recording_loader(request,current),5) is True
+            transfer_enabled=(transfer_runtime is not None and resumed is None and (not retaining or recording_handoff))
+            if transfer_enabled and transfer_speech_loader is not None:
+                if await asyncio.wait_for(transfer_speech_loader(request,current),5) is True:
+                    bridge.transient_transfer=True
+                    config["inputAudioTranscription"]={}
+            escalation_bundle=None
+            if transfer_enabled and transfer_escalation_loader is not None:
+                from abenext_engage.transfer_escalation import validate_bundle,Advisory
+                escalation_bundle=await asyncio.wait_for(transfer_escalation_loader(request,current),5)
+                if escalation_bundle is not None:
+                    approved=validate_bundle(escalation_bundle,current["language"])
+                    bridge.advisory=Advisory(approved["triggers"],approved["failed_attempts"])
+                    config["outputAudioTranscription"]={}
+            async def run_relay(greet=True):
+                import math
+                left=min(seconds,math.floor(deadline-asyncio.get_running_loop().time()))
+                if left<1:raise PermissionError("Original call deadline exhausted")
                 async with connect_ai(current) as ai:
-                    await relay(ws,ai,bridge,config,seconds=options["max_seconds"],
-                                greet=options["automatic_greeting"],
+                    await relay(ws,ai,bridge,config,seconds=left,
+                                transfer_digit="9" if transfer_enabled else None,
+                                greet=greet and options["automatic_greeting"] and resumed is None,
                                 greeting_prompt="Speak the saved greeting briefly, identify yourself as AI, then listen.")
-            async with asyncio.timeout(options["max_seconds"]):
-                await guarded_relay(run_relay,lambda: stop_check() or (call_stop_check is not None and call_stop_check(request)))
-            relay_ok=True
+            def stop():
+                return stop_check() or ledger.end_requested(request) or (
+                    call_stop_check is not None and call_stop_check(request))
+            async with asyncio.timeout(seconds):
+                if resumed is not None and callback_offer_loader is not None:
+                    from abenext_engage.transfer_callback_offer import offer_callback
+                    choice=await offer_callback(ledger,ws,request,sid,stream,current,
+                        callback_offer_loader,deadline,stop)
+                    if choice=="stopped" or stop():raise PermissionError("Callback offer stopped")
+                await guarded_relay(run_relay,stop)
+                if bridge.suggested_reason and not bridge.carrier_ended and not stop():
+                    from abenext_engage.transfer_escalation import confirm
+                    reason=bridge.suggested_reason
+                    bridge.suggested_reason=None
+                    bridge.advisory=None
+                    if await asyncio.wait_for(transfer_escalation_loader(request,current),5)!=escalation_bundle:
+                        raise PermissionError("Escalation policy changed")
+                    choice=await confirm(ws,stream,approved["frames"],stop,deadline)
+                    if choice=="stopped" or stop():raise PermissionError("Escalation stopped")
+                    if choice=="accepted":
+                        if await asyncio.wait_for(transfer_escalation_loader(request,current),5)!=escalation_bundle or stop():
+                            raise PermissionError("Escalation approval changed")
+                        bridge.transfer_requested=True
+                        bridge.transfer_reason=reason
+                    else:
+                        # One advisory offer per call. Caller can continue AI
+                        # or explicitly request a human, within original time.
+                        from abenext_engage.gemini_telephone_audio import TelephoneAudio
+                        bridge.audio=TelephoneAudio()
+                        bridge.pending.clear()
+                        if not options["transcript"]:config.pop("outputAudioTranscription",None)
+                        await guarded_relay(lambda:run_relay(False),stop)
+                # AI context and both relay tasks have exited before handing
+                # exclusive access to the authenticated carrier socket.
+                if transfer_enabled and bridge.transfer_requested and not bridge.carrier_ended and not stop():
+                    if recording_handoff:
+                        if await asyncio.wait_for(transfer_recording_loader(request,current),5) is not True or stop():
+                            raise PermissionError("Recording handoff authorization changed")
+                        from abenext_engage.live_artifact_worker import park_ai_segment
+                        await asyncio.to_thread(park_ai_segment,ledger,request,options,bridge)
+                        segment_parked=True
+                    parked=await transfer_runtime.handoff(ws,request,sid,stream,current,deadline,stop,reason=bridge.transfer_reason)
+            relay_ok=not parked
             # Never treat a media stop as a terminal carrier status.
         except Exception:
             pass
         finally:
-            if request is not None:
+            if request is not None and not parked:
                 # Until independently authenticated terminal carrier evidence
                 # arrives, prevent another attempt even after media disconnect.
                 try:
-                    if bridge is not None:
+                    if segment_parked:
+                        import time
+                        await asyncio.to_thread(ledger.close_media,request,time.time()+options["retention_days"]*86400,
+                            None,None,None,False,{"relay_completed":False,"transfer_interrupted":True})
+                    elif bridge is not None:
                         await asyncio.to_thread(finalize_media,ledger,request,options,bridge,relay_ok)
                     else:
                         await asyncio.to_thread(ledger.uncertain,request)
@@ -220,6 +329,15 @@ def create_app(ledger,load_authorized_route,validator_factory,connect_ai,summary
                     pass
             try:
                 await ws.close(code=1000 if accepted and request else 1008)
+                if parked:transfer_runtime.release_socket(request)
             except Exception:
-                pass
-    return Starlette(routes=[Route(HEALTH,health),WebSocketRoute(MEDIA,media)]+[Route(p,webhook,methods=["POST"]) for p in (INCOMING,CONSENT,ARTIFACTS,STATUS)],lifespan=lifespan)
+                if parked:transfer_runtime.discard(request)
+    routes=[Route(HEALTH,health),WebSocketRoute(MEDIA,media)]+[Route(p,webhook,methods=["POST"]) for p in (INCOMING,CONSENT,ARTIFACTS,STATUS)]
+    if transfer_callbacks is not None:
+        from abenext_engage.transfer_result_service import PATHS
+        routes.extend(Route(p,transfer_webhook,methods=["POST"]) for p in PATHS)
+    if conference_wait is not None:
+        from abenext_engage.conference_wait_service import WAIT,AUDIO
+        routes.extend([Route(WAIT,conference_wait_webhook,methods=["POST"]),
+            Route(AUDIO+"{nonce}/{filename}",conference_hold_audio,methods=["GET"])])
+    return Starlette(routes=routes,lifespan=lifespan)

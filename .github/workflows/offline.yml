@@ -3,9 +3,34 @@ on: [push, pull_request, workflow_dispatch]
 permissions:
   contents: read
 jobs:
+  focused:
+    name: Focused regression (${{ matrix.suite }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: [conference_wait_service, transfer_callback_dispatch, live_carrier]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: python -m pip install Jinja2==3.1.6 -r media/requirements.txt
+      - name: Run targeted regression
+        shell: bash
+        run: |
+          set -o pipefail
+          python -m unittest discover -s tests -p "test_${{ matrix.suite }}.py" -v 2>&1 | tee focused-test.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: focused-${{ matrix.suite }}-${{ github.run_attempt }}
+          path: focused-test.log
+          if-no-files-found: ignore
   test:
     runs-on: ubuntu-latest
     strategy:
+      fail-fast: false
       matrix:
         python-version: ["3.11", "3.14"]
     steps:
@@ -16,12 +41,22 @@ jobs:
       - run: python -m pip install Jinja2==3.1.6 -r media/requirements.txt
       - run: python -m compileall -q abenext_engage media tests release
       - run: python release/sync_provider_catalog.py --check
-      - run: python -m unittest discover -s tests -v
+      - name: Run complete Python regression
+        shell: bash
+        run: |
+          set -o pipefail
+          python -m unittest discover -s tests -v 2>&1 | tee full-test.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: full-test-${{ matrix.python-version }}-${{ github.run_attempt }}
+          path: full-test.log
+          if-no-files-found: ignore
       - run: for file in abenext_engage/public/*.js media/*.js; do node --check "$file" || exit 1; done
       - run: node tests/test_common_voice_playback.js
       - run: node tests/test_engage_status.js
   package:
-    needs: test
+    needs: [test, focused]
     if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     steps:

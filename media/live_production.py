@@ -23,7 +23,7 @@ from abenext_engage.gemini_telephone_session import connection
 from abenext_engage.live_phone_policy import permits
 
 class Production:
-    def __init__(self,private,site,source):
+    def __init__(self,private,site,source,*,transfer_admission=None):
         self.private=Path(private)
         self.site=site
         self.source=source
@@ -34,6 +34,7 @@ class Production:
         self.refresh_lock=asyncio.Lock()
         self.carrier=Carrier(self.ledger,self.current,self.original)
         self.flow=CallFlow(self.ledger,self.current,self.validator)
+        self.transfer_admission=transfer_admission
     def disabled(self):
         return stopped(self.private) or time.time()>=self.expiry
     async def current(self):
@@ -66,8 +67,78 @@ class Production:
         from starlette.responses import JSONResponse
         from starlette.routing import Route
         from abenext_engage.live_runtime_policy import HEALTH_PATH,production_health
+        stop=lambda: not self.serving or self.disabled()
+        extra={}
+        # Independently approved admission implementation only. No default
+        # provider access or entitlement bypass.
+        if self.transfer_admission is not None:
+            from abenext_engage.transfer_runtime import TransferRuntime
+            from abenext_engage.transfer_result_service import TransferCallbacks
+            from abenext_engage.transfer_callback_scheduler import CallbackScheduler
+            a=self.transfer_admission
+            async def transfer_assets(ctx):
+                # Optional manifest-backed loader; approval must come from
+                # the independently authorized admission implementation.
+                if not callable(getattr(a,"audio_manifest",None)):
+                    return await a.assets(ctx)
+                from abenext_engage.transfer_audio_bundle import approved_assets
+                route=await self.current()
+                if stop() or route["digest"]!=ctx["digest"]:
+                    raise PermissionError("Audio route changed")
+                record=await a.audio_manifest(ctx,route)
+                if not isinstance(record,dict) or set(record)!={"manifest","owner_digest"}:
+                    raise PermissionError("Independent audio approval required")
+                assets=await asyncio.to_thread(approved_assets,self.private,ctx,route["language"],
+                    record["manifest"],record["owner_digest"])
+                if stop() or await self.current()!=route:
+                    raise PermissionError("Audio route changed")
+                return assets
+            runtime=TransferRuntime(self.ledger,self.carrier,a.context,transfer_assets,a.resume_evidence)
+            def transfer_validator(ctx):
+                r=self.route
+                if stop() or not r or any(r[k]!=ctx[k] for k in ("digest","account_sid","public_origin")):
+                    raise PermissionError("Exact current transfer route required")
+                return self.validator(r)
+            callbacks=TransferCallbacks(self.ledger,runtime.current_context,
+                transfer_validator,self.carrier.read_transfer_child,resume=runtime.resume)
+            async def resolve(request):
+                route,peer=await self.carrier.read_callback_peer(request)
+                if await a.callback_allowed(request,route,peer) is not True or stop():
+                    raise PermissionError("Current callback permission denied")
+                return {"authorized":True,"route":route,"peer":peer}
+            scheduler=CallbackScheduler(self.ledger,resolve,self.flow,self.carrier,stop)
+            extra={"transfer_runtime":runtime,"transfer_callbacks":callbacks,"callback_scheduler":scheduler}
+            if callable(getattr(a,"callback_offer",None)):
+                async def offer_loader(request,route):
+                    if stop():raise PermissionError("Service stopped")
+                    verified,peer=await self.carrier.read_active_callback_peer(request,route["digest"])
+                    if verified!=route:raise PermissionError("Offer route changed")
+                    offer=await a.callback_offer(request,verified,peer)
+                    if stop():raise PermissionError("Service stopped")
+                    if offer is None:return None
+                    if not isinstance(offer,dict) or set(offer)!={"due_at","audio","approval_digest"}:
+                        raise PermissionError("Exact approved offer required")
+                    return {**offer,"peer":peer}
+                extra["callback_offer_loader"]=offer_loader
+            if callable(getattr(a,"speech_allowed",None)):
+                async def speech_loader(request,route):
+                    if stop() or await self.current()!=route:return False
+                    return await a.speech_allowed(request,route) is True and not stop()
+                extra["transfer_speech_loader"]=speech_loader
+            if callable(getattr(a,"recording_handoff_allowed",None)):
+                async def recording_loader(request,route):
+                    if stop() or await self.current()!=route:return False
+                    return await a.recording_handoff_allowed(request,route) is True and not stop()
+                extra["transfer_recording_loader"]=recording_loader
+            if callable(getattr(a,"escalation",None)):
+                async def escalation_loader(request,route):
+                    if stop() or await self.current()!=route:raise PermissionError("Escalation route changed")
+                    bundle=await a.escalation(request,route)
+                    if stop():raise PermissionError("Service stopped")
+                    return bundle
+                extra["transfer_escalation_loader"]=escalation_loader
         app=create_app(self.ledger,self.current,self.validator,lambda r:connection(r["ai_key"]),self.summary,
-                       stop_check=lambda: not self.serving or self.disabled(),call_stop_check=self.ledger.end_requested)
+                       stop_check=stop,call_stop_check=self.ledger.end_requested,**extra)
         async def health(request):
             return JSONResponse(production_health(self.site,__version__,self.serving and not self.disabled()),headers={"Cache-Control":"no-store"})
         app.router.routes=[Route(HEALTH_PATH,health)]+[r for r in app.routes if r.path!=HEALTH_PATH]

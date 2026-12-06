@@ -44,13 +44,18 @@ def snapshot():
            "calling_number":carrier["calling_number"],"ai_key":gemini_setup.load(),"model":ai["ai_model"],
            "voice":ai["ai_voice"],"language":doc.language,"greeting":doc.greeting or "",
            "instructions":doc.instructions or "","consent_tts_voice":voice,"summary_model":model}
+    if flag("abenext_engage_bilingual_language_review"):
+        route["bilingual_language_review"]=True
     from abenext_engage.live_media_service import live_setup
     live_setup(route)
     from abenext_engage.live_call_flow import prompt
     prompt(route)
     if settings["recording"] or settings["transcript"]:prompt(route,True)
-    acceptance=hashlib.sha256(canonical({"site":site,"digest":digest,"public_origin":route["public_origin"],
-                   "consent_tts_voice":voice,"summary_model":model})).hexdigest()
+    acceptance_fields={"site":site,"digest":digest,"public_origin":route["public_origin"],
+                   "consent_tts_voice":voice,"summary_model":model}
+    if route.get("bilingual_language_review") is True:
+        acceptance_fields["bilingual_language_review"]=True
+    acceptance=hashlib.sha256(canonical(acceptance_fields)).hexdigest()
     if binding(agent)!=(site,digest,settings) or load()!=saved:raise PermissionError("Saved route changed")
     return site,route,acceptance
 

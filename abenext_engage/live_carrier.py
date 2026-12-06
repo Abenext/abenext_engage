@@ -56,7 +56,7 @@ class Carrier:
             return "outgoing",row.get("to")
         raise ValueError("Carrier number or direction mismatch")
 
-    async def submit(self,request,expected_digest,**kw):
+    async def submit(self,request,expected_digest,*,dispatch_guard=None,**kw):
         """CallFlow is the only intended caller, after durable reservation."""
         route=await asyncio.wait_for(self.load(),5)
         self._credentials(route)
@@ -76,6 +76,8 @@ class Carrier:
         await asyncio.to_thread(self.ledger.claim_dispatch,request,expected_digest,number)
         fresh=await asyncio.wait_for(self.load(),5)
         if fresh!=route:raise PermissionError("Route changed before provider write")
+        if dispatch_guard is not None:
+            if await asyncio.wait_for(dispatch_guard(),5) is not True:raise PermissionError("Callback contact authorization changed before provider write")
         form={"To":number,"From":route["calling_number"],"Twiml":kw["twiml"],"Timeout":20,
               "TimeLimit":options["max_seconds"],"Record":"false","StatusCallback":kw["status_callback"],
               "StatusCallbackMethod":"POST","StatusCallbackEvent":"completed"}
@@ -117,3 +119,109 @@ class Carrier:
         if confirmed:await asyncio.to_thread(self.ledger.finish,request,sid,state)
         return {"carrier_status":state if state in TERMINAL|{"queued","ringing","initiated","in-progress"} else "unconfirmed",
                 "carrier_termination_confirmed":confirmed,"stop_requested":hangup}
+
+
+    async def read_transfer_child(self,ctx,sid):
+        """Authenticated read for a signed screening handler, never a dial."""
+        from abenext_engage.transfer_child_screen import _identity
+        from abenext_engage.transfer_carrier_plan import dial_plan
+        _identity(ctx)
+        if not isinstance(sid,str) or not CALL_SID.fullmatch(sid) or sid==ctx["parent_sid"]:
+            raise ValueError("Exact child SID required")
+        parent=await asyncio.to_thread(self.ledger.bound_attempt,ctx["request"])
+        if parent["sid"]!=ctx["parent_sid"] or parent["digest"]!=ctx["digest"] or parent["state"]!="submitted":
+            raise PermissionError("Matched active parent required")
+        route=await asyncio.wait_for(self.load(),5)
+        self._credentials(route)
+        if (route["digest"]!=ctx["digest"] or route["account_sid"]!=ctx["account_sid"]
+                or route["calling_number"]!=ctx["calling_number"] or route["public_origin"]!=ctx["public_origin"]):
+            raise PermissionError("Exact current parent route required")
+        plan=dial_plan(ctx["settings"],ctx["mapping"],ctx["mapping_digest"],ctx["indices"],
+            public_origin=ctx["public_origin"],caller_id=ctx["calling_number"],
+            remaining_seconds=ctx["remaining_seconds"],leg_limit=ctx["leg_limit"])
+        row=await asyncio.to_thread(self._request,route,sid)
+        if (row.get("parent_call_sid")!=ctx["parent_sid"] or row.get("direction")!="outbound-dial"
+                or row.get("to") not in plan["targets"]):
+            raise PermissionError("Child outside approved transfer group")
+        return row
+
+
+    async def redirect_transfer(self,load_transfer_context):
+        """Internal once-only REST redirect, requiring independent bridge readiness.
+
+        The supplied loader must verify transfer entitlement, quiesced exclusive
+        parent audio ownership, deployed signed handlers, remaining lifetime
+        and current stop/consent. No default loader or public caller is wired.
+        REST response is submission evidence only, never bridge confirmation.
+        """
+        from abenext_engage.transfer_child_screen import claim_plan,_identity
+        ctx=await asyncio.wait_for(load_transfer_context(),5)
+        _identity(ctx)
+        if ctx.get("bridge_ready") is not True or ctx.get("handlers_ready") is not True:
+            raise PermissionError("Verified bridge and signed handlers required")
+        route=await asyncio.wait_for(self.load(),5)
+        self._credentials(route)
+        if any(route[k]!=ctx[k] for k in ("digest","account_sid","calling_number","public_origin")):
+            raise PermissionError("Exact route required")
+        parent=await asyncio.to_thread(self.ledger.bound_attempt,ctx["request"])
+        if parent["sid"]!=ctx["parent_sid"] or parent["state"]!="submitted" or parent["digest"]!=ctx["digest"]:
+            raise PermissionError("Exact active parent required")
+        row=await asyncio.to_thread(self._request,route,parent["sid"])
+        direction,number=self._peer(route,row)
+        matched=await asyncio.to_thread(self.ledger.matched_call,parent["sid"],route["digest"],number,direction)
+        if matched["request"]!=ctx["request"] or row.get("status")!="in-progress":
+            raise PermissionError("Parent not verified active")
+        body=await asyncio.to_thread(claim_plan,self.ledger,ctx)
+        # Durable claim precedes write. A failed or timed-out redirect must
+        # be independently reconciled; never automatically retry.
+        try:
+            fresh=await asyncio.wait_for(load_transfer_context(),5)
+            current=await asyncio.wait_for(self.load(),5)
+            if fresh!=ctx or current!=route or await asyncio.to_thread(self.ledger.end_requested,ctx["request"]):
+                raise PermissionError("Admission changed")
+            result=await asyncio.to_thread(self._request,route,parent["sid"],{"Twiml":body})
+            if self._peer(route,result)!=(direction,number) or result.get("status")!="in-progress":
+                raise ValueError("Redirect outcome unconfirmed")
+            return {"submitted":True,"bridge_confirmed":False}
+        except Exception:
+            return {"submitted":False,"uncertain":True,"bridge_confirmed":False}
+
+
+    async def read_callback_peer(self,request):
+        """Resolve a terminal original peer via fixed-origin authenticated GET.
+
+        This is not contact permission. Caller must independently verify the
+        accepted due request, current opt-out, charges and route authority.
+        No plaintext number is stored in the callback history.
+        """
+        known=await asyncio.to_thread(self.ledger.bound_attempt,request)
+        route=await asyncio.wait_for(self.load(),5)
+        self._credentials(route)
+        if known["state"]!="terminal" or route["digest"]!=known["digest"]:
+            raise PermissionError("Original closed route required")
+        row=await asyncio.to_thread(self._request,route,known["sid"])
+        direction,number=self._peer(route,row)
+        matched=await asyncio.to_thread(self.ledger.matched_call,known["sid"],route["digest"],number,direction)
+        if (matched["request"]!=request or row.get("status") not in TERMINAL
+                or not matched["media_closed"] or not permits(route["settings"],"outgoing",number)
+                or number==route["calling_number"]):
+            raise PermissionError("Original callback peer unavailable")
+        return route,number
+
+
+    async def read_active_callback_peer(self,request,expected_digest):
+        """Authenticated original in-progress parent read for an offer, not a dial."""
+        known=await asyncio.to_thread(self.ledger.bound_attempt,request)
+        route=await asyncio.wait_for(self.load(),5)
+        self._credentials(route)
+        if (known["state"]!="submitted" or known["digest"]!=expected_digest
+                or route["digest"]!=expected_digest):
+            raise PermissionError("Exact active original route required")
+        row=await asyncio.to_thread(self._request,route,known["sid"])
+        direction,number=self._peer(route,row)
+        matched=await asyncio.to_thread(self.ledger.matched_call,known["sid"],expected_digest,number,direction)
+        if (matched["request"]!=request or row.get("status")!="in-progress"
+                or matched["media_closed"] or not permits(route["settings"],"outgoing",number)
+                or number==route["calling_number"] or await asyncio.to_thread(self.ledger.end_requested,request)):
+            raise PermissionError("Active original callback peer unavailable")
+        return route,number

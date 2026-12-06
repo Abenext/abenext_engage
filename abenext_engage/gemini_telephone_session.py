@@ -3,6 +3,7 @@ import asyncio
 import base64
 import json
 import re
+import unicodedata
 from urllib.parse import urlencode
 from abenext_engage.gemini_policy import MODELS, VOICES, validate_key
 from abenext_engage.gemini_telephone_audio import TelephoneAudio
@@ -40,9 +41,22 @@ def decode(value,limit):
 def encode(raw):
     return base64.b64encode(raw).decode("ascii")
 
+def explicit_transfer_request(text):
+    """Conservative whole-utterance match; never infer consent or a destination."""
+    if not isinstance(text,str) or not 1<=len(text)<=160:return False
+    text=unicodedata.normalize("NFKC",text).casefold()
+    text=" ".join(text.strip(" .!?؟۔،").split())
+    return text in {
+        "connect me to a human","transfer me to a human","please transfer me to a representative",
+        "i want to speak to a human","let me speak to a representative",
+        "مجھے کسی نمائندے سے بات کرائیں","مجھے نمائندے سے بات کرنی ہے",
+        "میری کال نمائندے کو منتقل کریں","مجھے کسی انسان سے بات کرنی ہے",
+        "mujhe representative se baat karni hai","meri call representative ko transfer kar dein",
+    }
+
 class Bridge:
     """Construct only after the existing signed, one-use stream claim."""
-    def __init__(self,stream,tracks=None,retain_transcript=False):
+    def __init__(self,stream,tracks=None,retain_transcript=False,transient_transfer=False):
         self.tracks=tracks
         self.retain_transcript=retain_transcript is True
         self.transcript=[]
@@ -60,6 +74,17 @@ class Bridge:
         self.received=0
         self.acknowledged=0
         self.stop_requested=False
+        self.transfer_requested=False
+        self.transient_transfer=transient_transfer is True
+        self.transfer_text=""
+        self.transfer_text_invalid=False
+        self.advisory=None
+        self.advisory_text=""
+        self.advisory_invalid=False
+        self.suggested_reason=None
+        self.transfer_reason="human_requested"
+        self.carrier_ended=False
+        self.language_monitor=None
 
     def _event(self):
         self.events+=1
@@ -73,6 +98,9 @@ class Bridge:
         kind=event.get("event")
         if kind=="stop" or (kind=="dtmf" and event.get("dtmf",{}).get("digit")=="0"):
             self.stop_requested=kind=="dtmf"
+            self.carrier_ended=True
+            self.transfer_requested=False
+            self.suggested_reason=None
             return None
         if kind=="mark":
             mark=event.get("mark",{}).get("name")
@@ -116,11 +144,52 @@ class Bridge:
         if not isinstance(event,dict) or "error" in event or "goAway" in event or "toolCall" in event:
             raise ValueError("Provider session ended or unsupported event")
         content=event.get("serverContent",{})
+        if self.transient_transfer:
+            incoming=content.get("inputTranscription",{})
+            if isinstance(incoming,dict) and "text" in incoming:
+                fragment=incoming["text"]
+                if not isinstance(fragment,str) or len(self.transfer_text)+len(fragment)>160:
+                    self.transfer_text_invalid=True
+                elif not self.transfer_text_invalid:
+                    self.transfer_text+=fragment
+            if content.get("interrupted"):
+                self.transfer_text=""
+                self.transfer_text_invalid=False
+            elif content.get("turnComplete"):
+                requested=not self.transfer_text_invalid and explicit_transfer_request(self.transfer_text)
+                self.transfer_text=""
+                self.transfer_text_invalid=False
+                if requested:
+                    self.transfer_requested=True
+                    self.audio.interrupt_output()
+                    self.pending.clear()
+                    return [{"event":"clear","streamSid":self.stream}]
         if self.retain_transcript:
             for role,key in (("tester","inputTranscription"),("agent","outputTranscription")):
                 text=content.get(key,{}).get("text","")
                 if isinstance(text,str):
                     self.fragments[role]=(self.fragments[role]+text)[:2000]
+        if self.advisory is not None:
+            output=content.get("outputTranscription",{})
+            if isinstance(output,dict) and "text" in output:
+                fragment=output["text"]
+                if not isinstance(fragment,str) or len(self.advisory_text)+len(fragment)>240:
+                    self.advisory_invalid=True
+                elif not self.advisory_invalid:self.advisory_text+=fragment
+            if content.get("interrupted"):
+                self.advisory_text=""
+                self.advisory_invalid=False
+                self.advisory.count=0
+            elif content.get("turnComplete"):
+                reason=self.advisory.turn("" if self.advisory_invalid else self.advisory_text)
+                self.advisory_text=""
+                self.advisory_invalid=False
+                if reason and not self.carrier_ended:
+                    self.suggested_reason=reason
+                    self.flush_transcript()
+                    self.audio.interrupt_output()
+                    self.pending.clear()
+                    return [{"event":"clear","streamSid":self.stream}]
         if content.get("interrupted"):
             self.flush_transcript()
             self.audio.interrupt_output()
@@ -153,7 +222,7 @@ async def configure(ai,configuration):
                 return
     raise ValueError("Provider setup not confirmed")
 
-async def relay(carrier,ai,bridge,configuration,seconds=MAX_SECONDS,greet=False,greeting_prompt=None):
+async def relay(carrier,ai,bridge,configuration,seconds=MAX_SECONDS,greet=False,greeting_prompt=None,transfer_digit=None):
     """Injected sockets; caller owns verified carrier handshake and cleanup.
     No retries, no persistent audio/transcripts, no carrier API actions.
     """
@@ -165,17 +234,35 @@ async def relay(carrier,ai,bridge,configuration,seconds=MAX_SECONDS,greet=False,
             await ai.send(json.dumps({"realtimeInput":{"text":greeting_prompt or "Start the authorized fictional test now. Speak the saved greeting briefly, identify yourself as an AI test agent, then listen."}}))
         async def upstream():
             while True:
-                events=bridge.carrier(await carrier.receive_json())
+                raw=await carrier.receive_json()
+                if (transfer_digit=="9" and isinstance(raw,dict) and raw.get("streamSid")==bridge.stream
+                        and raw.get("event")=="dtmf" and raw.get("dtmf",{}).get("digit")=="9"):
+                    bridge.transfer_requested=True
+                    return
+                events=bridge.carrier(raw)
                 if events is None:
                     return
                 for event in events:
                     await ai.send(json.dumps(event))
         async def downstream():
             while True:
-                for event in bridge.provider(json.loads(await ai.recv())):
+                provider_event=json.loads(await ai.recv())
+                sample=None
+                if bridge.language_monitor is not None:
+                    from abenext_engage.live_language_review import turn_text
+                    sample=turn_text(bridge,provider_event)
+                for event in bridge.provider(provider_event):
                     await carrier.send_json(event)
                     if bridge.tracks is not None and event.get("event")=="media":
                         bridge.tracks.append("agent_sent",event["media"]["payload"])
+                if bridge.transfer_requested or bridge.suggested_reason:return
+                if sample is not None and bridge.language_monitor is not None:
+                    # Observation after existing consent, never a second provider request.
+                    # Disable on failure rather than blocking or retrying a live call.
+                    try:
+                        await asyncio.wait_for(asyncio.to_thread(bridge.language_monitor.observe,sample),0.5)
+                    except Exception:
+                        bridge.language_monitor=None
         tasks=[asyncio.create_task(upstream()),asyncio.create_task(downstream())]
         try:
             done,_=await asyncio.wait(tasks,return_when=asyncio.FIRST_COMPLETED)
@@ -186,6 +273,13 @@ async def relay(carrier,ai,bridge,configuration,seconds=MAX_SECONDS,greet=False,
                 task.cancel()
             await asyncio.gather(*tasks,return_exceptions=True)
             bridge.flush_transcript()
+            bridge.transfer_text=""
+            bridge.transfer_text_invalid=False
+            bridge.advisory_text=""
+            bridge.advisory_invalid=False
+            if bridge.carrier_ended:
+                bridge.transfer_requested=False
+                bridge.suggested_reason=None
     return {"input_frames":bridge.received,"output_frames":bridge.sent,"turns":bridge.turns,"interruptions":bridge.interruptions}
 
 def self_test():

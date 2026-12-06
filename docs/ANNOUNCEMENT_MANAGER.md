@@ -1,0 +1,5 @@
+# International announcement manager — review stage
+
+Voice Studio now has an administrator-only per-agent announcement authoring draft. It saves country (two-letter preference), a conservative BCP 47 locale, speech-provider preference, voice name/ID, voice preference and four editable scripts. English is the default for a new draft. Existing Urdu recordings are optional review samples, not a global default. Other languages need independently reviewed translations. A local WAV can be played in the browser without uploading or approving it.
+
+The manager does not claim that any listed provider supports a given language, voice, country or carrier. It does not generate, upload, approve, or serve audio; does not change the agent's existing live language; and does not detect or switch languages during calls. The existing approved runtime manifest and consent gates remain authoritative. Additional locale support requires verified provider capability, reviewed disclosures, exact route-bound audio approval and actual UAT. No automatic fallback to an unapproved language. Licensing unchanged.
