@@ -127,3 +127,25 @@ requires the independently approved digest. Changed site/route/mapping,
 missing/extra assets, changed audio, or changed language deny admission.
 This mechanism covers announcements and the pre-ring hold clip, not the
 separate initial consent or appointment-specific callback audio.
+
+
+## Preferred soft-piano hold asset — user listening review
+
+The 15-second soft-piano sample was accepted for sound quality. Use the
+exact supplied Abenext_Hold_Music_Soft_Piano.wav, not the older tone draft.
+SHA256: 070e2a36e66d2aff9f966f3dd9e898e3d77fdf2e863e834a87f7526204964c22.
+The binary is supplied separately, not bundled in the review branch.
+After reviewed installation and copying the WAV to an operator-owned
+location, run as the site owner from the app checkout:
+
+```bash
+python release/provision_preferred_hold.py --private /home/frappe/frappe-bench/sites/abenext.com/private --source /path/to/Abenext_Hold_Music_Soft_Piano.wav
+```
+
+The command checks the exact sample, installs a versioned private WAV
+without overwriting any existing different file, and prints the hold
+manifest entry. Sound-quality acceptance is not approval of the complete
+route-specific audio bundle or live call entitlement. Include the entry
+in the independently reviewed manifest. Do not execute against customer
+sites or activate services as part of this step. Actual continuous
+ringing hold and carrier tests remain blocked.

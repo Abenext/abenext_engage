@@ -369,3 +369,14 @@ Provider references:
 https://www.twilio.com/docs/voice/twiml/dial
 https://www.twilio.com/docs/voice/twiml/conference
 https://www.twilio.com/docs/voice/api/conference-participant-resource
+
+
+## Reviewed preferred hold sample
+
+The user accepted the sound of the separately supplied 15-second soft
+piano WAV. A local provisioning command binds its exact SHA256 and
+format, creates the protected versioned file without overwriting a
+different file, and emits the hold manifest entry. This does not approve
+the complete site/route bundle, create an entitlement, change a live
+configuration, or enable continuous ringing music. The WAV is supplied
+separately. See UAT_RUNBOOK.md.
