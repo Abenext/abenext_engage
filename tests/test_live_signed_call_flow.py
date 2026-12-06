@@ -82,3 +82,32 @@ class SignedCallFlowTests(unittest.IsolatedAsyncioTestCase):
         self.route["authorized"]=False
         with self.assertRaises(ValueError):await self.flow.outgoing("e"*32,"+12025550103","AUTHORIZE_APPROVED_OUTGOING_CALL_AND_CHARGES",self.fake_call)
         self.assertEqual(self.submissions,[])
+
+
+    async def test_opt_in_urdu_speech_requires_exact_stage_and_confidence(self):
+        self.route.update(language="Urdu",consent_tts_voice="approved-test-voice",
+            consent_speech_approved=True,consent_speech_model="googlev2_chirp_3")
+        prompt=fromstring(await self.flow.incoming(*self.signed(INCOMING,self.form)))
+        self.assertEqual(prompt[0].tag,"Say")
+        self.assertEqual(prompt.find("Gather").get("language"),"ur-PK")
+        form={**self.form,"SpeechResult":"میں اے آئی سے بات کرنے کی اجازت دیتا ہوں","Confidence":"0.95"}
+        next_prompt=fromstring(await self.flow.consent(*self.signed(CONSENT,form)))
+        self.assertEqual(next_prompt.find("Gather").get("action"),self.route["public_origin"]+ARTIFACTS)
+        form={**self.form,"SpeechResult":"میں ریکارڈ محفوظ کرنے کی اجازت دیتا ہوں","Confidence":"0.95"}
+        xml=fromstring(await self.flow.consent(*self.signed(ARTIFACTS,form),artifacts=True))
+        self.assertIsNotNone(xml.find("Connect"))
+
+    def test_urdu_speech_choice_fail_closed(self):
+        from abenext_engage.live_call_flow import consent_choice
+        route={**self.route,"language":"Urdu","consent_speech_approved":True,
+            "consent_speech_model":"googlev2_chirp_3"}
+        yes={"SpeechResult":"میں اے آئی سے بات کرنے کی اجازت دیتا ہوں","Confidence":"0.95"}
+        self.assertTrue(consent_choice(route,yes))
+        self.assertFalse(consent_choice(route,yes,True))
+        self.assertFalse(consent_choice(route,{"SpeechResult":yes["SpeechResult"]}))
+        for conf in ("0.89","nan","inf","2"):
+            self.assertFalse(consent_choice(route,{**yes,"Confidence":conf}))
+        self.assertFalse(consent_choice(route,{**yes,"SpeechResult":"نہیں"}))
+        self.assertFalse(consent_choice(route,{**yes,"Digits":"1"}))
+        self.assertTrue(consent_choice(route,{"Digits":"1"}))
+        self.assertFalse(consent_choice({**route,"consent_speech_approved":False},yes))

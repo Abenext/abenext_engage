@@ -297,3 +297,21 @@ carrier ringback; this is not custom continuous hold music. No
 additional REST redirect is issued for the subsequent group. Live
 provider validation remains required. See Twilio Dial and Number
 documentation. No production enablement or entitlement change.
+
+
+## Optional carrier-side Urdu verbal consent
+
+An explicitly approved Urdu route may opt into carrier Gather speech
+recognition using ur-PK and googlev2_chirp_3, subject to actual account
+compatibility and independent authorization. The complete disclosure
+is emitted before opening Gather; it explains speech recognition, the
+AI provider and separate artifact use where applicable. Each consent
+stage accepts only its exact affirmative Urdu sentence with finite
+confidence >=0.90, or an unambiguous keypad 1. No result, missing/low
+confidence, negative text, wrong stage or conflicting input declines.
+No speech text is persisted by this path. Carrier-side recognition is
+not guaranteed and the production broker does not issue this flag.
+No provider requests or live consent tests have been performed.
+References:
+https://www.twilio.com/docs/voice/twiml/gather
+https://docs.cloud.google.com/speech-to-text/docs/speech-to-text-supported-languages
