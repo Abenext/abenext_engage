@@ -8,13 +8,13 @@ function enhance(table){
  table.dataset.connectList="1";
  const cols=Array.from(header.cells),labels=cols.map(c=>c.textContent.trim()),n=cols.length;
  const action=labels[n-1]==="Action"?n-1:-1;
- const specialized=body.id==="live-history-rows";const state=specialized?-1:labels.findIndex(s=>/^(status|state)$/i.test(s));
+ const specialized=body.id==="live-history-rows";const originalSearch=document.getElementById(({ "provider-list-body":"provider-list-search","e2-list":"e2-search","e3-rows":"e3-search","e4-rows":"e4-search","e5-rows":"e5-search" })[body.id]||"");const originalState=body.id==="e3-rows"?document.getElementById("e3-state-filter"):null;const state=specialized||originalState?-1:labels.findIndex(s=>/^(status|state)$/i.test(s));
  const toolbar=make("div","engage-local-list-tools"),filter=make("select"),search=make("input"),count=make("span","studio-help"),settings=make("details","engage-list-settings"),choices=make("div","engage-list-options"),summary=make("summary",null,"List Settings"),clear=make("button","studio-reset","Clear Filters"),selectedOnly=make("input");
- clear.type="button";filter.setAttribute("aria-label","Filter loaded records by status");search.type="search";search.placeholder="Filter loaded rows";search.setAttribute("aria-label","Filter loaded rows");selectedOnly.type="checkbox";count.setAttribute("aria-live","polite");
+ clear.type="button";if(specialized)clear.textContent="Clear Selection";filter.setAttribute("aria-label","Filter loaded records by status");search.type="search";search.placeholder="Filter loaded rows";search.setAttribute("aria-label","Filter loaded rows");selectedOnly.type="checkbox";count.setAttribute("aria-live","polite");
  const label=make("label","engage-selected-filter");label.append(selectedOnly,document.createTextNode("Selected only"));
  settings.append(summary,choices);
  const checks=cols.map((c,i)=>{const check=make("input");check.type="checkbox";check.checked=true;check.disabled=i===0||i===action;const l=make("label");l.append(check,document.createTextNode(labels[i]));choices.append(l);check.addEventListener("change",render);return check;});
- if(!specialized)toolbar.append(search);if(state>=0)toolbar.append(filter);toolbar.append(label,clear,settings,count);
+ if(!specialized&&!originalSearch)toolbar.append(search);if(state>=0)toolbar.append(filter);toolbar.append(label,clear,settings,count);
  table.parentElement.before(toolbar);
  const selection=make("th"),all=make("input");all.type="checkbox";all.setAttribute("aria-label","Select all visible loaded rows");selection.append(all);header.prepend(selection);
  const rowSelection=new WeakMap();
@@ -60,7 +60,7 @@ function enhance(table){
  }
  all.addEventListener("change",()=>{for(const r of records())if(!r.hidden)rowSelection.get(r).checked=all.checked;render();});
  for(const el of [search,filter,selectedOnly])el.addEventListener(el===search?"input":"change",render);
- clear.addEventListener("click",()=>{search.value="";filter.value="";selectedOnly.checked=false;for(const r of records())rowSelection.get(r).checked=false;render();});
+ clear.addEventListener("click",()=>{search.value="";filter.value="";if(originalSearch&&originalSearch.value){originalSearch.value="";originalSearch.dispatchEvent(new Event("input",{bubbles:true}));}if(originalState&&originalState.value){originalState.value="";originalState.dispatchEvent(new Event("change",{bubbles:true}));}selectedOnly.checked=false;for(const r of records())rowSelection.get(r).checked=false;render();});
  // Render after existing app replaces rows. Observe child changes only;
  // don't alter application permissions, handlers or backend state.
  let queued=false;

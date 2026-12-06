@@ -102,3 +102,71 @@ input[type="checkbox"]:disabled:checked,input[type="checkbox"]:disabled:indeterm
 @media(max-width:600px){#voice-studio .studio-buttons>button{max-width:100%;white-space:normal}}
 
 #studio-live-phone [hidden]{display:none!important}#live-phone-results p[data-ready="true"]{color:#166534}#live-phone-results p[data-ready="false"]{color:#92400e}#studio-live-phone .studio-buttons{align-items:center}#studio-live-phone button[data-test-state="working"]::before{content:"";width:14px;height:14px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:engage-live-spin .8s linear infinite}@keyframes engage-live-spin{to{transform:rotate(360deg)}}@media(prefers-reduced-motion:reduce){#studio-live-phone button[data-test-state="working"]::before{animation:none}}
+
+/* Shared workspace lists and inline setup. */
+/* Compact Connect-inspired UI; existing permissions and actions unchanged. */
+.engage-list-toolbar{display:grid;grid-template-columns:minmax(180px,2fr) minmax(130px,1fr) minmax(130px,1fr) auto;gap:12px;align-items:end;margin:14px 0 8px}
+.engage-list-toolbar .studio-field{margin:0;min-width:0}
+.engage-row-actions{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.engage-action-icon{display:inline-grid;place-items:center;width:34px;height:34px;border:1px solid var(--border);border-radius:7px;background:transparent;color:inherit;cursor:pointer}
+.engage-action-icon svg{width:18px;height:18px}
+.engage-action-icon:hover:not(:disabled){background:var(--cta);color:white;border-color:var(--cta)}
+.engage-action-icon:focus-visible{outline:2px solid var(--cta);outline-offset:2px}
+.engage-action-icon:disabled{opacity:.45;cursor:not-allowed}
+.engage-inline-step{border:1px solid var(--border);border-radius:9px;margin:12px 0;padding:0;overflow:visible}
+.engage-inline-step>summary{display:flex;align-items:center;gap:12px;padding:14px;cursor:pointer;font-weight:600;list-style:none}
+.engage-inline-step>summary::-webkit-details-marker{display:none}
+.engage-inline-step>summary:after{content:"›";margin-left:auto;font-size:20px}
+.engage-inline-step[open]>summary:after{transform:rotate(90deg)}
+.engage-step-marker{display:inline-grid;place-items:center;background:var(--cta);color:white;border-radius:50%;width:26px;height:26px;flex:none}
+.engage-inline-step-body{padding:0 14px 14px}
+.engage-inline-step-body>.workspace-summary{margin:0}
+@media(max-width:760px){.engage-list-toolbar{grid-template-columns:1fr 1fr}.engage-list-toolbar>:first-child{grid-column:1/-1}}
+
+.engage-step-original-heading{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.engage-call-stages{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}
+.engage-call-stages span{border:1px solid var(--border);border-radius:7px;padding:7px 10px;font-size:.88rem}
+
+/* Match the compact Connect workspace palette; retain semantic status colors. */
+:root{--navy:#000B20;--pink:#F2115C;--cta:#C20D49;--hover:#A90B40;--soft:#FDE7EF;--bg:#f7f8fa;--border:#e1e6ed;--muted:#526178}
+.workspace-sidebar{background:var(--navy);color:#eef2f8}
+.workspace-nav-item.current{background:var(--cta);color:white}
+.workspace-nav a:hover:not(.current){background:#17263f;color:white}
+.directory-open:not(:disabled):hover{background:var(--hover);border-color:var(--hover)}
+.studio-reset:not(:disabled):hover{background:var(--soft);border-color:var(--cta);color:var(--cta)}
+input[type=checkbox],input[type=radio],meter{accent-color:var(--cta)}
+input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid var(--pink);outline-offset:2px}
+.engage-inline-step{background:white}
+.engage-inline-step[open]>summary{color:var(--cta)}
+.engage-step-marker{background:white;color:var(--muted);border:1.5px solid #d2dae6}
+.engage-inline-step[open]>summary .engage-step-marker{background:var(--soft);color:var(--cta);border-color:var(--cta)}
+.engage-call-stages span{background:white;color:var(--muted)}
+/* Same intentional soft-blue View action used by Connect; not a brand accent. */
+.engage-row-actions .engage-action-icon{background:#edf4ff;color:#2458b5;border-color:#cbdcf9}
+.engage-row-actions .engage-action-icon:hover:not(:disabled){background:#2458b5;color:white;border-color:#2458b5}
+.engage-row-actions .engage-action-icon:focus-visible{outline-color:#2458b5}
+.engage-progress{background:#f7cbd9}
+.engage-progress:after{background:var(--cta)}
+.engage-progress-label{color:var(--cta);border-color:#f0cedb}
+@media(min-width:761px){.workspace-sidebar{padding:18px 12px}.workspace-nav{gap:3px}.workspace-nav-item{padding:7px 10px;font-size:12px;border-radius:6px;min-height:34px}}
+
+.engage-local-list-tools{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin:12px 0}
+.engage-local-list-tools>input[type=search],.engage-local-list-tools>select{font:inherit;min-height:36px;max-width:100%;border:1px solid var(--border);border-radius:7px;background:white;padding:7px 10px;color:var(--navy)}
+.engage-selected-filter,.engage-list-options label{display:flex;align-items:center;gap:7px;font-size:13px}
+.engage-list-settings{position:relative}
+.engage-list-settings>summary{cursor:pointer;border:1px solid var(--border);border-radius:7px;background:white;padding:7px 10px;font-size:13px}
+.engage-list-options{position:absolute;z-index:5;right:0;top:calc(100% + 4px);min-width:195px;background:white;border:1px solid var(--border);border-radius:8px;padding:12px;box-shadow:0 5px 15px #000b2015;display:grid;gap:8px}
+.engage-local-list-tools>.studio-help{margin:0 0 0 auto}
+.provider-table[data-connect-list] tr[hidden],.provider-table[data-connect-list] td[hidden],.provider-table[data-connect-list] th[hidden]{display:none!important}
+.provider-table[data-connect-list] th:first-child,.engage-select-cell{width:36px;text-align:center}
+.engage-action-cell{white-space:normal}
+.engage-list-action{display:inline-flex;align-items:center;justify-content:center;gap:6px;margin:2px;padding:7px 10px;min-height:34px}
+.engage-list-action svg{width:17px;height:17px;flex:none;pointer-events:none}
+.engage-list-action.engage-icon-only{width:34px;height:34px;min-width:34px;padding:0;font-size:0;border:1px solid #d7e0ec;border-radius:8px;background:white;color:#526178;vertical-align:middle}
+.engage-list-action[data-connect-icon=view]{background:#edf4ff;color:#2458b5;border-color:#cbdcf9}
+.engage-list-action[data-connect-icon=delete]{background:white;color:#b42318;border-color:#f1d0cc}
+.engage-list-action[data-connect-icon=delete]:hover:not(:disabled){background:#fff1ef;color:#941c14}
+.engage-list-action[data-connect-icon=view]:hover:not(:disabled){background:#2458b5;color:white}
+.engage-list-action:disabled{opacity:.45}
+
+.engage-record-name{border:0;background:transparent;color:var(--navy);font:inherit;font-weight:650;padding:0;text-align:left;cursor:pointer;overflow-wrap:anywhere}.engage-record-name:hover:not(:disabled){color:var(--cta);text-decoration:underline}.engage-record-name:disabled{cursor:not-allowed;opacity:.65}
