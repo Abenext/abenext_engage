@@ -41,13 +41,13 @@
   form.addEventListener("submit",async e=>{
     e.preventDefault();if(busy||!csrf||!form.reportValidity())return;
     const params=Object.fromEntries(Object.entries({currency:"cost-currency",voice_minutes:"cost-minutes",voice_rate:"cost-voice-rate",input_tokens:"cost-input",input_rate:"cost-input-rate",output_tokens:"cost-output",output_rate:"cost-output-rate"}).map(([key,el])=>[key,id(el).value]));
-    busy=true;button.disabled=true;id("cost-results").replaceChildren();id("cost-status").textContent="Calculating scenario…";
+    busy=true;button.disabled=true;button.setAttribute("aria-busy","true");id("cost-results").replaceChildren();id("cost-status").textContent="Calculating scenario…";
     try{
       const result=await api("cost_scenario",params,true);
       for(const [label,key] of [["Voice estimate","voice_estimate"],["Input estimate","input_estimate"],["Output estimate","output_estimate"],["Total estimate","total_estimate"]])metric(id("cost-results"),label,result.currency+" "+result[key]);
       id("cost-status").textContent="Illustrative only · no charge or invoice created";
     }catch(_){id("cost-status").textContent="Calculation unavailable. Check nonnegative quantities and rates.";}
-    finally{busy=false;button.disabled=!csrf;}
+    finally{button.removeAttribute("aria-busy");busy=false;button.disabled=!csrf;}
   });
   form.addEventListener("input",()=>{if(!busy){id("cost-results").replaceChildren();id("cost-status").textContent="Calculate again for updated inputs.";}});
 })();

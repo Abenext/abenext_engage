@@ -36,7 +36,7 @@ id("ai-chat-source").addEventListener("change",()=>{if(!busy){newSession();conse
 form.addEventListener("change",sync);
 form.addEventListener("submit",async e=>{
  e.preventDefault();if(button.disabled||!form.reportValidity())return;
- const a=selected();busy=true;if(!a)ready=false;sync();id("ai-chat-status").textContent="Running one authorized AI request…";
+ const a=selected();busy=true;button.setAttribute("aria-busy","true");if(!a)ready=false;sync();id("ai-chat-status").textContent="Running one authorized AI request…";
  const answer=id("ai-chat-answer");answer.hidden=true;answer.textContent="";
  const payload={session_label:session.value,source_id:id("ai-chat-source").value,language:language.value,question:id("ai-chat-question").value,confirmation:a?"AUTHORIZE_SELECTED_AGENT_CHAT":"AUTHORIZED_FICTIONAL_AI_CHAT"};
  try{
@@ -45,6 +45,6 @@ form.addEventListener("submit",async e=>{
    const exchange=result.exchange;answer.textContent=exchange.answer;answer.hidden=false;finished=exchange.turn_number>=3;
    id("ai-chat-status").textContent="Turn "+exchange.turn_number+" / 3 · "+exchange.source_title+" · AI answer unverified. "+(a?(finished?"Start a new conversation.":"Site cooldown applies before the next authorized turn."):"Copy this conversation label to continue after operator rearms and page reloads.");
  }catch(_){id("ai-chat-status").textContent="Result not confirmed. Check history and charges before retrying.";}
- finally{busy=false;consent.checked=false;sync();}
+ finally{button.removeAttribute("aria-busy");busy=false;consent.checked=false;sync();}
 });
 })();

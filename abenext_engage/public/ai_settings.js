@@ -94,9 +94,9 @@
   authorize.addEventListener("change",sync);
   async function clear(g){
     if((g?remove:pr).disabled||!window.confirm("Remove the stored account configuration?"))return;
-    busy=true;busyStep=2;failedStep=0;sync();
+    busy=true;(g?remove:pr).setAttribute("aria-busy","true");busyStep=2;failedStep=0;sync();
     try{await api("clear",g?{confirmation:"REMOVE_GEMINI_KEY"}:{provider:fields.ai_provider.value,confirmation:"REMOVE_AI_PROFILE"},g?"gemini_setup":"ai_profile_api");fill(await api("get_settings"));key.value="";status.textContent=notify("Account configuration removed.","success");}
-    catch(_){failedStep=2;status.textContent=notify("Removal not confirmed. Reload to check.");}finally{busy=false;busyStep=0;sync();}
+    catch(_){failedStep=2;status.textContent=notify("Removal not confirmed. Reload to check.");}finally{(g?remove:pr).removeAttribute("aria-busy");busy=false;busyStep=0;sync();}
   }
   remove.addEventListener("click",()=>clear(true));pr.addEventListener("click",()=>clear(false));
   form.addEventListener("submit",async e=>{
@@ -108,7 +108,7 @@
     if(newKey&&!geminiEnabled){status.textContent=notify("Authorize secure API key storage before saving.");return;}
     if(changed&&(!p.enabled||!pc.checked||!window.isSecureContext)){status.textContent=notify("Authorize secure account storage before saving.");return;}
     if(changed&&(!pm.value.trim()||(p.endpoint_needed&&!pe.value.trim())||(p.key_needed&&!p.key_stored&&!pk.value.trim()))){status.textContent=notify("Enter required account model, endpoint and API key.");return;}
-    busy=true;busyStep=2;failedStep=0;authorize.checked=false;sync();status.textContent="Saving…";
+    busy=true;id("ai-save").setAttribute("aria-busy","true");busyStep=2;failedStep=0;authorize.checked=false;sync();status.textContent="Saving…";
     let metadataSaved=false;
     try{
       await api("save_settings",{values:payload});metadataSaved=true;
@@ -121,13 +121,13 @@
       else {id("ai-step-3").open=true;}
       notify(status.textContent,outcome&&outcome.saved!==true?"error":g&&!geminiCredential.configured?"warning":"success",outcome&&outcome.saved!==true?"Configuration incomplete":g&&!geminiCredential.configured?"API Key Required":"Configuration Saved");
     }catch(_){failedStep=2;ready=false;status.textContent=metadataSaved?"Provider settings saved; account save not confirmed. Reload to check.":"Save not confirmed. Reload and check saved configuration.";notify(status.textContent);}
-    finally{key.value="";consent.checked=false;pk.value="";pc.checked=false;busy=false;busyStep=0;sync();}
+    finally{id("ai-save").removeAttribute("aria-busy");key.value="";consent.checked=false;pk.value="";pc.checked=false;busy=false;busyStep=0;sync();}
   });
   test.addEventListener("click",async()=>{
-    if(test.disabled)return;busy=true;busyStep=3;failedStep=0;sync();id("ai-result").textContent="Checking account access…";
+    if(test.disabled)return;busy=true;test.setAttribute("aria-busy","true");busyStep=3;failedStep=0;sync();id("ai-result").textContent="Checking account access…";
     try{const result=isGemini()?await api("verify",{confirmation:"AUTHORIZE_GEMINI_MODEL_READ"},"gemini_setup"):await api("verify",{provider:fields.ai_provider.value,confirmation:"AUTHORIZE_AI_PROFILE_READ"},"ai_profile_api");id("ai-result").textContent=result.state+" · "+result.reason;notify(id("ai-result").textContent,result.verified===true?"success":"error",result.verified===true?"Connection Verified":"Connection Failed");if(result.verified===true)id("ai-result").classList.add("engage-verified");else {failedStep=3;id("ai-result").classList.remove("engage-verified");}
       const refreshed=await api("get_settings");fill(refreshed);}
     catch(_){failedStep=3;id("ai-result").textContent=notify("Account check not confirmed.");}
-    finally{busy=false;busyStep=0;authorize.checked=false;sync();}
+    finally{test.removeAttribute("aria-busy");busy=false;busyStep=0;authorize.checked=false;sync();}
   });
 })();

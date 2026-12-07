@@ -372,3 +372,28 @@ body.engage-workspace .engage-provider-detail #provider-form [hidden]{display:no
 body.engage-workspace .engage-provider-detail .studio-field :is(input,select){min-width:0}
 @media(max-width:1000px){body.engage-workspace .engage-provider-detail #provider-form,body.engage-workspace .engage-provider-detail #connection-sip{grid-template-columns:repeat(2,minmax(0,1fr))}body.engage-workspace .engage-provider-detail #provider-form>#connection-api{grid-column:1/-1}}
 @media(max-width:650px){body.engage-workspace .engage-provider-detail #provider-form,body.engage-workspace .engage-provider-detail #connection-sip{grid-template-columns:minmax(0,1fr)}}
+
+/* Shared record editors: same field rhythm and action row throughout Engage. */
+body.engage-workspace dialog.provider-dialog:has(:is(#e2-form,#e3-form,#e4-form,#e5-form)){width:min(900px,calc(100% - 28px));border-radius:7px}
+body.engage-workspace :is(#e2-form,#e3-form,#e4-form,#e5-form,#e6-form,#exec-form,#cost-form,#channel-form,#ai-chat-form,#e4-chat-form){grid-template-columns:repeat(auto-fill,minmax(min(100%,max(180px,calc((100% - 24px)/3))),1fr));gap:12px;align-items:start}
+body.engage-workspace :is(#e4-form,#e5-form)>.voice-region-grid,body.engage-workspace #e3-form>#e3-retry-wrap:not([hidden]){display:contents}
+body.engage-workspace :is(#e4-form,#e5-form)>.voice-region-grid>.studio-field,body.engage-workspace #e3-retry-wrap>.studio-field{grid-column:auto;margin:0;min-width:0}
+body.engage-workspace #channel-external:not([hidden]){display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,max(180px,calc((100% - 24px)/3))),1fr));gap:12px}
+body.engage-workspace #channel-external>.studio-field{margin:0;min-width:0}
+body.engage-workspace #channel-external>p{grid-column:1/-1;margin:0}
+body.engage-workspace .studio form[id]>button,body.engage-workspace .provider-dialog form[id]>button{justify-self:start;max-width:100%}
+body.engage-workspace .provider-dialog .engage-record-actions{display:flex;justify-content:flex-end;align-items:center;flex-wrap:wrap;gap:8px;background:#fafbfc;border-top:1px solid #e3e5e7;border-bottom:0}
+body.engage-workspace .provider-dialog .engage-record-actions form{margin:0}
+body.engage-workspace .provider-dialog .provider-close{width:34px;height:34px;display:grid;place-items:center;border:1px solid #e3e5e7;border-radius:6px;background:#f5f7f8;color:#344054;line-height:1}
+body.engage-workspace .provider-dialog .provider-close:hover{background:#e6e9ec}
+body.engage-workspace button[aria-busy="true"]:not([data-test-state]){cursor:progress;opacity:1}
+body.engage-workspace button[aria-busy="true"]:not([data-test-state])::before{content:"";display:inline-block;flex:none;width:13px;height:13px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:engage-live-spin .8s linear infinite}
+body.engage-workspace :is(.studio-save,.directory-open)[aria-busy="true"]:not([data-test-state]){background:#c30b49;border-color:#c30b49;color:white}
+body.engage-workspace button[data-test-state="working"]{cursor:progress}
+body.engage-workspace .studio-buttons{align-items:center}
+body.engage-workspace .studio-buttons>button{flex:0 0 auto;max-width:100%}
+body.engage-workspace :is(.studio-field,.engage-field-grid,.studio-form,.studio-preview){min-width:0}
+body.engage-workspace .studio-field textarea{resize:vertical}
+body.engage-workspace .studio-help{overflow-wrap:anywhere}
+@media(max-width:650px){body.engage-workspace :is(#e2-form,#e3-form,#e4-form,#e5-form,#e6-form,#exec-form,#cost-form,#channel-form,#ai-chat-form,#e4-chat-form),body.engage-workspace #channel-external:not([hidden]){grid-template-columns:minmax(0,1fr)}}
+@media(prefers-reduced-motion:reduce){body.engage-workspace button[aria-busy="true"]:not([data-test-state])::before{animation:none}}

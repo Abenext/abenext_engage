@@ -57,7 +57,20 @@ function group(title,definitions){
  items.forEach(({panel})=>observer.observe(panel,{attributes:true,attributeFilter:["hidden","data-process-state"]}));
  visible();
 }
+// Keep the existing submit and native dialog-cancel behavior, but put the
+// record actions together like Connect. The form attribute preserves validation.
+function alignRecordActions(){
+ for(const prefix of ["e2","e3","e4","e5"]){
+   const form=id(prefix+"-form"),save=id(prefix+"-save"),dialog=id(prefix+"-dialog");
+   const footer=dialog?.querySelector(".provider-dialog-footer"),cancel=footer?.querySelector('form[method="dialog"] button');
+   if(!form||!save||!footer||!cancel||save.form!==form)continue;
+   const oldParent=save.parentElement;
+   save.setAttribute("form",form.id);footer.classList.add("engage-record-actions");footer.prepend(save);cancel.textContent="Cancel";
+   if(oldParent?.classList.contains("studio-buttons")&&!oldParent.children.length)oldParent.hidden=true;
+ }
+}
 function init(){
+ alignRecordActions();
  for(const root of document.querySelectorAll(".engage-process"))bindAccordion(root);
  group("Voice testing & preview",[["studio-local-mic","Check microphone and speaker locally."],["studio-common-test","Verify saved agent voice playback."],["studio-turn","Test a consent-based AI conversation."],["studio-gui-check","Check local installation and browser controls."],["studio-speech-lab","Review speech and audio testing tools."]]);
  group("Messaging & AI connection",[["chat-channels","Configure and test supported messaging channels."],["ai-chat-test","Verify the selected AI chat connection."]]);
