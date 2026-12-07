@@ -57,6 +57,12 @@
     pk.placeholder=p?.key_stored?"Stored — enter only to replace":"Enter API key if required";
     [pk,pe,pm,pv,pc,pr].forEach(el=>el.disabled=blocked||!p?.enabled||!window.isSecureContext);
     pr.disabled=pr.disabled||!p?.configured;
+    const actions=id("ai-account-actions"),target=g?id("gemini-key-section"):p?id("ai-profile-section"):id("ai-step-2").querySelector(".engage-process-body");
+    if(actions.parentElement!==target){
+      if(g||p)target.append(actions);else target.insertBefore(actions,status);
+    }
+    remove.hidden=!g;remove.style.display=g?"":"none";
+    pr.hidden=g||!p;pr.style.display=g||!p?"none":"";
     id("ai-save").disabled=blocked;
     const unchanged=JSON.stringify(values())===JSON.stringify(saved);
     const canVerify=g?geminiEnabled&&geminiCredential.configured===true&&!key.value:!!(p?.enabled&&p.configured&&p.can_verify&&!dirty(p));
