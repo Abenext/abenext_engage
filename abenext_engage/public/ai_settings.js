@@ -5,7 +5,7 @@
   const fields={ai_provider:id("ai-provider"),realtime_model:id("ai-model"),voice:id("ai-voice")};
   const csrf=document.querySelector('meta[name="engage-csrf"]')?.content;
   const status=id("ai-status"),test=id("ai-test"),authorize=id("ai-authorize");
-  const notify=(text,kind="error",title=null)=>{if(window.EngageNotice?.report)window.EngageNotice.report(text,kind,title);else window.alert(text);return text;};
+  const notify=(text,kind="error",title=null)=>{if(window.EngageNotice?.report)window.EngageNotice.report(text,kind,title);else console.warn(text);return text;};
   const key=id("gemini-key"),consent=id("gemini-consent"),remove=id("gemini-remove");
   const pk=id("ai-profile-key"),pe=id("ai-profile-endpoint"),pm=id("ai-profile-model"),pv=id("ai-profile-voice"),pc=id("ai-profile-consent"),pr=id("ai-profile-remove");
   let busyStep=0, failedStep=0; let ready=false,busy=false,saved=null,providers=[],profiles={},geminiEnabled=false,geminiCredential={};
@@ -93,7 +93,7 @@
   [key,pk,pe,pm,pv].forEach(el=>el.addEventListener("input",()=>{authorize.checked=false;sync();}));
   authorize.addEventListener("change",sync);
   async function clear(g){
-    if((g?remove:pr).disabled||!window.confirm("Remove the stored account configuration?"))return;
+    if((g?remove:pr).disabled||!await window.EngageNotice.confirm("Remove the stored account configuration?"))return;
     busy=true;(g?remove:pr).setAttribute("aria-busy","true");busyStep=2;failedStep=0;sync();
     try{await api("clear",g?{confirmation:"REMOVE_GEMINI_KEY"}:{provider:fields.ai_provider.value,confirmation:"REMOVE_AI_PROFILE"},g?"gemini_setup":"ai_profile_api");fill(await api("get_settings"));key.value="";status.textContent=notify("Account configuration removed.","success");}
     catch(_){failedStep=2;status.textContent=notify("Removal not confirmed. Reload to check.");}finally{(g?remove:pr).removeAttribute("aria-busy");busy=false;busyStep=0;sync();}
