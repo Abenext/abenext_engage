@@ -181,7 +181,7 @@
   }
   async function deleteProvider(row) {
     if(busy||testing||!loaded||!csrf||row.status!=="Draft")return;
-    if(!window.confirm("Delete provider connection "+row.connection_name+"? This cannot be undone."))return;
+    if(!await window.EngageNotice.confirm("Delete provider connection "+row.connection_name+"? This cannot be undone."))return;
     busy=true;render();updateFields();
     const feedback=id("provider-delete-feedback");
     feedback.textContent="Deleting connection…";
