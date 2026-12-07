@@ -12,8 +12,8 @@
     result.dataset.kind=kind;
     result.textContent=message;
     if(reveal&&message&&dialog.open){
-      // Use the existing live region as a viewport toast; never scroll the form.
-      Object.assign(result.style,{position:"fixed",top:"20px",right:"20px",left:"auto",bottom:"auto",zIndex:"10000",width:"min(440px, calc(100vw - 40px))",margin:"0",boxSizing:"border-box",boxShadow:"0 8px 28px rgba(15,23,42,.18)"});
+      const actions=verify.closest(".studio-buttons");
+      if(actions)actions.after(result);
       if(kind==="success")feedbackTimer=window.setTimeout(()=>{result.textContent="";},6500);
     }
   }
