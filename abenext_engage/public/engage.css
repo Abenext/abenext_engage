@@ -353,3 +353,22 @@ body.engage-workspace .engage-provider-detail .directory-dialog-panel:not([hidde
 body.engage-workspace .engage-provider-detail #provider-save-actions{border-top:1px solid #e3e5e7;padding-top:12px;margin:10px 0}
 body.engage-workspace .engage-provider-detail #provider-setup-status:empty{display:none}
 @media(max-width:650px){body.engage-workspace .engage-provider-detail #provider-new-section .directory-filter{grid-template-columns:minmax(0,1fr)}}
+
+/* Provider record: compact list toolbar and three aligned fields per row. */
+body.engage-workspace .engage-visually-hidden{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+body.engage-workspace #provider-list-view .provider-list-toolbar{margin:6px 0 10px}
+body.engage-workspace #provider-list-view #provider-list-status{margin:0}
+body.engage-workspace #provider-list-view .provider-compact-search{width:240px;max-width:100%}
+body.engage-workspace #provider-list-view .engage-local-list-tools{margin:8px 0 12px}
+body.engage-workspace .engage-provider-detail .provider-dialog-header{justify-content:flex-end}
+body.engage-workspace .engage-provider-detail #provider-new-section,body.engage-workspace .engage-provider-detail #provider-form{border:0;padding:0;margin:0}
+body.engage-workspace .engage-provider-detail #provider-form{grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;align-items:start}
+body.engage-workspace .engage-provider-detail #provider-form>#connection-api{grid-column:span 2}
+body.engage-workspace .engage-provider-detail #connection-sip{grid-column:1/-1;grid-template-columns:repeat(3,minmax(0,1fr));margin:0;gap:12px}
+body.engage-workspace .engage-provider-detail #connection-sip>.studio-field{margin:0}
+body.engage-workspace .engage-provider-detail #provider-form>.studio-help{margin:0}
+body.engage-workspace .engage-provider-detail #provider-form>.studio-buttons{margin:2px 0 0}
+body.engage-workspace .engage-provider-detail #provider-form [hidden]{display:none!important}
+body.engage-workspace .engage-provider-detail .studio-field :is(input,select){min-width:0}
+@media(max-width:1000px){body.engage-workspace .engage-provider-detail #provider-form,body.engage-workspace .engage-provider-detail #connection-sip{grid-template-columns:repeat(2,minmax(0,1fr))}body.engage-workspace .engage-provider-detail #provider-form>#connection-api{grid-column:1/-1}}
+@media(max-width:650px){body.engage-workspace .engage-provider-detail #provider-form,body.engage-workspace .engage-provider-detail #connection-sip{grid-template-columns:minmax(0,1fr)}}

@@ -6,7 +6,7 @@ const form=id("common-account-form"),status=id("common-account-status"),feedback
 let generation=0,row=null,active=false,enabled=false,stored=false,busy=false,remote=false;
 const labels={"Telnyx":["Connection ID","API Key"],"Vonage":["API Key","API Secret"],"Plivo":["Auth ID","Auth Token"],"Bandwidth":["Account ID","Access Token"],"SignalWire":["Project ID","API Token"],"Infobip":["Account / Application ID","API Key"],"Voxtelesys":["Account / Application ID","API Key"],"Sinch":["Application Key","Application Secret"],"Bird (MessageBird)":["Workspace / Application ID","Access Key"],"Azure Communication Services":["Resource / Application ID","Access Key"],"Amazon Connect":["Instance / Account ID","Access Key Secret"]};
 function sync(){form.hidden=!active;Array.from(form.elements).forEach(el=>el.disabled=!enabled||busy);verify.disabled=!enabled||busy||!row||!stored;clear.disabled=verify.disabled;}
-function show(data){stored=data.stored===true;remote=data.can_verify===true;verify.textContent=remote?"Verify Connection":"Check Saved Configuration";status.textContent=data.state||"Saved configuration status unavailable";sync();}
+function show(data){panel.dataset.processState="pending";stored=data.stored===true;remote=data.can_verify===true;verify.textContent=remote?"Verify Connection":"Check Saved Configuration";status.textContent=data.state||"Saved configuration status unavailable";sync();}
 async function api(method,data={},post=false){
  let url="/api/method/abenext_engage.common_account_api."+method;
  const opts={credentials:"same-origin",cache:"no-store",headers:{"Accept":"application/json"}};
@@ -15,7 +15,7 @@ async function api(method,data={},post=false){
  const r=await fetch(url,opts),p=await r.json();if(!r.ok||p.exc||p.exception||!("message" in p))throw Error("Unavailable");return p.message;
 }
 dialog.addEventListener("engage-provider-open",async e=>{
- const g=++generation,d=e.detail||{};row=d.row||null;active=!(d.provider==="Twilio"&&d.connectionType==="Voice API")&&!!d.connectionType;enabled=false;stored=false;remote=false;verify.textContent="Check Saved Configuration";panel.hidden=!active;form.reset();feedback.textContent="";
+ const g=++generation,d=e.detail||{};panel.dataset.processState="pending";row=d.row||null;active=!(d.provider==="Twilio"&&d.connectionType==="Voice API")&&!!d.connectionType;enabled=false;stored=false;remote=false;verify.textContent="Check Saved Configuration";panel.hidden=!active;form.reset();feedback.textContent="";
  id("common-account-title").textContent=(d.provider||"Voice Provider")+" Account Configuration";
  const sip=["SIP Trunk","Existing PBX"].includes(d.connectionType),fields=sip?["SIP Username / Extension","SIP Password"]:labels[d.provider]||["Account / Application ID","API Key / Token"];
  id("common-extra-label").textContent=!sip&&["Vonage","Bandwidth"].includes(d.provider)?"Voice Application ID (required for verification)":"Additional credential (optional)";
@@ -51,18 +51,20 @@ async function check(remove){
  if(busy||!enabled||!row||!stored)return;
  if(remove&&!window.confirm("Remove stored credentials for this connection?"))return;
  if(!remove&&remote&&!window.confirm("Authorize a read-only provider connection check? No call will be placed."))return;
- const g=generation;busy=true;sync();
+ const g=generation;busy=true;panel.dataset.processState="running";sync();
  try{
    if(!remove&&remote){
      const d=await api("verify",{name:row.name,confirmation:"AUTHORIZE_COMMON_PROVIDER_READ"},true);
-     if(g===generation)feedback.textContent=(d.verified?"Connection check passed: ":"Not verified: ")+(d.reason||"No result");
+     if(g===generation){panel.dataset.processState=d.verified===true?"done":"error";feedback.textContent=(d.verified?"Connection check passed: ":"Not verified: ")+(d.reason||"No result");}
    }else{
      const d=remove?await api("clear",{name:row.name,confirmation:"REMOVE_COMMON_ACCOUNT_STORAGE"},true):await api("status",{name:row.name});
      if(g===generation){show(d);feedback.textContent=remove?"Credential removal confirmed.":"Local encrypted storage checked. Remote adapter not available or credentials need replacement.";}
    }
- }catch(_){if(g===generation)feedback.textContent="Request not confirmed; reopen connection.";}
- finally{busy=false;sync();}
+ }catch(_){if(g===generation){panel.dataset.processState="error";feedback.textContent="Request not confirmed; reopen connection.";}}
+ finally{if(panel.dataset.processState==="running")panel.dataset.processState="pending";busy=false;sync();}
 }
+form.addEventListener("input",()=>{panel.dataset.processState="pending";});
+form.addEventListener("change",()=>{panel.dataset.processState="pending";});
 verify.addEventListener("click",()=>check(false));clear.addEventListener("click",()=>check(true));
 dialog.addEventListener("cancel",e=>{if(busy)e.preventDefault();});
 dialog.addEventListener("submit",e=>{if(busy&&e.target.getAttribute("method")==="dialog")e.preventDefault();});

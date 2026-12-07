@@ -28,6 +28,7 @@
   }
   function show(data){
     configured=data.configured===true;
+    panel.dataset.processState=data.unavailable?"error":"pending";
     summary.textContent=data.unavailable?"Saved status unavailable":configured?"Account SID: "+data.account_sid+" · Auth Token: Stored · Calling Number: "+data.calling_number:"Account SID: Pending · Auth Token: Pending · Calling Number: Pending";
     id("twilio-sid").placeholder=configured?data.account_sid:"Enter Account SID";
     id("twilio-token").placeholder=configured?"Stored — enter only to replace":"Enter Auth Token";
@@ -35,7 +36,7 @@
     status.textContent=data.unavailable?(data.reason||"Credential storage unavailable; review server configuration."):configured?"Credentials stored · Account access unverified":"Credentials not configured";
   }
   dialog.addEventListener("engage-provider-open",async e=>{
-    const g=++generation,detail=e.detail||{};row=detail.row||null;enabled=false;configured=false;
+    const g=++generation,detail=e.detail||{};row=detail.row||null;enabled=false;configured=false;panel.dataset.processState="pending";
     if(!detail.preserveInputs)form.reset();
     summary.textContent="";feedback("");
     panel.hidden=!(detail.provider==="Twilio"&&detail.connectionType==="Voice API");
@@ -57,14 +58,15 @@
   });
   dialog.addEventListener("cancel",e=>{if(busy)e.preventDefault();});
   dialog.addEventListener("close",()=>{generation++;form.reset();enabled=false;configured=false;panel.hidden=true;row=null;sync();});
-  form.addEventListener("change",sync);
+  form.addEventListener("change",()=>{panel.dataset.processState="pending";sync();});
+  form.addEventListener("input",()=>{panel.dataset.processState="pending";});
   dialog.addEventListener("submit",e=>{if(busy&&e.target.getAttribute("method")==="dialog")e.preventDefault();});
   async function mutate(method,data,after){
     if(busy||!enabled||!row||!csrf)return;
-    const g=generation;busy=true;sync();feedback(method==="configure"?"Saving account configuration…":"Processing…","info",true);
+    const g=generation;busy=true;panel.dataset.processState="running";sync();feedback(method==="configure"?"Saving account configuration…":"Processing…","info",true);
     try{const response=await api(method,{name:row.name,...data},true);if(g===generation)after(response);}
-    catch(error){if(g===generation){const code=Number.isInteger(error.httpStatus)?" (HTTP "+error.httpStatus+")":"";try{const current=await api("status",{name:row.name});if(g===generation)show(current);}catch(_){if(g===generation){configured=false;status.textContent="Saved status unavailable";summary.textContent="";}}if(g===generation)feedback("Request not confirmed"+code+". Check the saved status before retrying.","error",true);}}
-    finally{busy=false;if(g===generation)form.reset();sync();}
+    catch(error){if(g===generation){const code=Number.isInteger(error.httpStatus)?" (HTTP "+error.httpStatus+")":"";try{const current=await api("status",{name:row.name});if(g===generation)show(current);}catch(_){if(g===generation){configured=false;status.textContent="Saved status unavailable";summary.textContent="";}}if(g===generation){panel.dataset.processState="error";feedback("Request not confirmed"+code+". Check the saved status before retrying.","error",true);}}}
+    finally{if(panel.dataset.processState==="running")panel.dataset.processState="pending";busy=false;if(g===generation)form.reset();sync();}
   }
   // One action, two existing protected APIs; no cross-store atomicity claim.
   dialog.addEventListener("engage-account-save-plan",e=>{
@@ -120,6 +122,6 @@
     };
   });
   form.addEventListener("submit",e=>{e.preventDefault();if(!busy&&!id("connection-save").disabled)id("provider-form").requestSubmit(id("connection-save"));});
-  verify.addEventListener("click",()=>{if(!verify.disabled&&window.confirm("Authorize a read-only Twilio account request? No call will be placed."))mutate("verify",{confirmation:"AUTHORIZED_PROVIDER_ACCOUNT_READ"},data=>{feedback(data.state+" · "+data.reason,data.state==="Account access verified"?"success":"error",true);});});
+  verify.addEventListener("click",()=>{if(!verify.disabled&&window.confirm("Authorize a read-only Twilio account request? No call will be placed."))mutate("verify",{confirmation:"AUTHORIZED_PROVIDER_ACCOUNT_READ"},data=>{panel.dataset.processState=data.state==="Account access verified"?"done":"error";feedback(data.state+" · "+data.reason,data.state==="Account access verified"?"success":"error",true);});});
   clear.addEventListener("click",()=>{if(!clear.disabled&&window.confirm("Remove the stored Twilio credentials?"))mutate("clear",{confirmation:"REMOVE_TWILIO_ACCOUNT_CONFIGURATION"},data=>{show(data);feedback(data.configured===false?"Credentials removed.":"Credential removal not confirmed.",data.configured===false?"success":"error",true);});});
 })();

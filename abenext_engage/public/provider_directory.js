@@ -15,12 +15,12 @@
   const fields = {connection_name:id("connection-name"),voice_country:id("connection-country"),custom_country:id("connection-custom-country"),voice_provider:id("connection-provider"),custom_provider:id("connection-custom-provider"),connection_type:id("connection-type"),sip_host:id("connection-host"),sip_port:id("connection-port"),sip_transport:id("connection-transport"),api_base_url:id("connection-api-url")};
   const countries = {PK:"Pakistan",GB:"United Kingdom",US:"United States"};
   let rows = [], loaded = false, busy = false, editing = null, selectedName = "", truncated = false;
-  let credentialReady=false, credentialRequest=0, testing=false, detailsAccepted=false;
+  let credentialReady=false, credentialRequest=0, testing=false;
   const choicePanel=id("provider-new-section");
   function mark(panel,state){panel.dataset.processState=state;}
   function showStep(panel){const step=panel?.closest(".engage-process-step");if(step){step.hidden=false;step.open=true;}}
   function accountPanel(){return [id("twilio-account-panel"),id("common-account-panel"),id("connection-credential-panel")].find(panel=>!panel.hidden);}
-  function invalidateDetails(){detailsAccepted=false;if(selectedName&&selectedName!=="Skype")mark(form,"current");}
+  function invalidateDetails(){if(selectedName&&selectedName!=="Skype"){mark(form,"current");mark(id("twilio-account-panel"),"pending");mark(id("common-account-panel"),"pending");mark(id("connection-credential-panel"),"pending");}}
   mark(choicePanel,"current");mark(form,"pending");
   const testButton=id("connection-test"), authorize=id("connection-authorize");
   function updateFields() {
@@ -64,7 +64,6 @@
     dialog.scrollTop = 0;
     editing = row;
     selectedName = name;
-    detailsAccepted=Boolean(row);
     mark(choicePanel,"done");mark(form,row?"done":"current");
     form.reset();
     form.hidden = name === "Skype";
@@ -106,7 +105,7 @@
   }
   async function loadCredentialStatus(){
     const request=++credentialRequest;
-    credentialReady=false;authorize.checked=false;
+    credentialReady=false;authorize.checked=false;mark(id("connection-credential-panel"),"pending");
     id("connection-test-result").textContent="";
     id("connection-authorize-wrap").hidden=true;
     const supported=selectedName==="Twilio"&&fields.connection_type.value==="Voice API";
@@ -135,11 +134,11 @@
   authorize.addEventListener("change",updateFields);
   testButton.addEventListener("click",async()=>{
     if(testButton.disabled)return;
-    testing=true;updateFields();id("connection-test-result").textContent="Checking account access…";
+    testing=true;mark(id("connection-credential-panel"),"running");updateFields();id("connection-test-result").textContent="Checking account access…";
     try{
       const result=await testApi("test_connection",{name:editing.name,confirmation:"AUTHORIZED_PROVIDER_ACCOUNT_READ"},true);
-      id("connection-test-result").textContent=result.state+" · "+result.reason;
-    }catch(_){id("connection-test-result").textContent="Account check not confirmed. No call was requested.";}
+      id("connection-test-result").textContent=result.state+" · "+result.reason;mark(id("connection-credential-panel"),result.verified===true?"done":"error");
+    }catch(_){mark(id("connection-credential-panel"),"error");id("connection-test-result").textContent="Account check not confirmed. No call was requested.";}
     finally{testing=false;authorize.checked=false;updateFields();}
   });
   dialog.addEventListener("close",()=>{credentialRequest++;credentialReady=false;authorize.checked=false;updateFields();});
@@ -199,14 +198,14 @@
   id("provider-refresh").addEventListener("click",async()=>{if(busy||testing)return;busy=true;render();updateFields();try{await refresh();id("provider-delete-feedback").textContent="Provider list refreshed.";}catch(_){loaded=false;id("provider-delete-feedback").textContent="Refresh unavailable. Check connection and try again.";}finally{busy=false;render();updateFields();}});
   id("provider-new").addEventListener("click",()=>navigate());
   id("provider-cancel-new").addEventListener("click",goBack);
-  function clearSelection(){selectedName="";editing=null;detailsAccepted=false;mark(choicePanel,"current");mark(form,"pending");form.reset();form.hidden=true;panels.forEach(panel=>panel.hidden=true);loadCredentialStatus();publishAccount();updateFields();}
+  function clearSelection(){selectedName="";editing=null;mark(choicePanel,"current");mark(form,"pending");form.reset();form.hidden=true;panels.forEach(panel=>panel.hidden=true);loadCredentialStatus();publishAccount();updateFields();}
   region.addEventListener("change",()=>{if(!setupPage||editing||busy||testing)return;clearSelection();filter();updateFields();});
   provider.addEventListener("change",()=>{if(!setupPage||editing||busy||testing)return;clearSelection();updateFields();});
   id("directory-open").addEventListener("click",()=>{if(setupPage&&!editing)openSetup(provider.value);});
   id("provider-list-search").addEventListener("input",render);
   form.addEventListener("input",invalidateDetails);
   form.addEventListener("change",invalidateDetails);
-  id("provider-details-next").addEventListener("click",()=>{if(!form.reportValidity())return;detailsAccepted=true;mark(form,editing?"done":"current");showStep(accountPanel());});
+  id("provider-details-next").addEventListener("click",()=>{if(!form.reportValidity())return;mark(form,"done");id("connection-message").textContent="Connection details checked. Save Configuration to store them.";showStep(accountPanel());});
   fields.voice_country.addEventListener("change",updateFields);
   fields.connection_type.addEventListener("change",()=>{updateFields();loadCredentialStatus();publishAccount();});
   dialog.addEventListener("cancel",e=>{if(busy||testing)e.preventDefault();});
@@ -230,7 +229,7 @@
     try {
       const result=await api("save_provider",payload);
       if(!result||!result.name)throw Error("Save unconfirmed");
-      editing=result;detailsAccepted=true;mark(form,"done");
+      editing=result;mark(form,"done");
       rows=[result,...rows.filter(item=>item.name!==result.name)].slice(0,100);
       id("provider-form-title").textContent="Edit connection";
       const keepOpen=true;
