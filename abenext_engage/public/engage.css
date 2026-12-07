@@ -196,32 +196,35 @@ input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px soli
 .studio-buttons{gap:8px;margin:10px 0}
 .studio-buttons button,.studio-save,.studio-reset,.directory-open{min-height:36px;border-radius:7px;font-size:13px}
 .studio-buttons button:disabled{cursor:not-allowed}
-.engage-process{border:1px solid #dce4ef;border-radius:7px;padding:16px 18px;margin:10px 0;background:white}
-.engage-process-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:14px}
-.engage-process-heading strong{font-size:15px;color:#142138}
+/* Shared connected timeline: Connect ShareFile / inline workflow presentation. */
+.engage-process{border:1px solid #e3e5e7;border-radius:7px;padding:16px;margin:10px 0;background:#fff}
+.engage-process-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 0 12px;padding:0 0 9px;border-bottom:1px solid #e3e5e7}
+.engage-process-heading strong{font-size:14px;color:#202124;font-weight:650}
 .engage-process-heading span{font-size:12px;color:#526178;font-weight:600}
-.engage-process-step{position:relative;padding:0 0 12px 32px;min-width:0;border:0;margin:0}
-.engage-process-step:not(#ai-step-3)::after{content:"";position:absolute;left:10px;top:27px;bottom:0;width:2px;background:#e3e8ef;pointer-events:none}
-.engage-process-step>summary{display:grid;grid-template-columns:minmax(0,1fr) auto 12px;align-items:center;gap:10px;position:relative;list-style:none;cursor:pointer;padding:8px 10px;border:1px solid #dce4ef;border-radius:7px;min-height:44px;background:#fff}
+.engage-process-step{position:relative;padding:0 0 8px 34px;min-width:0;border:0;margin:0}
+.engage-process-step:not(.engage-last-step)::after{content:"";position:absolute;left:10px;top:34px;bottom:-5px;width:2px;background:#dce3eb;pointer-events:none}
+.engage-process-step>summary{display:grid;grid-template-columns:minmax(0,1fr) auto 12px;align-items:center;gap:1px 10px;position:relative;list-style:none;cursor:pointer;padding:9px 10px;border:1px solid transparent;border-radius:6px;min-height:48px;background:transparent;box-shadow:none}
 .engage-process-step>summary::-webkit-details-marker{display:none}
 .engage-process-step>summary::marker{content:""}
-.engage-process-step>summary:hover{background:#f7f9fc}
-.engage-process-step[open]>summary{border-radius:7px 7px 0 0;background:#f5f7f8}
-.engage-process-marker{position:absolute;left:-33px;top:10px;width:22px;height:22px;display:grid;place-items:center;background:#fff;border:1.5px solid #d2dae6;border-radius:50%;font-size:11px;font-weight:650;color:#64748b;z-index:1}
-.engage-process-copy{display:grid;gap:3px;min-width:0}
-.engage-process-copy strong{font-size:13px;color:#263442;font-weight:650}
-.engage-process-copy small{font-size:12px;color:#64748b;font-weight:400}
+.engage-process-step>summary:hover{background:#f4f5f6}
+.engage-process-step>summary:focus-visible{outline:2px solid var(--cta);outline-offset:2px}
+.engage-process-step[open]>summary{background:#fff0f5;border-color:#f3dce5;border-radius:6px}
+.engage-process-marker{position:absolute;left:-35px;top:9px;width:22px;height:22px;display:grid;place-items:center;background:#fff;border:1.5px solid #d2dae6;border-radius:50%;font-size:11px;font-weight:650;color:#64748b;z-index:1}
+.engage-process-copy{display:grid;gap:4px;min-width:0}
+.engage-process-copy strong{font-size:13px;color:#263442;font-weight:650;line-height:1.4}
+.engage-process-copy small{font-size:12px;color:#64748b;font-weight:400;line-height:1.45}
 .engage-process-state{font-size:12px;font-weight:600;color:#64748b;text-align:right}
-.engage-process-arrow{font-size:19px;color:#64748b;line-height:1;transition:transform .15s}
+.engage-process-arrow{font-size:18px;color:#64748b;line-height:1;transition:transform .15s}
 .engage-process-step[open] .engage-process-arrow{transform:rotate(90deg)}
-.engage-process-body{border:1px solid #dce4ef;border-top:0;border-radius:0 0 7px 7px;padding:12px 14px;background:white}
-.engage-process-step[data-state=done] .engage-process-marker{background:#18834d;color:white;border-color:#18834d}
-.engage-process-step[data-state=done] .engage-process-state{color:#187447}
-.engage-process-step[data-state=current] .engage-process-marker{background:var(--soft);color:var(--cta);border-color:var(--cta)}
-.engage-process-step[data-state=current] .engage-process-state,.engage-process-step[data-state=running] .engage-process-state{color:var(--cta)}
-.engage-process-step[data-state=running] .engage-process-marker{border:2px solid #f0cedb;border-top-color:var(--cta);animation:engage-live-spin .8s linear infinite}
+.engage-process-body{box-sizing:border-box;min-width:0;margin:8px 0 5px;padding:14px;border:1px solid #e3e5e7;border-radius:7px;background:#fafbfc}
+.engage-process-step:not([open])>.engage-process-body{display:none!important}
+.engage-process-step[data-state=done] .engage-process-marker{background:#18834d;color:white;border-color:#18834d;font-size:14px}
+.engage-process-step[data-state=done] :is(.engage-process-copy strong,.engage-process-state){color:#187447}
+.engage-process-step[data-state=current] .engage-process-marker{background:#fce8f1;color:#b00d43;border-color:#c30b49}
+.engage-process-step[data-state=current] :is(.engage-process-copy strong,.engage-process-state),.engage-process-step[data-state=running] :is(.engage-process-copy strong,.engage-process-state){color:#b00d43}
+.engage-process-step[data-state=running] .engage-process-marker{border:2px solid #f0cedb;border-top-color:#c30b49;animation:engage-live-spin .8s linear infinite}
 .engage-process-step[data-state=error] .engage-process-marker{background:#b42318;color:white;border-color:#b42318}
-.engage-process-step[data-state=error] .engage-process-state{color:#b42318}
+.engage-process-step[data-state=error] :is(.engage-process-copy strong,.engage-process-state){color:#b42318}
 #ai-settings .engage-process-body .workspace-summary{margin:0;padding:0;border:0;box-shadow:none}
 #ai-settings .engage-process-body label:has(input[type=checkbox]){display:flex;align-items:flex-start;gap:7px;font-size:12px;margin:10px 0;line-height:1.5}
 #ai-settings .engage-process-body label:has(input[type=checkbox]) input{margin-top:2px}
@@ -248,7 +251,7 @@ body.engage-workspace :is(input,select,textarea):not([type=checkbox]):not([type=
 body.engage-workspace .studio-field label{font-size:14px;font-weight:700;color:#393939;line-height:1.45}
 body.engage-workspace .engage-local-list-tools :is(input[type=search],select):not([type=checkbox]):not([type=radio]):not([type=file]):not([type=hidden]):not([type=button]):not([type=submit]):not([type=reset]):not([type=range]):not([type=color]){height:34px;min-height:34px;font-size:13px;font-weight:500}
 body.engage-workspace .engage-process-step[open]>summary{background:#fff0f5;border-color:#f3dce5;border-radius:6px}
-body.engage-workspace .engage-process-step[open]>summary .engage-process-copy strong{color:var(--cta)}
+body.engage-workspace .engage-process-step[open]:not([data-state=done]):not([data-state=error])>summary .engage-process-copy strong{color:var(--cta)}
 body.engage-workspace .engage-process-body{margin:8px 0 5px;padding:14px;border:1px solid #e3e5e7;border-radius:7px;background:#fafbfc}
 body.engage-workspace .engage-process-body p{color:#62676e}
 body.engage-workspace .engage-process-body p[data-engage-status="success"]{color:#166534}
@@ -258,7 +261,7 @@ body.engage-workspace .engage-process-body p[data-engage-status="working"]{color
 @media(forced-colors:active){body.engage-workspace select:not([type=checkbox]):not([type=radio]):not([type=file]):not([type=hidden]):not([type=button]):not([type=submit]):not([type=reset]):not([type=range]):not([type=color]):not([multiple]):not([size]){appearance:auto;-webkit-appearance:auto;background-image:none}}
 
 /* Shared Connect-style section workflow and form grid across workspaces. */
-body.engage-workspace .engage-process-step:last-child::after,body.engage-workspace .engage-process-step.engage-last-step::after{display:none}
+body.engage-workspace .engage-process-step.engage-last-step::after{display:none}
 body.engage-workspace .engage-section-workflow .engage-process-step>summary{grid-template-columns:minmax(0,1fr) 12px}
 body.engage-workspace .engage-section-workflow .engage-process-arrow{grid-column:2;grid-row:1}
 body.engage-workspace .engage-section-workflow .engage-process-body>.workspace-summary{padding:0;margin:0;border:0;background:transparent;box-shadow:none}
@@ -279,11 +282,25 @@ body.engage-workspace .provider-dialog form[id]>.studio-field{grid-column:auto;m
 body.engage-workspace .provider-dialog form[id]>.studio-field:has(textarea),body.engage-workspace .provider-dialog form[id]>.studio-field:has(input[type=file]){grid-column:1/-1}
 body.engage-workspace .provider-dialog form[hidden]{display:none!important}
 body.engage-workspace .provider-dialog :is(.workspace-summary,.voice-selection){padding:14px;border-radius:7px;background:#fafbfc;border-color:#e3e5e7}
-body.engage-workspace .provider-dialog details>summary{background:#f5f7f8;color:var(--cta);padding:9px 12px;border-radius:6px;font-size:13px;font-weight:600;cursor:pointer}
-body.engage-workspace .provider-dialog details[open]>summary{background:#fff0f5}
+body.engage-workspace .provider-dialog details:not(.engage-process-step)>summary{background:#f5f7f8;color:var(--cta);padding:9px 12px;border-radius:6px;font-size:13px;font-weight:600;cursor:pointer}
+body.engage-workspace .provider-dialog details:not(.engage-process-step)[open]>summary{background:#fff0f5}
 body.engage-workspace .provider-dialog-header{padding:12px 16px;border-bottom:1px solid #e3e5e7}
 body.engage-workspace .provider-dialog-footer{padding:12px 16px;border-top:1px solid #e3e5e7}
 body.engage-workspace .provider-table th{background:#edf0f2;color:#393939;font-size:13px;font-weight:700}
 body.engage-workspace .provider-table td{color:#393939;font-size:13px;line-height:20px}
 body.engage-workspace .studio-consent-group label{color:#393939}
 @media(max-width:650px){body.engage-workspace :is(.studio,.provider-dialog) .studio-grid:has(>.studio-field),body.engage-workspace .provider-dialog form[id]{grid-template-columns:minmax(0,1fr)}}
+
+/* Match the flat ShareFile process header even inside the provider dialog. */
+body.engage-workspace .engage-process-step:not([open])>summary{background:transparent;border-color:transparent;box-shadow:none}
+body.engage-workspace .engage-process-step:not([open])>summary:hover{background:#f4f5f6}
+body.engage-workspace .engage-process-step[open]>summary{background:#fff0f5;border-color:#f3dce5}
+body.engage-workspace .engage-process-step[data-state=done]>summary .engage-process-copy strong{color:#187447}
+body.engage-workspace .engage-process-step[data-state=error]>summary .engage-process-copy strong{color:#b42318}
+body.engage-workspace .engage-process-step.engage-last-step{padding-bottom:0}
+body.engage-workspace .engage-process-body .workspace-summary{background:transparent}
+body.engage-workspace .engage-process-body .studio-field label{color:#393939}
+body.engage-workspace .engage-process-body .studio-help{font-size:13px}
+body.engage-workspace .engage-process-body .studio-help:empty{display:none}
+body.engage-workspace .engage-process-body .studio-buttons{margin:10px 0 4px}
+@media(max-width:650px){body.engage-workspace .engage-process-body{padding:10px}body.engage-workspace .engage-process-step{padding-left:30px}body.engage-workspace .engage-process-marker{left:-31px}body.engage-workspace .engage-process-step::after{left:10px}}
