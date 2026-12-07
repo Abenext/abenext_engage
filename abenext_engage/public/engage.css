@@ -397,3 +397,7 @@ body.engage-workspace .studio-field textarea{resize:vertical}
 body.engage-workspace .studio-help{overflow-wrap:anywhere}
 @media(max-width:650px){body.engage-workspace :is(#e2-form,#e3-form,#e4-form,#e5-form,#e6-form,#exec-form,#cost-form,#channel-form,#ai-chat-form,#e4-chat-form),body.engage-workspace #channel-external:not([hidden]){grid-template-columns:minmax(0,1fr)}}
 @media(prefers-reduced-motion:reduce){body.engage-workspace button[aria-busy="true"]:not([data-test-state])::before{animation:none}}
+
+/* Shared breadcrumb navigation replaces standalone Back to List buttons. */
+.engage-breadcrumb{display:flex;align-items:center;flex-wrap:wrap;gap:7px;min-width:0;font-size:13px;color:var(--muted)}
+.engage-breadcrumb a,.engage-breadcrumb a small{color:var(--muted);text-decoration:none}.engage-breadcrumb a:hover,.engage-breadcrumb a:hover small{color:var(--cta);text-decoration:underline}.engage-breadcrumb a:focus-visible{outline:2px solid var(--cta);outline-offset:3px;border-radius:2px}.engage-breadcrumb a[aria-disabled="true"]{opacity:.5;cursor:not-allowed}.engage-breadcrumb strong{color:var(--navy);font-weight:700}
