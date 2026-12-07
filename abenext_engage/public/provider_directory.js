@@ -34,7 +34,17 @@
     id("connection-api").hidden = !api;
     [fields.sip_host,fields.sip_port,fields.sip_transport].forEach(f => { f.disabled = !sip || busy; });
     fields.api_base_url.disabled = !api || busy;
-    id("provider-save-actions").hidden=!selectedName||selectedName==="Skype";
+    // Keep one native submit button; its explicit form association survives relocation.
+    const footer=id("provider-save-actions");
+    const hasProvider=Boolean(selectedName&&selectedName!=="Skype");
+    const accountAction=hasProvider&&fields.connection_type.value
+      ? id(selectedName==="Twilio"&&api?"twilio-verify":"common-verify")
+      : null;
+    if(accountAction){
+      if(save.nextElementSibling!==accountAction)accountAction.before(save);
+    }else if(save.parentElement!==footer){footer.prepend(save);}
+    // Keep the separate legacy read-only verification control when enabled.
+    footer.hidden=!hasProvider||(save.parentElement!==footer&&testButton.hidden);
     save.disabled = busy || testing || !loaded || !csrf || !selectedName || selectedName === "Skype";
     save.textContent=busy?"Saving…":"Save Configuration";save.setAttribute("aria-busy",String(busy));
     id("provider-details-next").disabled=busy||testing||!loaded||!selectedName||selectedName==="Skype";
