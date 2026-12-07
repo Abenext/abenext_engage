@@ -55,12 +55,12 @@ async function check(remove){
  try{
    if(!remove&&remote){
      const d=await api("verify",{name:row.name,confirmation:"AUTHORIZE_COMMON_PROVIDER_READ"},true);
-     if(g===generation){panel.dataset.processState=d.verified===true?"done":"error";feedback.textContent=(d.verified?"Connection check passed: ":"Not verified: ")+(d.reason||"No result");}
+     if(g===generation){panel.dataset.processState=d.verified===true?"done":"error";feedback.textContent="";status.textContent=d.verified===true?"Account access verified":"Account access unverified";window.EngageNotice.report((d.verified?"Connection check passed: ":"Not verified: ")+(d.reason||"No result"),d.verified===true?"success":"error",d.verified===true?"Connection Verified":"Verification Failed");}
    }else{
      const d=remove?await api("clear",{name:row.name,confirmation:"REMOVE_COMMON_ACCOUNT_STORAGE"},true):await api("status",{name:row.name});
-     if(g===generation){show(d);feedback.textContent=remove?"Credential removal confirmed.":"Local encrypted storage checked. Remote adapter not available or credentials need replacement.";}
+     if(g===generation){show(d);feedback.textContent=remove?"Credential removal confirmed.":"";if(!remove)window.EngageNotice.report("Local encrypted storage checked. Remote adapter not available or credentials need replacement.","warning","Configuration Check");}
    }
- }catch(_){if(g===generation){panel.dataset.processState="error";feedback.textContent="Request not confirmed; reopen connection.";}}
+ }catch(_){if(g===generation){panel.dataset.processState="error";if(remove)feedback.textContent="Request not confirmed; reopen connection.";else window.EngageNotice.report("Request not confirmed; reopen connection.","error","Verification Failed");}}
  finally{if(panel.dataset.processState==="running")panel.dataset.processState="pending";busy=false;sync();}
 }
 form.addEventListener("input",()=>{panel.dataset.processState="pending";});
