@@ -93,6 +93,7 @@
   }
   function setBusy(value) {
     busy = value;
+    byId("agent-back-link")?.setAttribute("aria-disabled",String(value));
     save.disabled = value || !loaded || !csrf || !setupPage || missingRequested;
     select.disabled = value || !loaded;
     byId("agent-new").disabled = value || !loaded || !csrf;
@@ -144,6 +145,7 @@
   }
   connection.addEventListener("change", applyConnection);
   select.addEventListener("change", () => choose(select.value));
+  byId("agent-back-link")?.addEventListener("click",e=>{if(busy)e.preventDefault();});
   byId("agent-new").addEventListener("click",()=>openEditor(""));
   byId("agent-cancel").addEventListener("click",()=>{if(!busy)window.location.assign("/engage_agents");});
   byId("agent-delete").addEventListener("click",()=>requestDelete(drafts.find(d=>d.name===select.value)));
