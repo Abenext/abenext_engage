@@ -51,7 +51,7 @@
     region.disabled=busy||testing||Boolean(editing)||Boolean(requestedName&&!editing);
     provider.disabled=busy||testing||Boolean(editing)||Boolean(requestedName&&!editing)||!region.value;
     id("directory-open").disabled=busy||testing||Boolean(editing)||Boolean(requestedName&&!editing)||!provider.value;
-    id("provider-cancel-new").disabled=busy||testing;
+    id("provider-cancel-new")?.setAttribute("aria-disabled",String(busy||testing));
     testButton.disabled=busy||testing||!csrf||!credentialReady||!authorize.checked||!editing||selectedName!=="Twilio"||fields.connection_type.value!=="Voice API";
   }
   function filter() {
@@ -207,7 +207,7 @@
   }
   id("provider-refresh").addEventListener("click",async()=>{if(busy||testing)return;busy=true;render();updateFields();try{await refresh();id("provider-delete-feedback").textContent="Provider list refreshed.";}catch(_){loaded=false;id("provider-delete-feedback").textContent="Refresh unavailable. Check connection and try again.";}finally{busy=false;render();updateFields();}});
   id("provider-new").addEventListener("click",()=>navigate());
-  id("provider-cancel-new").addEventListener("click",goBack);
+  id("provider-cancel-new")?.addEventListener("click",e=>{e.preventDefault();goBack();});
   function clearSelection(){selectedName="";editing=null;mark(choicePanel,"current");mark(form,"pending");form.reset();form.hidden=true;panels.forEach(panel=>panel.hidden=true);loadCredentialStatus();publishAccount();updateFields();}
   region.addEventListener("change",()=>{if(!setupPage||editing||busy||testing)return;clearSelection();filter();updateFields();});
   provider.addEventListener("change",()=>{if(!setupPage||editing||busy||testing)return;clearSelection();updateFields();});
