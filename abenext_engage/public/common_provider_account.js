@@ -49,8 +49,8 @@ dialog.addEventListener("engage-account-save-plan",e=>{
 form.addEventListener("submit",e=>{e.preventDefault();if(!busy&&!id("connection-save").disabled)id("provider-form").requestSubmit(id("connection-save"));});
 async function check(remove){
  if(busy||!enabled||!row||!stored)return;
- if(remove&&!window.confirm("Remove stored credentials for this connection?"))return;
- if(!remove&&remote&&!window.confirm("Authorize a read-only provider connection check? No call will be placed."))return;
+ if(remove&&!await window.EngageNotice.confirm("Remove stored credentials for this connection?"))return;
+ if(!remove&&remote&&!await window.EngageNotice.confirm("Authorize a read-only provider connection check? No call will be placed."))return;
  const g=generation;busy=true;panel.dataset.processState="running";sync();
  try{
    if(!remove&&remote){
