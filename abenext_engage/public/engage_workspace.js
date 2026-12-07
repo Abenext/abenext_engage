@@ -1,18 +1,38 @@
 (() => {
 "use strict";
 const id=x=>document.getElementById(x);
-function wrap(name,number,open){
- const panel=id(name);if(!panel||panel.hidden||panel.dataset.engageWrapped)return;
- const heading=panel.querySelector(":scope > h3");if(!heading)return;
- const title=heading.textContent,details=document.createElement("details"),summary=document.createElement("summary"),marker=document.createElement("span"),body=document.createElement("div");
- details.className="engage-inline-step";marker.className="engage-step-marker";marker.textContent=number;marker.setAttribute("aria-hidden","true");
- summary.append(marker,document.createTextNode(title));body.className="engage-inline-step-body";panel.before(details);details.append(summary,body);body.append(panel);
- panel.dataset.engageWrapped="1";heading.classList.add("engage-step-original-heading");details.open=open;
+const make=(tag,cls,text)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(text!==undefined)n.textContent=text;return n;};
+// Section counts are not readiness claims. Preserve original controls, IDs,
+// visibility, handlers and all permission and safety checks.
+function group(title,definitions){
+ const panels=definitions.map(([name,description])=>({panel:id(name),description})).filter(({panel})=>panel&&panel.querySelector(":scope > h3")&&!panel.dataset.engageWrapped);
+ if(!panels.length)return;
+ const root=make("div","engage-process engage-section-workflow"),head=make("div","engage-process-heading");
+ head.append(make("strong",null,title),make("span",null,panels.length+" sections"));root.append(head);panels[0].panel.before(root);
+ const items=[];
+ panels.forEach(({panel,description},i)=>{
+   const heading=panel.querySelector(":scope > h3"),name=heading.textContent.trim();
+   const details=make("details","engage-process-step"),summary=make("summary"),marker=make("span","engage-process-marker",String(i+1)),copy=make("span","engage-process-copy"),arrow=make("span","engage-process-arrow","›"),body=make("div","engage-process-body");
+   marker.setAttribute("aria-hidden","true");arrow.setAttribute("aria-hidden","true");
+   copy.append(make("strong",null,name),make("small",null,description));
+   summary.append(marker,copy,arrow);details.append(summary,body);root.append(details);body.append(panel);
+   panel.dataset.engageWrapped="1";heading.classList.add("engage-step-original-heading");
+   details.open=i===0&&!panel.hidden;items.push({panel,details,marker});
+ });
+ function visible(){
+   const shown=items.filter(({panel})=>!panel.hidden);
+   items.forEach(({panel,details})=>{details.hidden=panel.hidden;details.classList.toggle("engage-last-step",shown.at(-1)?.details===details);});
+   shown.forEach(({marker},i)=>marker.textContent=String(i+1));head.lastChild.textContent=shown.length+" sections";root.hidden=!shown.length;
+ }
+ const observer=new MutationObserver(visible);
+ items.forEach(({panel,details})=>{observer.observe(panel,{attributes:true,attributeFilter:["hidden"]});details.addEventListener("toggle",()=>{if(details.open)for(const item of items)if(item.details!==details)item.details.open=false;});});
+ visible();
 }
 function init(){
- // Keep the original nodes, IDs, permission gates and event listeners.
- // Live configuration, active call and emergency stop stay visible.
- [["studio-local-mic",1,true],["studio-common-test",2,false],["studio-turn",3,false],["studio-gui-check",4,false],["studio-speech-lab",5,false],["chat-channels",1,true],["ai-chat-test",2,false]].forEach(x=>wrap(...x));
+ group("Voice testing & preview",[["studio-local-mic","Check microphone and speaker locally."],["studio-common-test","Verify saved agent voice playback."],["studio-turn","Test a consent-based AI conversation."],["studio-gui-check","Check local installation and browser controls."],["studio-speech-lab","Review speech and audio testing tools."]]);
+ group("Messaging & AI connection",[["chat-channels","Configure and test supported messaging channels."],["ai-chat-test","Verify the selected AI chat connection."]]);
+ group("Usage & cost review",[["test-usage-meter","Review observed usage."],["cost-scenario","Calculate an illustrative cost estimate."]]);
+ // Provider account panels stay within their original dialog/form scope.
 }
 if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",init,{once:true});else init();
 })();
