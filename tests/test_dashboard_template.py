@@ -402,6 +402,20 @@ class DashboardTests(unittest.TestCase):
         self.assertIn('type="checkbox" id="live-phone-outgoing"',html)
         self.assertIn('for="live-phone-outgoing"',html)
 
+    def test_live_setup_workflow_and_visible_stop_controls(self):
+        html=self.render("engage_studio")
+        for n in range(1,5):
+            self.assertEqual(html.count('id="live-step-'+str(n)+'"'),1)
+        self.assertNotIn('class="engage-call-stages"',html)
+        safety=html.split('class="engage-live-safety"',1)[1].split('<script',1)[0]
+        self.assertIn('id="live-phone-end-call"',safety)
+        self.assertIn('id="live-operator-stop"',safety)
+        self.assertEqual(html.count('id="live-phone-save"'),1)
+        js=(ROOT/"abenext_engage/public/engage_workspace.js").read_text()
+        self.assertIn("Voice testing & preview",js)
+        self.assertIn("Messaging & AI connection",js)
+        self.assertIn("Usage & cost review",js)
+
     def test_live_call_controls(self):
         html=self.render("engage_studio")
         self.assertEqual(html.count('id="live-phone-end-call"'),1)

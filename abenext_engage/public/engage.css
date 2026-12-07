@@ -256,3 +256,34 @@ body.engage-workspace .engage-process-body p[data-engage-status="warning"]{color
 body.engage-workspace .engage-process-body p[data-engage-status="error"]{color:#991b1b}
 body.engage-workspace .engage-process-body p[data-engage-status="working"]{color:#174ea6}
 @media(forced-colors:active){body.engage-workspace select:not([type=checkbox]):not([type=radio]):not([type=file]):not([type=hidden]):not([type=button]):not([type=submit]):not([type=reset]):not([type=range]):not([type=color]):not([multiple]):not([size]){appearance:auto;-webkit-appearance:auto;background-image:none}}
+
+/* Shared Connect-style section workflow and form grid across workspaces. */
+body.engage-workspace .engage-process-step:last-child::after,body.engage-workspace .engage-process-step.engage-last-step::after{display:none}
+body.engage-workspace .engage-section-workflow .engage-process-step>summary{grid-template-columns:minmax(0,1fr) 12px}
+body.engage-workspace .engage-section-workflow .engage-process-arrow{grid-column:2;grid-row:1}
+body.engage-workspace .engage-section-workflow .engage-process-body>.workspace-summary{padding:0;margin:0;border:0;background:transparent;box-shadow:none}
+body.engage-workspace .engage-process-step[hidden],body.engage-workspace .engage-process[hidden]{display:none!important}
+body.engage-workspace #studio-live-phone>.engage-process{padding:12px;margin:12px 0}
+body.engage-workspace #live-license-panel{margin:10px 0 0;border-radius:7px;background:#fff}
+body.engage-workspace .engage-live-safety{margin:12px 0;padding:12px;border:1px solid #e3e5e7;border-radius:7px;background:#fff}
+body.engage-workspace .engage-live-safety #live-operator-stop{color:#b42318;border-color:#f1d0cc}
+body.engage-workspace #live-phone-results:not(:empty){display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:6px}
+body.engage-workspace #live-phone-results p{padding:8px 10px;margin:0;border:1px solid #e3e5e7;border-radius:6px;background:#fff;font-size:12px}
+body.engage-workspace #live-phone-results p[data-ready=true]{color:#187447;border-color:#d4e7db}
+body.engage-workspace #live-phone-results p[data-ready=false]{color:#92400e;border-color:#eadfc9}
+body.engage-workspace :is(.studio,.provider-dialog) .studio-grid:has(>.studio-field){grid-template-columns:repeat(auto-fill,minmax(min(100%,max(180px,calc((100% - 24px)/3))),1fr));gap:12px;align-items:start}
+body.engage-workspace :is(.studio,.provider-dialog) .studio-grid>.studio-field:has(textarea){grid-column:1/-1}
+body.engage-workspace .provider-dialog form[id]{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,max(180px,calc((100% - 24px)/3))),1fr));gap:12px;align-items:start}
+body.engage-workspace .provider-dialog form[id]>*{grid-column:1/-1;min-width:0}
+body.engage-workspace .provider-dialog form[id]>.studio-field{grid-column:auto;margin:0}
+body.engage-workspace .provider-dialog form[id]>.studio-field:has(textarea),body.engage-workspace .provider-dialog form[id]>.studio-field:has(input[type=file]){grid-column:1/-1}
+body.engage-workspace .provider-dialog form[hidden]{display:none!important}
+body.engage-workspace .provider-dialog :is(.workspace-summary,.voice-selection){padding:14px;border-radius:7px;background:#fafbfc;border-color:#e3e5e7}
+body.engage-workspace .provider-dialog details>summary{background:#f5f7f8;color:var(--cta);padding:9px 12px;border-radius:6px;font-size:13px;font-weight:600;cursor:pointer}
+body.engage-workspace .provider-dialog details[open]>summary{background:#fff0f5}
+body.engage-workspace .provider-dialog-header{padding:12px 16px;border-bottom:1px solid #e3e5e7}
+body.engage-workspace .provider-dialog-footer{padding:12px 16px;border-top:1px solid #e3e5e7}
+body.engage-workspace .provider-table th{background:#edf0f2;color:#393939;font-size:13px;font-weight:700}
+body.engage-workspace .provider-table td{color:#393939;font-size:13px;line-height:20px}
+body.engage-workspace .studio-consent-group label{color:#393939}
+@media(max-width:650px){body.engage-workspace :is(.studio,.provider-dialog) .studio-grid:has(>.studio-field),body.engage-workspace .provider-dialog form[id]{grid-template-columns:minmax(0,1fr)}}
