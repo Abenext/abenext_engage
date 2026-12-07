@@ -44,10 +44,17 @@ function group(title,definitions){
    items.forEach(({panel,details})=>{details.hidden=panel.hidden;if(panel.hidden)details.open=false;});
    if(shown.length&&!shown.some(item=>item.details.open)&&!shown.some(item=>item.wasVisible))accordion.openOnly(shown[0].details);
    items.forEach(item=>{item.wasVisible=!item.panel.hidden;});accordion.refresh();
-   shown.forEach(({marker},i)=>marker.textContent=String(i+1));head.lastChild.textContent=shown.length+" sections";root.hidden=!shown.length;
+   const tracked=shown.some(({panel})=>panel.dataset.processState);
+   const first=shown.find(({panel})=>panel.dataset.processState!=="done");
+   shown.forEach(({panel,details,marker},i)=>{
+     const state=panel.dataset.processState|| (tracked?(panel===first?.panel?"current":"pending"):"");
+     if(state)details.dataset.state=state;else delete details.dataset.state;
+     marker.textContent=state==="done"?"✓":state==="error"?"!":state==="running"?"":String(i+1);
+   });
+   head.lastChild.textContent=tracked?shown.filter(({panel})=>panel.dataset.processState==="done").length+" of "+shown.length+" completed":shown.length+" sections";root.hidden=!shown.length;
  }
  const observer=new MutationObserver(visible);
- items.forEach(({panel})=>observer.observe(panel,{attributes:true,attributeFilter:["hidden"]}));
+ items.forEach(({panel})=>observer.observe(panel,{attributes:true,attributeFilter:["hidden","data-process-state"]}));
  visible();
 }
 function init(){

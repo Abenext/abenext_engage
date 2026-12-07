@@ -14,7 +14,7 @@ function enhance(table){
  const label=make("label","engage-selected-filter");label.append(selectedOnly,document.createTextNode("Selected only"));
  settings.append(summary,choices);
  const checks=cols.map((c,i)=>{const check=make("input");check.type="checkbox";check.checked=true;check.disabled=i===0||i===action;const l=make("label");l.append(check,document.createTextNode(labels[i]));choices.append(l);check.addEventListener("change",render);return check;});
- if(!specialized&&!originalSearch)toolbar.append(search);if(state>=0)toolbar.append(filter);toolbar.append(label,clear,settings,count);
+ if(body.id==="provider-list-body"&&originalSearch)toolbar.append(originalSearch);else if(!specialized&&!originalSearch)toolbar.append(search);if(state>=0)toolbar.append(filter);toolbar.append(label,clear,settings,count);
  table.parentElement.before(toolbar);
  const selection=make("th"),all=make("input");all.type="checkbox";all.setAttribute("aria-label","Select all visible loaded rows");selection.append(all);header.prepend(selection);
  const rowSelection=new WeakMap();
