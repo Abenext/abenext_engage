@@ -4,6 +4,11 @@
   if (!form) return;
   const byId = id => document.getElementById(id);
   const select = byId("agent-select"), message = byId("agent-message");
+  const setupPage=byId("voice-studio").dataset.agentView==="setup";
+  const params=new URLSearchParams(window.location.search);
+  let requestedName=setupPage?(params.get("name")||""):"",missingRequested=false;
+  const setupUrl=name=>"/engage_agent_setup"+(name?"?"+new URLSearchParams({name}):"");
+  if(!setupPage&&params.has("provider")){window.location.replace("/engage_agent_setup?"+params);return;}
   const fields = {agent_name:byId("agent-name"), language:byId("agent-language"), greeting:byId("agent-greeting"), instructions:byId("agent-instructions"), voice_country:byId("voice-country"), custom_country:byId("custom-country"), voice_provider:byId("voice-provider"), custom_provider:byId("custom-provider")};
   const connection = byId("agent-connection");
   let connections = [], connectionsLoaded = false;
@@ -65,7 +70,7 @@
   }
   function openEditor(name){
     if(busy||!loaded)return;
-    choose(name);byId("agent-drafts").scrollIntoView({block:"start"});fields.agent_name.focus({preventScroll:true});
+    window.location.assign(setupUrl(name));
   }
   function requestDelete(item){
     if(busy||!loaded||!csrf||!item)return;
@@ -88,7 +93,7 @@
   }
   function setBusy(value) {
     busy = value;
-    save.disabled = value || !loaded || !csrf;
+    save.disabled = value || !loaded || !csrf || !setupPage || missingRequested;
     select.disabled = value || !loaded;
     byId("agent-new").disabled = value || !loaded || !csrf;
     byId("agent-cancel").disabled = value || !loaded;
@@ -119,6 +124,7 @@
     drafts = result;
     select.replaceChildren(new Option("New agent", ""));
     drafts.forEach(d => select.add(new Option(d.agent_name, d.name)));
+    missingRequested=Boolean(name&&!drafts.some(d=>d.name===name));
     choose(name);
     loaded = true;
   }
@@ -139,10 +145,10 @@
   connection.addEventListener("change", applyConnection);
   select.addEventListener("change", () => choose(select.value));
   byId("agent-new").addEventListener("click",()=>openEditor(""));
-  byId("agent-cancel").addEventListener("click",()=>{if(!busy&&loaded)choose(select.value);});
+  byId("agent-cancel").addEventListener("click",()=>{if(!busy)window.location.assign("/engage_agents");});
   byId("agent-delete").addEventListener("click",()=>requestDelete(drafts.find(d=>d.name===select.value)));
   byId("agent-delete-dialog").addEventListener("close",()=>{deleteTarget=null;});
-  byId("agent-delete-confirm").addEventListener("click",async()=>{const item=deleteTarget;if(busy||!loaded||!csrf||!item)return;deleteTarget=null;byId("agent-delete-dialog").close();setBusy(true);try{const result=await api("delete_agent",{name:item.name,expected_modified:item.modified,confirmation:"DELETE_AGENT_DRAFT"});if(result?.deleted===false){message.textContent=result.reason||"Deletion blocked.";window.EngageNotice?.report(message.textContent);return;}if(result?.deleted!==true||result.name!==item.name)throw Error("Unconfirmed");try{await refresh();message.textContent="Agent deleted successfully.";window.EngageNotice?.report(message.textContent,"success","Agent Deleted");}catch(_){loaded=false;message.textContent="Agent deleted. Reload to refresh the list.";window.EngageNotice?.report(message.textContent,"warning");}}catch(error){message.textContent="Deletion not confirmed"+(error.httpStatus?" (HTTP "+error.httpStatus+(error.safeType?" / "+error.safeType:"")+")":"")+". Reload and check before retrying.";window.EngageNotice?.report(message.textContent);}finally{setBusy(false);}});
+  byId("agent-delete-confirm").addEventListener("click",async()=>{const item=deleteTarget;if(busy||!loaded||!csrf||!item)return;deleteTarget=null;byId("agent-delete-dialog").close();setBusy(true);try{const result=await api("delete_agent",{name:item.name,expected_modified:item.modified,confirmation:"DELETE_AGENT_DRAFT"});if(result?.deleted===false){message.textContent=result.reason||"Deletion blocked.";window.EngageNotice?.report(message.textContent);return;}if(result?.deleted!==true||result.name!==item.name)throw Error("Unconfirmed");try{if(setupPage){window.location.assign("/engage_agents");return;}await refresh();message.textContent="Agent deleted successfully.";window.EngageNotice?.report(message.textContent,"success","Agent Deleted");}catch(_){loaded=false;message.textContent="Agent deleted. Reload to refresh the list.";window.EngageNotice?.report(message.textContent,"warning");}}catch(error){message.textContent="Deletion not confirmed"+(error.httpStatus?" (HTTP "+error.httpStatus+(error.safeType?" / "+error.safeType:"")+")":"")+". Reload and check before retrying.";window.EngageNotice?.report(message.textContent);}finally{setBusy(false);}});
   fields.voice_country.addEventListener("change", () => { if (connectionsLoaded) connection.value = ""; syncVoice(); preview(); });
   manualButtons.forEach(button => button.addEventListener("click", () => {
     if (busy || !loaded) return;
@@ -159,7 +165,7 @@
   form.addEventListener("input", preview);
   form.addEventListener("submit", async e => {
     e.preventDefault();
-    if (busy || !loaded || !csrf || !form.reportValidity()) return;
+    if (busy || !loaded || !csrf || !setupPage || missingRequested || !form.reportValidity()) return;
     const payload = Object.fromEntries(Object.entries(fields).map(([k,v]) => [k,v.value]));
     if (connectionsLoaded) payload.provider_connection = connection.value;
     if(aiLoaded)payload.ai_provider=ai.value;
@@ -171,23 +177,24 @@
       const draft = await api("save_agent", payload);
       if (!draft || !draft.name) throw new Error("Missing ID");
       message.textContent = "Draft saved. Live calling remains locked.";window.EngageNotice?.report(message.textContent,"success","Agent Saved");
+      requestedName=draft.name;window.history.replaceState(null,"",setupUrl(draft.name));
       try { await refresh(draft.name); }
       catch (_) { loaded = false; message.textContent = "Draft saved. Reload the page to refresh the list."; }
     } catch (_) { message.textContent = "Save not confirmed. Reload and check the list before retrying."; loaded = false;window.EngageNotice?.report(message.textContent); }
     finally { save.removeAttribute("aria-busy");save.textContent="Save Agent";setBusy(false); }
   });
   setBusy(true);
-  Promise.all([loadConnections(),api("configured_ai_providers").then(rows=>{if(!Array.isArray(rows))throw Error("Unavailable");aiRows=rows;ai.replaceChildren(new Option("No AI configuration",""));rows.forEach(r=>ai.add(new Option(r.provider,r.provider)));aiLoaded=true;}).catch(()=>{byId("agent-ai-status").textContent="AI configuration unavailable.";})]).then(() => refresh()).then(() => {
-    const params = new URLSearchParams(window.location.search);
+  Promise.all([loadConnections(),api("configured_ai_providers").then(rows=>{if(!Array.isArray(rows))throw Error("Unavailable");aiRows=rows;ai.replaceChildren(new Option("No AI configuration",""));rows.forEach(r=>ai.add(new Option(r.provider,r.provider)));aiLoaded=true;}).catch(()=>{byId("agent-ai-status").textContent="AI configuration unavailable.";})]).then(() => refresh(requestedName)).then(() => {
+    if(missingRequested){message.textContent="Saved agent not found in the loaded list. Return to AI Agents and refresh.";return;}
     const requested = params.get("provider"), country = params.get("country");
-    if (csrf && requested && providerOptions.includes(requested)) {
+    if (setupPage && !requestedName && csrf && requested && providerOptions.includes(requested)) {
       if (Array.from(fields.voice_country.options).some(option => option.value === country)) fields.voice_country.value = country;
       connection.value = "";
       syncVoice(requested);
       preview();
-      window.history.replaceState(null, "", "/engage_agents");
+      window.history.replaceState(null, "", setupUrl(""));
     }
-    message.textContent = csrf ? "Ready for offline draft configuration." : "Session token unavailable. Reload the page.";
+    message.textContent = csrf ? (setupPage?"Ready for offline draft configuration.":"Saved AI Agents loaded.") : "Session token unavailable. Reload the page.";
   })
     .catch(() => { message.textContent = "Agent module unavailable. Complete the targeted schema upgrade and reload."; })
     .finally(() => setBusy(false));
