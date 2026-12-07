@@ -20,7 +20,7 @@
     if(dialog.open||active)return;
     previous=document.activeElement;active=queue.shift();
     heading.textContent=active.title;message.textContent=active.text;dialog.dataset.kind=active.kind;
-    cancel.hidden=!active.resolve;accept.textContent=active.resolve?"Confirm":"OK";
+    cancel.hidden=!active.resolve;cancel.style.display=active.resolve?"block":"none";accept.textContent=active.resolve?"Confirm":"OK";
     dialog.returnValue="";dialog.showModal();(active.resolve?cancel:accept).focus();
   }
   function report(text,kind="error",title=null){if(text){queue.push({text:String(text),kind,title:title||({success:"Success",warning:"Please review",error:"Error"}[kind]||"Please review")});next();}return text;}
