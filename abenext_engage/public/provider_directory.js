@@ -147,8 +147,8 @@
     testing=true;mark(id("connection-credential-panel"),"running");updateFields();id("connection-test-result").textContent="Checking account access…";
     try{
       const result=await testApi("test_connection",{name:editing.name,confirmation:"AUTHORIZED_PROVIDER_ACCOUNT_READ"},true);
-      id("connection-test-result").textContent=result.state+" · "+result.reason;mark(id("connection-credential-panel"),result.verified===true?"done":"error");
-    }catch(_){mark(id("connection-credential-panel"),"error");id("connection-test-result").textContent="Account check not confirmed. No call was requested.";}
+      id("connection-test-result").textContent="";mark(id("connection-credential-panel"),result.verified===true?"done":"error");window.EngageNotice.report(result.state+" · "+result.reason,result.verified===true?"success":"error",result.verified===true?"Account Verified":"Verification Failed");
+    }catch(_){mark(id("connection-credential-panel"),"error");id("connection-test-result").textContent="";window.EngageNotice.report("Account check not confirmed. No call was requested.","error","Verification Failed");}
     finally{testing=false;authorize.checked=false;updateFields();}
   });
   dialog.addEventListener("close",()=>{credentialRequest++;credentialReady=false;authorize.checked=false;updateFields();});
