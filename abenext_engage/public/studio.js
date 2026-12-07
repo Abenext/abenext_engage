@@ -12,7 +12,7 @@
   ai.addEventListener("change",showAI);
   const save = form.querySelector('button[type="submit"]');
   const csrf = document.querySelector('meta[name="engage-csrf"]').content;
-  let drafts = [], busy = false, loaded = false;
+  let drafts = [], busy = false, loaded = false, deleteTarget = null;
   const providerOptions = Array.from(fields.voice_provider.options, option => option.value);
   const manualButtons = Array.from(document.querySelectorAll("[data-select-provider]"));
   function syncVoice(preferred=fields.voice_provider.value) {
@@ -42,6 +42,9 @@
     if (linked && !Array.from(connection.options).some(o => o.value === linked)) connection.add(new Option("Linked draft (not in loaded list)", linked));
     connection.value = linked;
     select.value = item ? item.name : "";
+    byId("agent-detail-title").textContent=item?.agent_name||"New Agent";
+    byId("agent-detail-state").textContent=item?"Saved draft":"New draft";
+    byId("agent-cancel").disabled=busy||!loaded;
     if(item?.ai_provider&&!Array.from(ai.options).some(o=>o.value===item.ai_provider))ai.add(new Option(item.ai_provider+" (configuration unavailable)",item.ai_provider));
     ai.value=item?.ai_provider||"";showAI();
     byId("agent-delete").disabled=busy||!loaded||!csrf||!item;
@@ -60,16 +63,26 @@
     }
     preview();
   }
+  function openEditor(name){
+    if(busy||!loaded)return;
+    choose(name);byId("agent-drafts").scrollIntoView({block:"start"});fields.agent_name.focus({preventScroll:true});
+  }
+  function requestDelete(item){
+    if(busy||!loaded||!csrf||!item)return;
+    deleteTarget={name:item.name,modified:item.modified};
+    byId("agent-delete-name").textContent=item.agent_name;
+    byId("agent-delete-dialog").showModal();
+  }
   function renderAgents(){
     const list=byId("agent-list-body");if(!list)return;
     list.replaceChildren();
     for(const row of drafts){
       const tr=document.createElement("tr");
       const name=document.createElement("td"),link=document.createElement("button");
-      const open=()=>{if(busy||!loaded)return;choose(row.name);byId("agent-drafts").scrollIntoView({block:"start"});fields.agent_name.focus({preventScroll:true});};
+      const open=()=>openEditor(row.name);
       link.type="button";link.className="engage-record-name";link.textContent=row.agent_name||"Unnamed agent";link.disabled=busy||!loaded;link.addEventListener("click",open);name.append(link);tr.append(name);
       for(const value of [row.language,row.ai_provider,row.custom_provider||row.voice_provider]){const td=document.createElement("td");td.textContent=value||"—";tr.append(td);}
-      const td=document.createElement("td"),edit=document.createElement("button");edit.type="button";edit.textContent="Edit";edit.className="studio-reset";edit.disabled=busy||!loaded;edit.addEventListener("click",open);td.append(edit);tr.append(td);list.append(tr);
+      const td=document.createElement("td"),edit=document.createElement("button");edit.type="button";edit.textContent="Edit";edit.className="studio-reset";edit.disabled=busy||!loaded;edit.addEventListener("click",open);const del=document.createElement("button");del.type="button";del.textContent="Delete";del.className="provider-delete";del.disabled=busy||!loaded||!csrf;del.addEventListener("click",()=>requestDelete(row));td.append(edit,del);tr.append(td);list.append(tr);
     }
     if(!drafts.length){const tr=document.createElement("tr"),td=document.createElement("td");td.colSpan=5;td.textContent=loaded?"No saved agents.":"Agent list unavailable.";tr.append(td);list.append(tr);}
   }
@@ -77,7 +90,8 @@
     busy = value;
     save.disabled = value || !loaded || !csrf;
     select.disabled = value || !loaded;
-    byId("agent-new").disabled = value || !loaded;
+    byId("agent-new").disabled = value || !loaded || !csrf;
+    byId("agent-cancel").disabled = value || !loaded;
     byId("agent-delete").disabled=value||!loaded||!csrf||!select.value;
     Object.values(fields).forEach(field => { field.disabled = value || !loaded; });
     connection.disabled = value || !loaded || !connectionsLoaded;
@@ -124,9 +138,11 @@
   }
   connection.addEventListener("change", applyConnection);
   select.addEventListener("change", () => choose(select.value));
-  byId("agent-new").addEventListener("click", () => choose(""));
-  byId("agent-delete").addEventListener("click",()=>{if(busy||!loaded||!csrf||!select.value)return;const item=drafts.find(d=>d.name===select.value);if(!item)return;byId("agent-delete-name").textContent=item.agent_name;byId("agent-delete-dialog").showModal();});
-  byId("agent-delete-confirm").addEventListener("click",async()=>{const item=drafts.find(d=>d.name===select.value);if(busy||!loaded||!csrf||!item)return;byId("agent-delete-dialog").close();setBusy(true);try{const result=await api("delete_agent",{name:item.name,expected_modified:item.modified,confirmation:"DELETE_AGENT_DRAFT"});if(result?.deleted===false){message.textContent=result.reason||"Deletion blocked.";window.EngageNotice?.report(message.textContent);return;}if(result?.deleted!==true||result.name!==item.name)throw Error("Unconfirmed");try{await refresh();message.textContent="Agent deleted successfully.";window.EngageNotice?.report(message.textContent,"success","Agent Deleted");}catch(_){loaded=false;message.textContent="Agent deleted. Reload to refresh the list.";window.EngageNotice?.report(message.textContent,"warning");}}catch(error){message.textContent="Deletion not confirmed"+(error.httpStatus?" (HTTP "+error.httpStatus+(error.safeType?" / "+error.safeType:"")+")":"")+". Reload and check before retrying.";window.EngageNotice?.report(message.textContent);}finally{setBusy(false);}});
+  byId("agent-new").addEventListener("click",()=>openEditor(""));
+  byId("agent-cancel").addEventListener("click",()=>{if(!busy&&loaded)choose(select.value);});
+  byId("agent-delete").addEventListener("click",()=>requestDelete(drafts.find(d=>d.name===select.value)));
+  byId("agent-delete-dialog").addEventListener("close",()=>{deleteTarget=null;});
+  byId("agent-delete-confirm").addEventListener("click",async()=>{const item=deleteTarget;if(busy||!loaded||!csrf||!item)return;deleteTarget=null;byId("agent-delete-dialog").close();setBusy(true);try{const result=await api("delete_agent",{name:item.name,expected_modified:item.modified,confirmation:"DELETE_AGENT_DRAFT"});if(result?.deleted===false){message.textContent=result.reason||"Deletion blocked.";window.EngageNotice?.report(message.textContent);return;}if(result?.deleted!==true||result.name!==item.name)throw Error("Unconfirmed");try{await refresh();message.textContent="Agent deleted successfully.";window.EngageNotice?.report(message.textContent,"success","Agent Deleted");}catch(_){loaded=false;message.textContent="Agent deleted. Reload to refresh the list.";window.EngageNotice?.report(message.textContent,"warning");}}catch(error){message.textContent="Deletion not confirmed"+(error.httpStatus?" (HTTP "+error.httpStatus+(error.safeType?" / "+error.safeType:"")+")":"")+". Reload and check before retrying.";window.EngageNotice?.report(message.textContent);}finally{setBusy(false);}});
   fields.voice_country.addEventListener("change", () => { if (connectionsLoaded) connection.value = ""; syncVoice(); preview(); });
   manualButtons.forEach(button => button.addEventListener("click", () => {
     if (busy || !loaded) return;
@@ -149,6 +165,7 @@
     if(aiLoaded)payload.ai_provider=ai.value;
     if (select.value) payload.name = select.value;
     setBusy(true);
+    save.setAttribute("aria-busy","true");save.textContent="Saving…";
     message.textContent = "Saving draft…";
     try {
       const draft = await api("save_agent", payload);
@@ -157,7 +174,7 @@
       try { await refresh(draft.name); }
       catch (_) { loaded = false; message.textContent = "Draft saved. Reload the page to refresh the list."; }
     } catch (_) { message.textContent = "Save not confirmed. Reload and check the list before retrying."; loaded = false;window.EngageNotice?.report(message.textContent); }
-    finally { setBusy(false); }
+    finally { save.removeAttribute("aria-busy");save.textContent="Save Agent";setBusy(false); }
   });
   setBusy(true);
   Promise.all([loadConnections(),api("configured_ai_providers").then(rows=>{if(!Array.isArray(rows))throw Error("Unavailable");aiRows=rows;ai.replaceChildren(new Option("No AI configuration",""));rows.forEach(r=>ai.add(new Option(r.provider,r.provider)));aiLoaded=true;}).catch(()=>{byId("agent-ai-status").textContent="AI configuration unavailable.";})]).then(() => refresh()).then(() => {

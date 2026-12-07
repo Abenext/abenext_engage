@@ -304,3 +304,36 @@ body.engage-workspace .engage-process-body .studio-help{font-size:13px}
 body.engage-workspace .engage-process-body .studio-help:empty{display:none}
 body.engage-workspace .engage-process-body .studio-buttons{margin:10px 0 4px}
 @media(max-width:650px){body.engage-workspace .engage-process-body{padding:10px}body.engage-workspace .engage-process-step{padding-left:30px}body.engage-workspace .engage-process-marker{left:-31px}body.engage-workspace .engage-process-step::after{left:10px}}
+
+/* Connect-style record detail layout and consistent form actions. */
+body.engage-workspace :is(.studio-save,.studio-reset,.provider-delete,.directory-open):not(.engage-icon-only):not([data-test-state]){display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:38px;padding:7px 14px;border-radius:6px;font:600 13px/18px Inter,system-ui,sans-serif;box-shadow:none;white-space:normal}
+body.engage-workspace :is(.studio-save,.directory-open):not(.engage-icon-only):not([data-test-state]){background:var(--cta);border:1px solid var(--cta);color:white}
+body.engage-workspace :is(.studio-save,.directory-open):not(.engage-icon-only):not([data-test-state]):hover:not(:disabled){background:var(--hover);border-color:var(--hover)}
+body.engage-workspace .studio-reset:not(.engage-icon-only):not([data-test-state]){background:white;border:1px solid var(--desk-field-border);color:#344054}
+body.engage-workspace .studio-reset:not(.engage-icon-only):not([data-test-state]):hover:not(:disabled){background:#f0f2f5;border-color:#aeb9c7;color:#344054}
+body.engage-workspace .provider-delete:not(.engage-icon-only):not([data-test-state]){background:white;border:1px solid #f1d0cc;color:#b42318}
+body.engage-workspace .provider-delete:not(.engage-icon-only):not([data-test-state]):hover:not(:disabled){background:#fff1ef}
+body.engage-workspace :is(.studio-save,.studio-reset,.provider-delete,.directory-open):not(.engage-icon-only):not([data-test-state]):disabled{background:#f8f9fa;border-color:#e3e5e7;color:#959ba3;opacity:1;cursor:not-allowed}
+body.engage-workspace .studio-save[aria-busy=true]::before{content:"";width:13px;height:13px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:engage-live-spin .8s linear infinite}
+body.engage-workspace .engage-agent-list-heading{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+body.engage-workspace .engage-agent-list-heading h3{margin:0}
+body.engage-workspace .engage-agent-layout{grid-template-columns:minmax(0,2fr) minmax(240px,1fr);align-items:start;gap:14px;margin-top:14px}
+body.engage-workspace .engage-agent-layout :is(.studio-form,.studio-preview){border-radius:7px;padding:14px;min-width:0}
+body.engage-workspace .engage-agent-detail-heading{display:flex;align-items:center;justify-content:space-between;gap:8px}
+body.engage-workspace .engage-agent-detail-heading h3{margin:0;overflow-wrap:anywhere}
+body.engage-workspace #agent-form{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;align-items:start}
+body.engage-workspace #agent-form>.studio-field{min-width:0}
+body.engage-workspace .engage-agent-ai-summary{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;grid-column:1/-1}
+body.engage-workspace .engage-agent-ai-summary>div{min-width:0;display:grid;gap:4px;padding:10px 12px;border:1px solid #e3e5e7;border-radius:6px;background:#f5f7f8}
+body.engage-workspace .engage-agent-ai-summary span{color:#62676e;font-size:12px}
+body.engage-workspace .engage-agent-ai-summary strong{font-size:13px;color:#393939;overflow-wrap:anywhere}
+body.engage-workspace .engage-agent-actions{align-items:center;grid-column:1/-1;margin:0;padding-top:12px;border-top:1px solid #e3e5e7}
+body.engage-workspace .engage-agent-actions #agent-delete{margin-left:auto}
+body.engage-workspace .engage-agent-layout .preview-chat{min-height:130px;gap:12px;margin:14px 0}
+body.engage-workspace .engage-agent-layout :is(.chat-agent,.chat-user,.studio-provider){min-width:0;overflow-wrap:anywhere}
+body.engage-workspace .engage-confirm-actions{display:flex;align-items:center;justify-content:flex-end;gap:8px}
+body.engage-workspace .engage-confirm-actions form{margin:0}
+body.engage-workspace .engage-confirm-actions button{margin:0}
+@media(max-width:1100px){body.engage-workspace .engage-agent-layout{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:650px){body.engage-workspace #agent-form,body.engage-workspace .engage-agent-ai-summary{grid-template-columns:minmax(0,1fr)}body.engage-workspace .engage-agent-actions #agent-delete{margin-left:0}}
+@media(prefers-reduced-motion:reduce){body.engage-workspace .studio-save[aria-busy=true]::before{animation:none}}
