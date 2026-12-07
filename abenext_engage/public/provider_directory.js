@@ -5,6 +5,11 @@
   const source = id("directory-provider-source"), dialog = id("provider-dialog");
   const form = id("provider-form"), save = id("connection-save"), list = id("provider-list-body");
   if (!region || !provider || !source || !dialog || !form || !save || !list) return;
+  const setupPage=id("voice-providers").dataset.providerView==="setup";
+  const requestedName=setupPage?(new URLSearchParams(window.location.search).get("name")||""):"";
+  const setupStatus=id("provider-setup-status");
+  const navigate=(name="")=>window.location.assign("/engage_provider_setup"+(name?"?"+new URLSearchParams({name}):""));
+  function goBack(){if(busy||testing)return;const event=new Event("cancel",{cancelable:true});if(dialog.dispatchEvent(event))window.location.assign("/engage_providers");}
   const csrf = document.querySelector('meta[name="engage-csrf"]').content;
   const options = Array.from(source.options), panels = Array.from(dialog.querySelectorAll("[data-directory-panel]"));
   const fields = {connection_name:id("connection-name"),voice_country:id("connection-country"),custom_country:id("connection-custom-country"),voice_provider:id("connection-provider"),custom_provider:id("connection-custom-provider"),connection_type:id("connection-type"),sip_host:id("connection-host"),sip_port:id("connection-port"),sip_transport:id("connection-transport"),api_base_url:id("connection-api-url")};
@@ -26,6 +31,10 @@
     id("provider-save-actions").hidden=!selectedName||selectedName==="Skype";
     save.disabled = busy || testing || !loaded || !csrf || !selectedName || selectedName === "Skype";
     save.textContent=busy?"Saving…":"Save Configuration";
+    region.disabled=busy||testing||Boolean(editing)||Boolean(requestedName&&!editing);
+    provider.disabled=busy||testing||Boolean(editing)||Boolean(requestedName&&!editing)||!region.value;
+    id("directory-open").disabled=busy||testing||Boolean(editing)||Boolean(requestedName&&!editing)||!provider.value;
+    id("provider-cancel-new").disabled=busy||testing;
     testButton.disabled=busy||testing||!csrf||!credentialReady||!authorize.checked||!editing||selectedName!=="Twilio"||fields.connection_type.value!=="Voice API";
   }
   function filter() {
@@ -58,10 +67,11 @@
     id("provider-form-title").textContent = row ? "Edit connection" : "New connection";
     id("connection-message").textContent = !loaded || !csrf ? "Draft storage unavailable. Manuals remain readable." : "";
     updateFields();
-    if (!dialog.open) dialog.showModal();
+    if (setupPage&&!dialog.open) dialog.show();
     dialog.scrollTop = 0;
     loadCredentialStatus();
     publishAccount();
+    if(setupPage){setupStatus.textContent="";queueMicrotask(()=>{const step=form.closest(".engage-process-step");if(step){step.hidden=false;step.open=true;}});}
   }
   async function api(method,data) {
     const opts = {credentials:"same-origin",cache:"no-store",headers:{"Accept":"application/json"}};
@@ -130,13 +140,14 @@
     list.replaceChildren();
     matches.forEach(row => {
       const tr = document.createElement("tr");
-      [row.connection_name,row.custom_provider||row.voice_provider,row.custom_country||row.voice_country,row.connection_type,row.status].forEach(value => {
+      const nameCell=document.createElement("td"),nameLink=document.createElement("button");nameLink.type="button";nameLink.className="engage-record-name";nameLink.textContent=row.connection_name||"Unnamed connection";nameLink.disabled=busy||testing;nameLink.addEventListener("click",()=>navigate(row.name));nameCell.append(nameLink);tr.append(nameCell);
+      [row.custom_provider||row.voice_provider,row.custom_country||row.voice_country,row.connection_type,row.status].forEach(value => {
         const td = document.createElement("td");td.textContent = value||"—";tr.append(td);
       });
       const td = document.createElement("td"), button = document.createElement("button");
       button.type="button";button.className="studio-reset provider-dismiss";button.textContent="Edit";
       button.disabled=busy||testing;
-      button.addEventListener("click",()=>openSetup(row.voice_provider,row));
+      button.addEventListener("click",()=>navigate(row.name));
       const actions=document.createElement("div"),remove=document.createElement("button");
       actions.className="provider-row-actions";
       remove.type="button";remove.className="provider-delete";remove.textContent="Delete";
@@ -177,11 +188,12 @@
     rows=result.rows;truncated=Boolean(result.truncated);loaded=true;render();
   }
   id("provider-refresh").addEventListener("click",async()=>{if(busy||testing)return;busy=true;render();updateFields();try{await refresh();id("provider-delete-feedback").textContent="Provider list refreshed.";}catch(_){loaded=false;id("provider-delete-feedback").textContent="Refresh unavailable. Check connection and try again.";}finally{busy=false;render();updateFields();}});
-  id("provider-new").addEventListener("click",()=>{id("provider-new-section").hidden=false;region.value="";filter();region.focus();});
-  id("provider-cancel-new").addEventListener("click",()=>{id("provider-new-section").hidden=true;region.value="";filter();id("provider-new").focus();});
-  region.addEventListener("change",filter);
-  provider.addEventListener("change",()=>{id("directory-open").disabled=!provider.value;openSetup(provider.value);});
-  id("directory-open").addEventListener("click",()=>openSetup(provider.value));
+  id("provider-new").addEventListener("click",()=>navigate());
+  id("provider-cancel-new").addEventListener("click",goBack);
+  function clearSelection(){selectedName="";editing=null;form.reset();form.hidden=true;panels.forEach(panel=>panel.hidden=true);loadCredentialStatus();publishAccount();updateFields();}
+  region.addEventListener("change",()=>{if(!setupPage||editing||busy||testing)return;clearSelection();filter();updateFields();});
+  provider.addEventListener("change",()=>{if(!setupPage||editing||busy||testing)return;clearSelection();updateFields();});
+  id("directory-open").addEventListener("click",()=>{if(setupPage&&!editing)openSetup(provider.value);});
   id("provider-list-search").addEventListener("input",render);
   fields.voice_country.addEventListener("change",updateFields);
   fields.connection_type.addEventListener("change",()=>{updateFields();loadCredentialStatus();publishAccount();});
@@ -216,17 +228,18 @@
       id("provider-delete-feedback").textContent=complete?"Provider configuration saved successfully.":"Provider details saved; credential save not confirmed.";
       id("connection-message").textContent=complete?"Provider configuration saved successfully.":"Provider details saved; see account configuration message.";
       try{await refresh();}catch(_){loaded=false;id("connection-message").textContent="Provider details saved. Use Refresh List to verify the list.";}
-      id("provider-new-section").hidden=true;
+      if(setupPage){window.history.replaceState(null,"","/engage_provider_setup?"+new URLSearchParams({name:result.name}));setupStatus.textContent=complete?"Connection saved. Review account verification next.":"Connection saved. Review the account configuration message.";}
       if(!keepOpen){dialog.close();region.value="";filter();}
     }catch(error){
       if(intent.plan)intent.plan.fail();
       try{await refresh();}catch(_){loaded=false;}
       // An unconfirmed create must not be blindly retried. Close and inspect the refreshed list.
-      if(!editing){dialog.close();id("provider-delete-feedback").textContent="Provider save not confirmed. Check the refreshed list before creating again.";}
+      if(!editing){loaded=false;setupStatus.textContent="Provider save not confirmed. Return to the list and check for the connection before creating again.";id("connection-message").textContent=setupStatus.textContent;}
       else{id("connection-message").textContent="Provider save not confirmed. Close and reopen the saved connection before retrying.";loaded=false;}
     }
     finally{if(intent.plan)intent.plan.finish();busy=false;render();updateFields();}
   });
   filter();
-  refresh().catch(()=>{loaded=false;}).finally(()=>{render();updateFields();});
+  if(setupPage){dialog.show();setupStatus.textContent="Loading provider setup…";}
+  refresh().then(()=>{if(!setupPage)return;if(requestedName){const row=rows.find(item=>item.name===requestedName);if(!row){setupStatus.textContent="Saved connection not found in the loaded list. Return to Voice Providers and refresh.";return;}region.value=Object.keys(countries).find(k=>countries[k]===row.voice_country)||"ALL";filter();if(!Array.from(provider.options).some(o=>o.value===row.voice_provider))provider.add(new Option(row.voice_provider,row.voice_provider));provider.value=row.voice_provider;openSetup(row.voice_provider,row);}else{setupStatus.textContent="";region.value="ALL";filter();}}).catch(()=>{loaded=false;if(setupPage)setupStatus.textContent="Connection list unavailable. Return to the list and retry.";}).finally(()=>{render();updateFields();});
 })();
