@@ -6,10 +6,16 @@
     status=id("twilio-account-status"),summary=id("twilio-account-summary"),result=id("twilio-result"),
     verify=id("twilio-verify"),clear=id("twilio-clear");
   let row=null,enabled=false,configured=false,busy=false,generation=0;
+  let feedbackTimer;
   function feedback(message,kind="info",reveal=false){
+    window.clearTimeout(feedbackTimer);
     result.dataset.kind=kind;
     result.textContent=message;
-    if(reveal&&message&&dialog.open)result.scrollIntoView({block:"nearest",inline:"nearest"});
+    if(reveal&&message&&dialog.open){
+      // Use the existing live region as a viewport toast; never scroll the form.
+      Object.assign(result.style,{position:"fixed",top:"20px",right:"20px",left:"auto",bottom:"auto",zIndex:"10000",width:"min(440px, calc(100vw - 40px))",margin:"0",boxSizing:"border-box",boxShadow:"0 8px 28px rgba(15,23,42,.18)"});
+      if(kind==="success")feedbackTimer=window.setTimeout(()=>{result.textContent="";},6500);
+    }
   }
   function sync(){
     form.hidden=panel.hidden;
