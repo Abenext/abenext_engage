@@ -57,7 +57,7 @@
     dialog.showModal();
   }
   async function followup(row){
-    if(busy||!loaded||!csrf||!window.confirm("Create an internal follow-up from this commitment? No call or message will be sent."))return;
+    if(busy||!loaded||!csrf||!await window.EngageNotice.confirm("Create an internal follow-up from this commitment? No call or message will be sent."))return;
     busy=true;render();try{const d=await api("followup_from_commitment",{name:row.name,expected_modified:row.modified,confirmation:"CREATE_INTERNAL_FOLLOWUP"});id("e2-list-status").textContent=d.created?"Follow-up created. Open Follow-ups.":d.reason||"Follow-up not created.";}catch(_){id("e2-list-status").textContent="Creation not confirmed. Check Follow-ups before retrying.";}finally{const feedback=id("e2-list-status").textContent;busy=false;render();id("e2-list-status").textContent=feedback;}
   }
   async function refresh(){
@@ -80,7 +80,7 @@
     form.addEventListener("change",updateReview);
     new MutationObserver(updateReview).observe(dialog,{attributes:true,attributeFilter:["open"]});
     generate.addEventListener("click",async()=>{
-      if(generate.disabled||!window.confirm("Authorize sending the isolated fictional call transcript to the selected AI provider? Charges and provider retention may apply. Existing notes are replaced only if a valid draft returns."))return;
+      if(generate.disabled||!await window.EngageNotice.confirm("Authorize sending the isolated fictional call transcript to the selected AI provider? Charges and provider retention may apply. Existing notes are replaced only if a valid draft returns."))return;
       const call=id("e2-call_log").value,agent=id("e2-agent").value,notes=id("e2-summary").value;
       reviewBusy=true;busy=true;generate.setAttribute("aria-busy","true");id("e2-save").disabled=true;updateReview();
       reviewStatus.textContent="Generating one authorized review draft…";
