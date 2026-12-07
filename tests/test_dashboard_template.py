@@ -15,7 +15,7 @@ class DashboardTests(unittest.TestCase):
 
     def test_shared_progress_on_workspace_pages(self):
         for page in ("engage","engage_agents","engage_providers","engage_studio","engage_ai_settings","engage_contacts","engage_billing"):
-            self.assertIn("engage_progress.js?v=0.1.120", self.render(page))
+            self.assertIn("engage_progress.js?v=0.1.121", self.render(page))
 
     def test_shared_connect_desk_field_palette(self):
         css=(ROOT/"abenext_engage/public/engage.css").read_text()
@@ -44,7 +44,7 @@ class DashboardTests(unittest.TestCase):
         for text in ("Engage", "Dashboard", "Disabled on this site", "Access unverified", "Pending verification"):
             self.assertIn(text, html)
         self.assertEqual(html.count(' disabled title='), 4)
-        self.assertIn("engage.css?v=0.1.120", html)
+        self.assertIn("engage.css?v=0.1.121", html)
         self.assertNotIn('id="agent-form"', html)
         self.assertNotIn('id="provider-dialog"', html)
         self.assertIn("No simulated call counts", html)
@@ -104,6 +104,22 @@ class DashboardTests(unittest.TestCase):
         self.assertNotIn('dialog.showModal()',js)
         self.assertIn('navigate(row.name)',js)
         self.assertIn('window.location.assign("/engage_providers")',js)
+
+    def test_provider_compact_list_and_progress(self):
+        listing=self.render("engage_providers")
+        setup=self.render("engage_provider_setup")
+        self.assertNotIn("Saved provider connections",listing)
+        self.assertNotIn("Search saved connections",listing)
+        self.assertIn('class="provider-compact-search"',listing)
+        self.assertIn('id="provider-details-next"',setup)
+        form=setup.split('<form id="provider-form" hidden>',1)[1].split('</form>',1)[0]
+        self.assertLess(form.index('id="connection-name"'),form.index('id="connection-country"'))
+        self.assertLess(form.index('id="connection-country"'),form.index('id="connection-type"'))
+        js=(ROOT/"abenext_engage/public/provider_directory.js").read_text()
+        self.assertIn('mark(choicePanel,"done")',js)
+        self.assertIn('if(!form.reportValidity())return;mark(form,"done")',js)
+        css=(ROOT/"abenext_engage/public/engage.css").read_text()
+        self.assertIn('#provider-form{grid-template-columns:repeat(3,minmax(0,1fr))',css)
 
     def test_agents_page_has_all_draft_fields_and_manuals(self):
         html = self.render("engage_agents")
@@ -166,7 +182,7 @@ class DashboardTests(unittest.TestCase):
         for page,kind in (("automation","rules"),("queue","queue")):
             html=self.render("engage_"+page)
             self.assertIn('data-e3-page="'+kind+'"',html)
-            self.assertIn("e3_workspace.js?v=0.1.120",html)
+            self.assertIn("e3_workspace.js?v=0.1.121",html)
             self.assertNotIn('id="e2-form"',html)
             self.assertEqual(html.count('aria-current="page"'),1)
 
@@ -174,7 +190,7 @@ class DashboardTests(unittest.TestCase):
         for page,kind in (("knowledge","knowledge"),("chat","chat"),("conversations","history")):
             html=self.render("engage_"+page)
             self.assertIn('data-e4-page="'+kind+'"',html)
-            self.assertIn("e4_workspace.js?v=0.1.120",html)
+            self.assertIn("e4_workspace.js?v=0.1.121",html)
             self.assertEqual(html.count('aria-current="page"'),1)
             self.assertNotIn('id="provider-dialog"',html)
         self.assertIn("Offline retrieval · Not AI",self.render("engage_chat"))
@@ -187,7 +203,7 @@ class DashboardTests(unittest.TestCase):
             self.assertNotIn('id="provider-dialog"',html)
             if page!="licensing":
                 self.assertIn('data-e5-page="'+page+'"',html)
-                self.assertIn("e5_workspace.js?v=0.1.120",html)
+                self.assertIn("e5_workspace.js?v=0.1.121",html)
         self.assertIn("Not verified for Engage",self.render("engage_licensing"))
         self.assertIn("Not reconciled",self.render("engage_billing"))
         self.assertIn("Illustrative scenarios only",self.render("engage_plans"))
@@ -330,7 +346,7 @@ class DashboardTests(unittest.TestCase):
         self.assertEqual(html.count('id="common-account-panel"'),1)
         self.assertIn('id="common-secret" type="password"',html)
         self.assertIn('id="common-account-form" autocomplete="off" hidden',html)
-        self.assertIn('common_provider_account.js?v=0.1.120',html)
+        self.assertIn('common_provider_account.js?v=0.1.121',html)
         self.assertNotIn('id="common-save"',html)
 
     def test_consolidated_studio_controls(self):
@@ -344,7 +360,7 @@ class DashboardTests(unittest.TestCase):
         for field in ("chat-channels","channel-type","channel-agent","channel-source","channel-save","channel-test"):
             self.assertIn('id="'+field+'"',html)
         self.assertIn('id="channel-token" type="password"',html)
-        self.assertIn('chat_channels.js?v=0.1.120',html)
+        self.assertIn('chat_channels.js?v=0.1.121',html)
         self.assertNotIn('id="chat-channels"',self.render("engage_studio"))
 
     def test_channel_exchange_controls(self):
@@ -403,7 +419,7 @@ class DashboardTests(unittest.TestCase):
 
     def test_shared_status_asset(self):
         for page in ("engage","engage_studio","engage_chat","engage_providers","engage_onboarding"):
-            self.assertIn("engage_status.js?v=0.1.120",self.render(page))
+            self.assertIn("engage_status.js?v=0.1.121",self.render(page))
 
     def test_global_checkbox_theme(self):
         css=(ROOT/"abenext_engage/public/engage.css").read_text()
@@ -412,13 +428,13 @@ class DashboardTests(unittest.TestCase):
         self.assertIn('input[type="checkbox"]:focus-visible',css)
         self.assertIn('@media(forced-colors:active)',css)
         for page in ("engage","engage_studio","engage_chat","engage_providers","engage_ai_settings","engage_onboarding"):
-            self.assertIn("engage.css?v=0.1.120",self.render(page))
+            self.assertIn("engage.css?v=0.1.121",self.render(page))
 
     def test_installation_gui_controls(self):
         html=self.render("engage_studio")
         for field in ("gui-check-run","gui-check-status","gui-check-results"):
             self.assertEqual(html.count('id="'+field+'"'),1)
-        self.assertIn("gui_check.js?v=0.1.120",html)
+        self.assertIn("gui_check.js?v=0.1.121",html)
         self.assertNotIn('id="studio-telephone-wizard"',html)
         self.assertNotIn('id="studio-telephone-test"',html)
 

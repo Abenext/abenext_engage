@@ -47,7 +47,7 @@ function group(title,definitions){
    const tracked=shown.some(({panel})=>panel.dataset.processState);
    const first=shown.find(({panel})=>panel.dataset.processState!=="done");
    shown.forEach(({panel,details,marker},i)=>{
-     const state=panel.dataset.processState|| (tracked?(panel===first?.panel?"current":"pending"):"");
+     const raw=panel.dataset.processState;const state=raw&&raw!=="pending"?raw:(tracked?(panel===first?.panel?"current":"pending"):"");
      if(state)details.dataset.state=state;else delete details.dataset.state;
      marker.textContent=state==="done"?"✓":state==="error"?"!":state==="running"?"":String(i+1);
    });
