@@ -87,6 +87,24 @@ class DashboardTests(unittest.TestCase):
             self.assertEqual(html.count('data-directory-region='), len(CATALOG) + 1)
             self.assertNotIn('data-directory-panel="OLD"', html)
 
+    def test_provider_setup_has_separate_page_and_shared_controls(self):
+        listing=self.render("engage_providers")
+        setup=self.render("engage_provider_setup")
+        self.assertIn('data-provider-view="list"',listing)
+        self.assertIn('id="provider-new-section" hidden',listing)
+        self.assertIn('data-provider-view="setup"',setup)
+        self.assertIn('id="provider-list-view" hidden',setup)
+        self.assertIn('class="provider-dialog engage-provider-detail"',setup)
+        self.assertIn('id="provider-cancel-new"',setup)
+        for control in ("provider-region-filter","directory-provider-select","provider-form","connection-save","twilio-account-form","common-account-form"):
+            self.assertEqual(setup.count('id="'+control+'"'),1)
+        js=(ROOT/"abenext_engage/public/provider_directory.js").read_text()
+        self.assertIn('window.location.assign("/engage_provider_setup"',js)
+        self.assertIn('dialog.show()',js)
+        self.assertNotIn('dialog.showModal()',js)
+        self.assertIn('navigate(row.name)',js)
+        self.assertIn('window.location.assign("/engage_providers")',js)
+
     def test_agents_page_has_all_draft_fields_and_manuals(self):
         html = self.render("engage_agents")
         self.assertIn('id="agent-form"', html)
