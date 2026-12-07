@@ -34,6 +34,7 @@
   }
   function show(data){
     configured=data.configured===true;
+    status.classList.remove("engage-verified");
     panel.dataset.processState=data.unavailable?"error":"pending";
     summary.textContent=data.unavailable?"Saved status unavailable":configured?"Account SID: "+data.account_sid+" · Auth Token: Stored · Calling Number: "+data.calling_number:"Account SID: Pending · Auth Token: Pending · Calling Number: Pending";
     id("twilio-sid").placeholder=configured?data.account_sid:"Enter Account SID";
@@ -128,6 +129,6 @@
     };
   });
   form.addEventListener("submit",e=>{e.preventDefault();if(!busy&&!id("connection-save").disabled)id("provider-form").requestSubmit(id("connection-save"));});
-  verify.addEventListener("click",()=>{if(!verify.disabled&&window.confirm("Authorize a read-only Twilio account request? No call will be placed."))mutate("verify",{confirmation:"AUTHORIZED_PROVIDER_ACCOUNT_READ"},data=>{panel.dataset.processState=data.state==="Account access verified"?"done":"error";feedback(data.state+" · "+data.reason,data.state==="Account access verified"?"success":"error",true);});});
-  clear.addEventListener("click",()=>{if(!clear.disabled&&window.confirm("Remove the stored Twilio credentials?"))mutate("clear",{confirmation:"REMOVE_TWILIO_ACCOUNT_CONFIGURATION"},data=>{show(data);feedback(data.configured===false?"Credentials removed.":"Credential removal not confirmed.",data.configured===false?"success":"error",true);});});
+  verify.addEventListener("click",async()=>{if(!verify.disabled&&await window.EngageNotice.confirm("Authorize a read-only Twilio account request? No call will be placed."))mutate("verify",{confirmation:"AUTHORIZED_PROVIDER_ACCOUNT_READ"},data=>{const ok=data.state==="Account access verified";panel.dataset.processState=ok?"done":"error";status.textContent=ok?"Credentials stored · Account access verified":"Credentials stored · Account access unverified";status.classList.toggle("engage-verified",ok);feedback(data.state+" · "+data.reason,data.state==="Account access verified"?"success":"error",true);});});
+  clear.addEventListener("click",async()=>{if(!clear.disabled&&await window.EngageNotice.confirm("Remove the stored Twilio credentials?"))mutate("clear",{confirmation:"REMOVE_TWILIO_ACCOUNT_CONFIGURATION"},data=>{show(data);feedback(data.configured===false?"Credentials removed.":"Credential removal not confirmed.",data.configured===false?"success":"error",true);});});
 })();
