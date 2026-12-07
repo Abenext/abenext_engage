@@ -401,3 +401,15 @@ body.engage-workspace .studio-help{overflow-wrap:anywhere}
 /* Shared breadcrumb navigation replaces standalone Back to List buttons. */
 .engage-breadcrumb{display:flex;align-items:center;flex-wrap:wrap;gap:7px;min-width:0;font-size:13px;color:var(--muted)}
 .engage-breadcrumb a,.engage-breadcrumb a small{color:var(--muted);text-decoration:none}.engage-breadcrumb a:hover,.engage-breadcrumb a:hover small{color:var(--cta);text-decoration:underline}.engage-breadcrumb a:focus-visible{outline:2px solid var(--cta);outline-offset:3px;border-radius:2px}.engage-breadcrumb a[aria-disabled="true"]{opacity:.5;cursor:not-allowed}.engage-breadcrumb strong{color:var(--navy);font-weight:700}
+
+/* AI agent setup: two equal fields per row, with provider choices grouped together. */
+body.engage-workspace .engage-agent-page #agent-form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px 12px;align-items:start}
+body.engage-workspace .engage-agent-page #agent-form>.studio-field{min-width:0;grid-column:auto;margin:0;align-content:start}
+body.engage-workspace .engage-agent-page #agent-form>.studio-field:has(textarea){grid-column:1/-1}
+body.engage-workspace .engage-agent-page #agent-form>.studio-field :is(input,select,textarea){width:100%;min-width:0;box-sizing:border-box}
+body.engage-workspace .engage-agent-page #agent-form>.studio-field:has(#agent-connection),body.engage-workspace .engage-agent-page #agent-form>.studio-field:has(#agent-ai-provider){align-self:stretch}
+body.engage-workspace .engage-agent-page .engage-agent-actions{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:0;padding:14px 0 0}
+body.engage-workspace .engage-agent-page .engage-agent-actions>button{min-height:40px;flex:0 0 auto;margin:0}
+body.engage-workspace .engage-agent-page .engage-agent-actions>#agent-delete{margin-left:auto}
+body.engage-workspace .engage-agent-page .engage-agent-actions>[hidden]{display:none!important}
+@media(max-width:650px){body.engage-workspace .engage-agent-page #agent-form{grid-template-columns:minmax(0,1fr)}body.engage-workspace .engage-agent-page .engage-agent-actions>#agent-delete{margin-left:0}}
