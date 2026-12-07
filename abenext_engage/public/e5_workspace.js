@@ -28,7 +28,7 @@
     async function report(initial=false){
       const token=++request,start=id("e5-start").value,end=id("e5-end").value;
       if(!initial&&(!start||!end||start>end)){status.textContent="Select a valid date range.";return;}
-      id("e5-refresh").disabled=true;status.textContent="Loading report…";
+      id("e5-refresh").disabled=true;id("e5-refresh").setAttribute("aria-busy","true");status.textContent="Loading report…";
       id("e5-metrics").replaceChildren();if(id("e5-rows"))id("e5-rows").replaceChildren();
       try{
         const result=await api("report",initial?{}:{start,end});
@@ -46,7 +46,7 @@
         status.textContent=result.start+" to "+result.end+" · Site timezone: "+result.timezone+" · Preview records";
         if(root.dataset.e5Page==="billing")window.dispatchEvent(new CustomEvent("engage-usage-range",{detail:{start:result.start,end:result.end}}));
       }catch(_){if(token===request)status.textContent="Report unavailable. Verify date range, schema and application workers.";}
-      finally{if(token===request)id("e5-refresh").disabled=false;}
+      finally{if(token===request){id("e5-refresh").disabled=false;id("e5-refresh").removeAttribute("aria-busy");}}
     }
     id("e5-refresh").addEventListener("click",()=>report());report(true);return;
   }
@@ -87,12 +87,12 @@
     e.preventDefault();if(busy||!loaded||!csrf||!form.reportValidity())return;
     const payload={values:Object.fromEntries(Object.entries(fields).map(([k,v])=>[k,v.value]))};
     if(selected){payload.name=selected.name;payload.expected_modified=selected.modified;}
-    busy=true;id("e5-save").disabled=true;id("e5-message").textContent="Saving draft…";
+    busy=true;id("e5-save").setAttribute("aria-busy","true");id("e5-save").disabled=true;id("e5-message").textContent="Saving draft…";
     try{
       const result=await api("save_plan",payload,true);if(!result?.name)throw Error("Unconfirmed");
       try{await refresh();dialog.close();}catch(_){loaded=false;id("e5-message").textContent="Saved. Reload to refresh.";}
     }catch(_){loaded=false;id("e5-message").textContent="Save not confirmed. Reload and check before retrying.";}
-    finally{busy=false;id("e5-save").disabled=!loaded;render();}
+    finally{id("e5-save").removeAttribute("aria-busy");busy=false;id("e5-save").disabled=!loaded;render();}
   });
   refresh().catch(()=>{loaded=false;render();});
 })();

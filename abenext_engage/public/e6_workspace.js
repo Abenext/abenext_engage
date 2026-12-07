@@ -19,15 +19,15 @@
     form.addEventListener("submit",async e=>{
       e.preventDefault();if(!ready||busy||!csrf||!form.reportValidity())return;
       const values=Object.fromEntries(Object.entries(fields).map(([k,v])=>[k,v.value]));
-      busy=true;sync();status.textContent="Saving preferences…";
+      busy=true;id("e6-save").setAttribute("aria-busy","true");sync();status.textContent="Saving preferences…";
       try{const result=await api("save_settings",{values});fill(result);status.textContent="Preferences saved.";}
       catch(_){ready=false;status.textContent="Save not confirmed. Reload and check preferences.";}
-      finally{busy=false;sync();}
+      finally{id("e6-save").removeAttribute("aria-busy");busy=false;sync();}
     });return;
   }
   if(!id("e6-readiness"))return;
   async function refresh(){
-    id("e6-refresh").disabled=true;status.textContent="Checking installed schema…";id("e6-rows").replaceChildren();
+    id("e6-refresh").disabled=true;id("e6-refresh").setAttribute("aria-busy","true");status.textContent="Checking installed schema…";id("e6-rows").replaceChildren();
     try{
       const data=await api("readiness");
       if(!Array.isArray(data?.schemas))throw Error("Invalid result");
@@ -45,7 +45,7 @@
       (data.milestones||[]).forEach(item=>{const tr=document.createElement("tr"),name=document.createElement("td"),test=document.createElement("td"),gate=document.createElement("td"),link=document.createElement("a");name.textContent=item.number+". "+item.title;link.href="/"+item.route;link.className="manual-link";link.textContent=item.test;test.append(link);gate.textContent=item.remaining;tr.append(name,test,gate);matrix.append(tr);});
       status.textContent=passed+" of "+data.schemas.length+" schema checks passed · "+data.route_count+" declared routes · Runtime "+(data.runtime_present?"present (versions not checked)":"not confirmed")+" · v"+data.version;
     }catch(_){status.textContent="Checks unavailable. No readiness result verified.";}
-    finally{id("e6-refresh").disabled=false;}
+    finally{id("e6-refresh").disabled=false;id("e6-refresh").removeAttribute("aria-busy");}
   }
   id("e6-refresh").addEventListener("click",refresh);refresh();
 })();

@@ -58,7 +58,7 @@
   }
   async function followup(row){
     if(busy||!loaded||!csrf||!window.confirm("Create an internal follow-up from this commitment? No call or message will be sent."))return;
-    busy=true;render();try{const d=await api("followup_from_commitment",{name:row.name,expected_modified:row.modified,confirmation:"CREATE_INTERNAL_FOLLOWUP"});id("e2-list-status").textContent=d.created?"Follow-up created. Open Follow-ups.":d.reason||"Follow-up not created.";}catch(_){id("e2-list-status").textContent="Creation not confirmed. Check Follow-ups before retrying.";}finally{busy=false;for(const button of id("e2-list").querySelectorAll("button"))button.disabled=!loaded||!csrf;}
+    busy=true;render();try{const d=await api("followup_from_commitment",{name:row.name,expected_modified:row.modified,confirmation:"CREATE_INTERNAL_FOLLOWUP"});id("e2-list-status").textContent=d.created?"Follow-up created. Open Follow-ups.":d.reason||"Follow-up not created.";}catch(_){id("e2-list-status").textContent="Creation not confirmed. Check Follow-ups before retrying.";}finally{busy=false;render();}
   }
   async function refresh(){
     const [records,options]=await Promise.all([api("list_records"),api("link_options")]);
@@ -82,7 +82,7 @@
     generate.addEventListener("click",async()=>{
       if(generate.disabled||!window.confirm("Authorize sending the isolated fictional call transcript to the selected AI provider? Charges and provider retention may apply. Existing notes are replaced only if a valid draft returns."))return;
       const call=id("e2-call_log").value,agent=id("e2-agent").value,notes=id("e2-summary").value;
-      reviewBusy=true;busy=true;id("e2-save").disabled=true;updateReview();
+      reviewBusy=true;busy=true;generate.setAttribute("aria-busy","true");id("e2-save").disabled=true;updateReview();
       reviewStatus.textContent="Generating one authorized review draft…";
       try{
         const data=await reviewRequest("generate",{call_log:call,agent,confirmation:"AUTHORIZE_ISOLATED_AI_REVIEW"});
@@ -92,7 +92,7 @@
           reviewStatus.textContent="Draft generated. Check accuracy and choose the outcome manually before saving.";
         }else reviewStatus.textContent="Form changed during generation. Draft not applied.";
       }catch(_){reviewStatus.textContent="Result not confirmed. Check provider charges before another request.";}
-      finally{reviewBusy=false;busy=false;id("e2-save").disabled=!loaded;updateReview();}
+      finally{generate.removeAttribute("aria-busy");reviewBusy=false;busy=false;id("e2-save").disabled=!loaded;updateReview();}
     });
   }
   id("e2-new").addEventListener("click",()=>open());
@@ -104,14 +104,14 @@
     if(busy||!loaded||!csrf||!form.reportValidity())return;
     const payload={values:Object.fromEntries(fields.map(f=>[f.dataset.e2Field,f.value]))};
     if(selected){payload.name=selected.name;payload.expected_modified=selected.modified;}
-    busy=true;id("e2-save").disabled=true;id("e2-message").textContent="Saving…";
+    busy=true;id("e2-save").setAttribute("aria-busy","true");id("e2-save").disabled=true;id("e2-message").textContent="Saving…";
     try{
       const saved=await api("save_record",payload);
       if(!saved?.name)throw Error("Save unconfirmed");
       try{await refresh();dialog.close();}
       catch(_){loaded=false;id("e2-message").textContent="Saved. Reload to refresh records.";}
     }catch(_){loaded=false;id("e2-message").textContent="Save not confirmed. Reload and check before retrying.";}
-    finally{busy=false;id("e2-save").disabled=!loaded;render();}
+    finally{id("e2-save").removeAttribute("aria-busy");busy=false;id("e2-save").disabled=!loaded;render();}
   });
   fetch("/api/method/abenext_engage.e6_api.get_settings",{credentials:"same-origin",cache:"no-store",headers:{"Accept":"application/json"}})
     .then(async response=>{if(response.ok){const data=await response.json();defaultTimezone=data.message?.default_timezone||"";}})

@@ -64,12 +64,12 @@
       const values=Object.fromEntries(Object.entries(fields).map(([k,v])=>[k,v.value]));
       if(values.action_type==="Reminder"){values.max_retries=0;values.retry_minutes=30;}
       const payload={values};if(selected){payload.name=selected.name;payload.expected_modified=selected.modified;}
-      busy=true;sync();id("e3-message").textContent="Saving…";
+      busy=true;id("e3-save").setAttribute("aria-busy","true");sync();id("e3-message").textContent="Saving…";
       try{
         const saved=await api("save_rule",payload,true);if(!saved?.name)throw Error("Unconfirmed");
         try{await loadRules();dialog.close();}catch(_){loaded=false;id("e3-message").textContent="Saved. Reload to refresh.";}
       }catch(_){loaded=false;id("e3-message").textContent="Save not confirmed. Reload before retrying.";}
-      finally{busy=false;sync();render();}
+      finally{id("e3-save").removeAttribute("aria-busy");busy=false;sync();render();}
     });
     loadRules().then(render).catch(()=>{loaded=false;render();});return;
   }
@@ -101,16 +101,16 @@
     id("e3-used").value="0";id("e3-outcome").value="No answer";id("e3-sim-result").textContent="No real action will be sent.";dialog.showModal();
   }
   rule.addEventListener("change",refreshQueue);filter.addEventListener("change",renderQueue);id("e3-refresh").addEventListener("click",refreshQueue);
-  dialog.addEventListener("close",()=>{simulationRequest++;id("e3-sim-run").disabled=false;});
+  dialog.addEventListener("close",()=>{simulationRequest++;id("e3-sim-run").disabled=false;id("e3-sim-run").removeAttribute("aria-busy");});
   id("e3-sim-run").addEventListener("click",async()=>{
     if(!selected||!id("e3-used").reportValidity()||id("e3-used").value==="")return;
-    const request=++simulationRequest;id("e3-sim-run").disabled=true;id("e3-sim-result").textContent="Calculating…";
+    const request=++simulationRequest;id("e3-sim-run").disabled=true;id("e3-sim-run").setAttribute("aria-busy","true");id("e3-sim-result").textContent="Calculating…";
     try{
       const result=await api("retry_preview",{...selected,outcome:id("e3-outcome").value,retries_used:id("e3-used").value});
       if(request!==simulationRequest)return;
       id("e3-sim-result").textContent=result.state+" · "+result.reason+(result.scheduled_local?" · "+result.scheduled_local:"");
     }catch(_){if(request===simulationRequest)id("e3-sim-result").textContent="Simulation unavailable.";}
-    finally{if(request===simulationRequest)id("e3-sim-run").disabled=false;}
+    finally{if(request===simulationRequest){id("e3-sim-run").disabled=false;id("e3-sim-run").removeAttribute("aria-busy");}}
   });
   loadRules().then(()=>{rule.replaceChildren(new Option("Select rule",""));rules.forEach(r=>rule.add(new Option(r.rule_name+" — "+r.action_type,r.name)));rule.disabled=!rules.length;status.textContent=rules.length?"Choose a saved rule."+(truncated?" Latest 100 rules shown.":""):"Create an automation rule first.";renderQueue();}).catch(()=>{status.textContent="Rule list unavailable.";});
 })();
