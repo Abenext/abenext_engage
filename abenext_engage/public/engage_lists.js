@@ -13,11 +13,38 @@ function enhance(table){
  clear.type="button";if(specialized)clear.textContent="Clear Selection";filter.setAttribute("aria-label","Filter loaded records by status");search.type="search";search.placeholder="Filter loaded rows";search.setAttribute("aria-label","Filter loaded rows");selectedOnly.type="checkbox";count.setAttribute("aria-live","polite");
  const label=make("label","engage-selected-filter");label.append(selectedOnly,document.createTextNode("Selected only"));
  settings.append(summary,choices);
+ const actions=make("details","engage-list-actions"),actionSummary=make("summary",null,"Actions"),actionItems=make("div","engage-list-action-menu");
+ actions.append(actionSummary,actionItems);
  const checks=cols.map((c,i)=>{const check=make("input");check.type="checkbox";check.checked=true;check.disabled=i===0||i===action;const l=make("label");l.append(check,document.createTextNode(labels[i]));choices.append(l);check.addEventListener("change",render);return check;});
- if(body.id==="provider-list-body"&&originalSearch)toolbar.append(originalSearch);else if(!specialized&&!originalSearch)toolbar.append(search);if(state>=0)toolbar.append(filter);toolbar.append(label,clear,settings,count);
+ if(body.id==="provider-list-body"&&originalSearch)toolbar.append(originalSearch);else if(!specialized&&!originalSearch)toolbar.append(search);if(state>=0)toolbar.append(filter);toolbar.append(label,clear,settings,actions,count);
  table.parentElement.before(toolbar);
  const selection=make("th"),all=make("input");all.type="checkbox";all.setAttribute("aria-label","Select all visible loaded rows");selection.append(all);header.prepend(selection);
  const rowSelection=new WeakMap();
+ function selectedRows(){return records().filter(row=>rowSelection.get(row)?.checked);}
+ function menuButton(text,fn,disabled=false){const b=make("button",null,text);b.type="button";b.disabled=disabled;b.addEventListener("click",()=>{actions.open=false;fn();});actionItems.append(b);return b;}
+ function exportRows(){
+  const rows=selectedRows();if(!rows.length)return;
+  const indices=cols.map((_,i)=>i).filter(i=>i!==action&&checks[i].checked);
+  const csvCell=value=>{let s=String(value??"");if(/^[\s\uFEFF]*[=+@-]|^[\t\r\n]/.test(s))s="'"+s;return '"'+s.replaceAll('"','""')+'"';};
+  const csv=[indices.map(i=>csvCell(labels[i])).join(","),...rows.map(row=>indices.map(i=>csvCell(row.cells[i+1].textContent.trim())).join(","))].join("\r\n");
+  const url=URL.createObjectURL(new Blob([csv],{type:"text/csv;charset=utf-8"})),link=make("a");link.href=url;link.download="engage-"+body.id+".csv";document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
+ }
+ function renderActions(){
+  const rows=selectedRows();actionSummary.textContent=rows.length?"Actions ("+rows.length+")":"Actions";actionItems.replaceChildren();
+  menuButton("Select all visible",()=>{for(const r of records())if(!r.hidden)rowSelection.get(r).checked=true;render();},!records().some(r=>!r.hidden));
+  menuButton("Clear selection",()=>{for(const r of records())rowSelection.get(r).checked=false;selectedOnly.checked=false;render();},!rows.length);
+  menuButton("Export selected (CSV)",exportRows,!rows.length);
+  if(action>=0){
+   actionItems.append(make("div","engage-list-action-hint",rows.length===1?"Record actions":"Select one record for record actions."));
+   if(rows.length===1){
+    const row=rows[0],cell=row.cells[action+1];
+    for(const control of cell.querySelectorAll("button")){
+     const title=control.getAttribute("aria-label")||control.title||control.textContent.trim();if(!title||control.hidden)continue;
+     menuButton(title,()=>{if(row.isConnected&&rowSelection.get(row)?.checked&&!control.disabled)control.click();},control.disabled);
+    }
+   }
+  }
+ }
  function records(){return Array.from(body.rows).filter(row=>row.cells.length===n||(rowSelection.has(row)&&row.cells.length===n+1));}
  function decorate(row){
   if(!rowSelection.has(row)){
@@ -57,7 +84,10 @@ function enhance(table){
   for(const row of body.rows){if(!rowSelection.has(row)&&row.cells.length===1&&row.cells[0].colSpan>1)row.cells[0].colSpan=1+checks.filter(c=>c.checked).length;}
   count.textContent=visible+" of "+rows.length+" loaded · "+chosen+" selected";
   all.checked=visible>0&&visibleChosen===visible;all.indeterminate=visibleChosen>0&&visibleChosen<visible;all.disabled=!visible;
+  renderActions();
  }
+ document.addEventListener("click",e=>{if(actions.open&&!actions.contains(e.target))actions.open=false;});
+ actions.addEventListener("keydown",e=>{if(e.key==="Escape"){actions.open=false;actionSummary.focus();}});
  all.addEventListener("change",()=>{for(const r of records())if(!r.hidden)rowSelection.get(r).checked=all.checked;render();});
  for(const el of [search,filter,selectedOnly])el.addEventListener(el===search?"input":"change",render);
  clear.addEventListener("click",()=>{search.value="";filter.value="";if(originalSearch&&originalSearch.value){originalSearch.value="";originalSearch.dispatchEvent(new Event("input",{bubbles:true}));}if(originalState&&originalState.value){originalState.value="";originalState.dispatchEvent(new Event("change",{bubbles:true}));}selectedOnly.checked=false;for(const r of records()){const check=rowSelection.get(r);if(check)check.checked=false;}render();});
@@ -65,7 +95,7 @@ function enhance(table){
  // don't alter application permissions, handlers or backend state.
  let queued=false;
  const observer=new MutationObserver(()=>{if(!queued){queued=true;queueMicrotask(()=>{queued=false;render();});}});
- observer.observe(body,{childList:true,subtree:true});
+ observer.observe(body,{childList:true,subtree:true,attributes:true,attributeFilter:["disabled"]});
  render();
 }
 function init(){for(const table of document.querySelectorAll(".provider-table"))enhance(table);}
