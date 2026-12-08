@@ -33,8 +33,12 @@ def snapshot():
     if not (settings["incoming"] or settings["outgoing"]):raise PermissionError("No enabled direction")
     doc,ai=selected(agent)
     carrier=twilio_setup_api.load(doc.get("provider_connection"))
-    voice=frappe.conf.get("abenext_engage_live_consent_tts_voice","")
-    if doc.language!="English" and (not isinstance(voice,str) or not voice or len(voice)>100):
+    mode=local.authority(frappe.conf.get("abenext_engage_live_authority"))
+    # The first local test uses English carrier disclosure, not a guessed Urdu TTS voice.
+    # The owner must confirm that the one approved recipient understands English.
+    consent_language="English" if mode==local.MODE else doc.language
+    voice="" if mode==local.MODE else frappe.conf.get("abenext_engage_live_consent_tts_voice","")
+    if consent_language!="English" and (not isinstance(voice,str) or not voice or len(voice)>100):
         raise ValueError("Approved carrier consent voice required")
     model=None
     if settings["automatic_summary"]:
@@ -45,13 +49,18 @@ def snapshot():
            "calling_number":carrier["calling_number"],"ai_key":gemini_setup.load(),"model":ai["ai_model"],
            "voice":ai["ai_voice"],"language":doc.language,"greeting":doc.greeting or "",
            "instructions":doc.instructions or "","consent_tts_voice":voice,"summary_model":model}
+    if mode==local.MODE:
+        route["consent_language"]=consent_language
     from abenext_engage.live_media_service import live_setup
     live_setup(route)
     from abenext_engage.live_call_flow import prompt
     prompt(route)
     if settings["recording"] or settings["transcript"]:prompt(route,True)
-    acceptance=hashlib.sha256(canonical({"site":site,"digest":digest,"public_origin":route["public_origin"],
-                   "consent_tts_voice":voice,"summary_model":model})).hexdigest()
+    approval={"site":site,"digest":digest,"public_origin":route["public_origin"],
+              "consent_tts_voice":voice,"summary_model":model}
+    if mode==local.MODE:
+        approval.update(authority=mode,consent_language=consent_language)
+    acceptance=hashlib.sha256(canonical(approval)).hexdigest()
     if binding(agent)!=(site,digest,settings) or load()!=saved:raise PermissionError("Saved route changed")
     return site,route,acceptance
 
@@ -84,12 +93,15 @@ def authorized():
     approved=frappe.conf.get("abenext_engage_live_owner_acceptance")
     if mode==local.MODE:
         until=frappe.conf.get("abenext_engage_live_local_until")
+        if not flag("abenext_engage_live_local_english_consent_confirmed"):
+            raise PermissionError("Owner must confirm the approved recipient understands English disclosure")
         expiry=local.authorize(site,route["settings"],acceptance,approved,until)
         if (snapshot()!=(site,route,acceptance) or stopped(private_dir())
                 or not flag("abenext_engage_live_runtime_enabled")
                 or local.authority(frappe.conf.get("abenext_engage_live_authority"))!=mode
                 or frappe.conf.get("abenext_engage_live_owner_acceptance")!=approved
-                or frappe.conf.get("abenext_engage_live_local_until")!=until):
+                or frappe.conf.get("abenext_engage_live_local_until")!=until
+                or not flag("abenext_engage_live_local_english_consent_confirmed")):
             raise PermissionError("Local approval or route changed")
         return {"route":{**route,"authorized":True,"authorization_mode":mode},"expires":expiry}
 
