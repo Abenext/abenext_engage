@@ -44,6 +44,7 @@ function group(title,definitions){
  const voiceGroup=title==="Voice testing & preview";
  const trackedTests=[];
  if(voiceGroup){
+   root.classList.add("engage-voice-progress");
    for(const {panel,details} of items){
      const button=id(testControls[panel.id]);
      const summary=details.querySelector("summary"),label=make("span","engage-process-state");
@@ -68,7 +69,8 @@ function group(title,definitions){
    const first=shown.find(({panel})=>panel.dataset.processState!=="done");
    shown.forEach(({panel,details,marker},i)=>{
      const raw=panel.dataset.processState;const state=raw&&raw!=="pending"?raw:(tracked?(panel===first?.panel?"current":"pending"):"");
-     if(state)details.dataset.state=state;else delete details.dataset.state;
+     if(voiceGroup&&!trackedTests.includes(panel))delete details.dataset.state;
+     else if(state)details.dataset.state=state;else delete details.dataset.state;
      marker.textContent=state==="done"?"✓":state==="error"?"!":state==="running"?"":String(i+1);
    });
    if(voiceGroup){
