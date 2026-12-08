@@ -66,9 +66,12 @@ def report(agent):
     state["live_enabled"]=active
     state["dispatch_available"]=active and runtime.get("dispatch_available") is True
     state["checks"]["production_media_service"]=active
+    local_active=active and runtime.get("authorization_mode")=="local-owner"
+    state["authorization_mode"]=runtime.get("authorization_mode") if active else None
+    state["checks"]["standalone_owner_authorization"]=local_active
     if active:
-        state["activation"]={"available":True,"reason":"Authorized production runtime connected."}
-        state["checks"]["approved_engage_entitlement"]=True
+        state["activation"]={"available":True,"reason":"Authorized standalone owner runtime connected." if local_active else "Authorized production runtime connected."}
+        state["checks"]["approved_engage_entitlement"]=not local_active
     from abenext_engage.live_artifact_crypto import load_key
     try:
         load_key(private_dir());key_ready=True
