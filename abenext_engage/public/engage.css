@@ -419,3 +419,15 @@ body.engage-workspace .engage-voice-progress .engage-process-step>summary{grid-t
 body.engage-workspace .engage-voice-progress .engage-process-state{grid-column:2;grid-row:1}
 body.engage-workspace .engage-voice-progress .engage-process-arrow{grid-column:3;grid-row:1}
 @media(max-width:650px){body.engage-workspace .engage-voice-progress .engage-process-step>summary{grid-template-columns:minmax(0,1fr) 12px}body.engage-workspace .engage-voice-progress .engage-process-state{grid-column:1;grid-row:2;text-align:left}body.engage-workspace .engage-voice-progress .engage-process-arrow{grid-column:2;grid-row:1/3}}
+
+/* Shared selected-row actions, available on every enhanced list. */
+.engage-list-actions{position:relative}
+.engage-list-actions>summary{list-style:none;display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:36px;box-sizing:border-box;padding:7px 12px;background:var(--cta);border:1px solid var(--cta);color:#fff;border-radius:7px;font-size:13px;font-weight:650;cursor:pointer}
+.engage-list-actions>summary::-webkit-details-marker{display:none}
+.engage-list-actions>summary::after{content:"";width:6px;height:6px;border-right:1.5px solid currentColor;border-bottom:1.5px solid currentColor;transform:rotate(45deg);margin-top:-3px}
+.engage-list-action-menu{position:absolute;top:calc(100% + 5px);left:0;z-index:40;min-width:195px;max-width:min(300px,80vw);padding:5px;background:#fff;border:1px solid var(--border);border-radius:8px;box-shadow:0 8px 24px #07132626}
+.engage-list-actions:not([open])>.engage-list-action-menu{display:none}
+.engage-list-action-menu>button{display:block;width:100%;text-align:left;padding:8px 10px;border:0;background:transparent;border-radius:5px;font:inherit;font-size:13px;color:var(--navy);cursor:pointer;white-space:normal}
+.engage-list-action-menu>button:hover:not(:disabled),.engage-list-action-menu>button:focus-visible{background:#fcebf1;color:var(--cta)}
+.engage-list-action-menu>button:disabled{opacity:.45;cursor:not-allowed}
+.engage-list-action-hint{border-top:1px solid var(--border);padding:8px 10px 4px;font-size:11px;color:var(--muted)}
