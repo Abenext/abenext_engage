@@ -43,3 +43,14 @@ class StandaloneAuthorityTests(unittest.TestCase):
                 self.check(settings={**self.settings, **change})
         with self.assertRaises(ValueError):
             scope("abenext.com", {**self.settings, "blocked_numbers": self.settings["allowed_numbers"]})
+
+    def test_english_disclosure_does_not_change_urdu_agent_language(self):
+        from abenext_engage.live_call_flow import prompt
+        route={"settings":self.settings,"public_origin":"https://abenext.com",
+               "language":"Urdu","consent_language":"English","consent_tts_voice":""}
+        body=prompt(route)
+        self.assertIn("automated AI assistant",body)
+        self.assertIn("Press one",body)
+        self.assertEqual(route["language"],"Urdu")
+        with self.assertRaises(ValueError):
+            prompt({k:v for k,v in route.items() if k!="consent_language"})
