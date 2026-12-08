@@ -42,7 +42,7 @@ class Production:
             try:
                 response=await self.source()
                 route=response["route"];expiry=response["expires"]
-                if route.get("authorized") is not True or route["public_origin"]!="https://"+self.site or not time.time()<expiry<=time.time()+300 or stopped(self.private):
+                if route.get("authorization_mode","central") not in ("central","local-owner") or (route.get("authorization_mode")=="local-owner" and self.site!="abenext.com") or route.get("authorized") is not True or route["public_origin"]!="https://"+self.site or not time.time()<expiry<=time.time()+300 or stopped(self.private):
                     raise PermissionError("Verified exact short-lived route required")
                 await asyncio.to_thread(self.ledger.archive_route,route)
                 self.route=route;self.expiry=expiry
@@ -82,6 +82,7 @@ class Production:
         enabled=self.serving and not self.disabled() and bool(r)
         return {"site":self.site,"version":__version__,"live_enabled":enabled,"dispatch_available":enabled and not active and r["settings"]["outgoing"],
                 "agent":r.get("agent"),"revision":r.get("revision"),"active":active,
+                "authorization_mode":r.get("authorization_mode","central") if enabled else None,
                 "stop_requested":stopped(self.private)}
     async def command(self,data):
         if not isinstance(data,dict):raise ValueError("Control object required")
