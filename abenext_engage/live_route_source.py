@@ -1,7 +1,7 @@
 """Local Frappe-side source for production runtime; no whitelisted secrets.
 
-The approved central signed-grant contract and exact owner acceptance remain
-mandatory. This module does not issue grants or authorize itself.
+Central signed-grant authorization remains the default. Explicit bounded local
+owner authorization is separate and restricted to abenext.com.
 """
 import hashlib
 import json
@@ -15,6 +15,7 @@ from abenext_engage.engage_license_client import fetch_grant
 from abenext_engage.common_voice_api import selected
 from abenext_engage.provider_credentials import private_dir
 from abenext_engage.live_admission import stopped
+from abenext_engage import live_local_authority as local
 from abenext_engage.live_artifact_crypto import load_key
 from abenext_engage import twilio_setup_api,gemini_setup
 
@@ -59,7 +60,14 @@ def readiness():
     require_admin()
     try:
         site,r,acceptance=snapshot()
-        return {"site":site,"agent":r["agent"],"route_digest":r["digest"],"owner_acceptance_digest":acceptance,
+        mode=local.authority(frappe.conf.get("abenext_engage_live_authority"))
+        local_scope=False
+        if mode==local.MODE:
+            try:
+                local.scope(site,r["settings"])
+                local_scope=True
+            except (ValueError,PermissionError):pass
+        return {"authorization_mode":mode,"local_scope_ready":local_scope,"site":site,"agent":r["agent"],"route_digest":r["digest"],"owner_acceptance_digest":acceptance,
                 "runtime_flag":flag("abenext_engage_live_runtime_enabled"),
                 "owner_acceptance":frappe.conf.get("abenext_engage_live_owner_acceptance")==acceptance,
                 "central_grant_check":flag("abenext_engage_grant_check_enabled"),"stop_requested":stopped(private_dir()),
@@ -68,16 +76,29 @@ def readiness():
 
 def authorized():
     require_admin()
-    if not flag("abenext_engage_live_runtime_enabled") or not flag("abenext_engage_grant_check_enabled") or stopped(private_dir()):
-        raise PermissionError("Production runtime and grant checks require explicit owner enablement")
+    mode=local.authority(frappe.conf.get("abenext_engage_live_authority"))
+    if not flag("abenext_engage_live_runtime_enabled") or stopped(private_dir()):
+        raise PermissionError("Production runtime requires explicit owner enablement")
     load_key(private_dir())
     site,route,acceptance=snapshot()
-    if frappe.conf.get("abenext_engage_live_owner_acceptance")!=acceptance:
-        raise PermissionError("Exact owner acceptance required")
+    approved=frappe.conf.get("abenext_engage_live_owner_acceptance")
+    if mode==local.MODE:
+        until=frappe.conf.get("abenext_engage_live_local_until")
+        expiry=local.authorize(site,route["settings"],acceptance,approved,until)
+        if (snapshot()!=(site,route,acceptance) or stopped(private_dir())
+                or not flag("abenext_engage_live_runtime_enabled")
+                or local.authority(frappe.conf.get("abenext_engage_live_authority"))!=mode
+                or frappe.conf.get("abenext_engage_live_owner_acceptance")!=approved
+                or frappe.conf.get("abenext_engage_live_local_until")!=until):
+            raise PermissionError("Local approval or route changed")
+        return {"route":{**route,"authorized":True,"authorization_mode":mode},"expires":expiry}
+
+    if not flag("abenext_engage_grant_check_enabled") or approved!=acceptance:
+        raise PermissionError("Central grant checks and exact owner acceptance required")
     central,public=config()
     grant=fetch_grant(central,public,load_auth(),site,route["digest"],route["settings"])
     if snapshot()!=(site,route,acceptance) or config()!=(central,public) or stopped(private_dir()):
         raise PermissionError("Route changed during authorization")
     import datetime as dt
     expiry=dt.datetime.fromisoformat(grant["expires"]).timestamp()
-    return {"route":{**route,"authorized":True},"expires":expiry}
+    return {"route":{**route,"authorized":True,"authorization_mode":"central"},"expires":expiry}
