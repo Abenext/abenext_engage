@@ -27,12 +27,14 @@ ROUTES = [
   ],
   [
     "engage_providers",
-    "id=\"provider-form\""
+    "id=\"provider-list-body\""
   ],
+  ["engage_provider_setup", "id=\"provider-cancel-new\""],
   [
     "engage_agents",
-    "id=\"agent-connection\""
+    "id=\"agent-list-body\""
   ],
+  ["engage_agent_setup", "id=\"agent-back-link\""],
   [
     "engage_studio",
     "id=\"studio-agent\""
