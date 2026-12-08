@@ -1,0 +1,45 @@
+import datetime as dt
+import unittest
+from abenext_engage.live_phone_policy import defaults
+from abenext_engage.live_local_authority import authority, authorize, scope
+
+class StandaloneAuthorityTests(unittest.TestCase):
+    def setUp(self):
+        self.now = dt.datetime(2026, 1, 1, tzinfo=dt.timezone.utc)
+        self.end = (self.now + dt.timedelta(minutes=30)).isoformat()
+        self.settings = {**defaults(), "outgoing": True, "outgoing_mode": "approved",
+                         "allowed_numbers": ["+12025550101"], "daily_calls": 1}
+        self.digest = "a" * 64
+
+    def check(self, site="abenext.com", settings=None, digest=None, until=None):
+        return authorize(site, self.settings if settings is None else settings, self.digest,
+                         self.digest if digest is None else digest, self.end if until is None else until,
+                         now=self.now)
+
+    def test_explicit_authority_and_lease(self):
+        self.assertEqual(authority(None), "central")
+        self.assertEqual(authority("central"), "central")
+        self.assertEqual(authority("local-owner"), "local-owner")
+        with self.assertRaises(PermissionError):
+            authority("anything-else")
+        self.assertEqual(self.check(), self.now.timestamp() + 120)
+        short = self.now + dt.timedelta(seconds=30)
+        self.assertEqual(self.check(until=short.isoformat()), short.timestamp())
+
+    def test_wrong_site_route_expiry_and_scope_denied(self):
+        with self.assertRaises(PermissionError):
+            self.check(site="customer.example.invalid")
+        with self.assertRaises(PermissionError):
+            self.check(digest="b" * 64)
+        for end in (self.now, self.now + dt.timedelta(hours=3), self.now.replace(tzinfo=None)):
+            with self.assertRaises(PermissionError):
+                self.check(until=end.isoformat())
+        for change in ({"incoming": True}, {"outgoing": False}, {"outgoing_mode": "manual"},
+                       {"allowed_numbers": ["+12025550101", "+12025550102"]},
+                       {"recording": True}, {"transcript": True},
+                       {"transcript": True, "automatic_summary": True},
+                       {"daily_calls": 2}, {"max_seconds": 90}):
+            with self.assertRaises(PermissionError):
+                self.check(settings={**self.settings, **change})
+        with self.assertRaises(ValueError):
+            scope("abenext.com", {**self.settings, "blocked_numbers": self.settings["allowed_numbers"]})
