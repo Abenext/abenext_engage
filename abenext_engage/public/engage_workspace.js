@@ -39,6 +39,26 @@ function group(title,definitions){
    details.open=i===0&&!panel.hidden;items.push({panel,details,marker});
  });
  const accordion=bindAccordion(root);
+ // Only explicit test outcomes count; opening a section or checking consent never passes it.
+ const testControls={"studio-local-mic":"mic-start","studio-common-test":"common-voice-run","studio-turn":"turn-stop","studio-gui-check":"gui-check-run"};
+ const voiceGroup=title==="Voice testing & preview";
+ const trackedTests=[];
+ if(voiceGroup){
+   for(const {panel,details} of items){
+     const button=id(testControls[panel.id]);
+     const summary=details.querySelector("summary"),label=make("span","engage-process-state");
+     summary.insertBefore(label,summary.lastElementChild);
+     if(!button){label.textContent="Manual test";continue;}
+     trackedTests.push(panel);
+     const syncTest=()=>{
+       const state=button.dataset.testState;
+       panel.dataset.processState=state==="success"?"done":state==="working"?"running":state==="error"?"error":"pending";
+       label.textContent=state==="success"?(panel.id==="studio-local-mic"?"Recording ready":panel.id==="studio-common-test"?"Voice sample verified":panel.id==="studio-turn"?"Response received":"Checks passed"):state==="working"?"Processing…":state==="error"?"Check result":"Not tested";
+     };
+     new MutationObserver(syncTest).observe(button,{attributes:true,attributeFilter:["data-test-state"]});
+     syncTest();
+   }
+ }
  function visible(){
    const shown=items.filter(({panel})=>!panel.hidden);
    items.forEach(({panel,details})=>{details.hidden=panel.hidden;if(panel.hidden)details.open=false;});
@@ -51,7 +71,11 @@ function group(title,definitions){
      if(state)details.dataset.state=state;else delete details.dataset.state;
      marker.textContent=state==="done"?"✓":state==="error"?"!":state==="running"?"":String(i+1);
    });
-   head.lastChild.textContent=tracked?shown.filter(({panel})=>panel.dataset.processState==="done").length+" of "+shown.length+" completed":shown.length+" sections";root.hidden=!shown.length;
+   if(voiceGroup){
+     const checks=trackedTests.filter(panel=>!panel.hidden);
+     head.lastChild.textContent=checks.filter(panel=>panel.dataset.processState==="done").length+" of "+checks.length+" browser tests completed · "+(shown.length-checks.length)+" manual";
+   }else head.lastChild.textContent=tracked?shown.filter(({panel})=>panel.dataset.processState==="done").length+" of "+shown.length+" completed":shown.length+" sections";
+   root.hidden=!shown.length;
  }
  const observer=new MutationObserver(visible);
  items.forEach(({panel})=>observer.observe(panel,{attributes:true,attributeFilter:["hidden","data-process-state"]}));
