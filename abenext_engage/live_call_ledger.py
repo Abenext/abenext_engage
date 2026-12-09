@@ -364,11 +364,34 @@ class Ledger:
         if summary is not None and (not isinstance(summary,str) or not summary.strip() or len(summary)>1000):
             raise Denied("Invalid summary")
         from abenext_engage.live_artifact_crypto import seal
+        from abenext_engage.live_commitment_policy import PREFIX
+        state="commitment_draft" if summary and summary.startswith(PREFIX) else "draft" if summary else "unconfirmed"
         encrypted=seal(self.private,request,"summary",summary.encode() if summary else None)
         with self.transaction() as db:
             return db.execute("""UPDATE live_artifacts SET summary_state=?,summary=?
                 WHERE request=? AND summary_state='reserved' AND expires>?""",
-                ("draft" if summary else "unconfirmed",encrypted,request,now)).rowcount==1
+                (state,encrypted,request,now)).rowcount==1
+
+    def commitment_evidence(self,request,*,now=None):
+        """Internal only: read a consented and unexpired draft, never expose peer hash."""
+        import json
+        from abenext_engage.live_artifact_crypto import unseal
+        from abenext_engage.live_commitment_policy import decode_review
+        now=time.time() if now is None else now
+        if not isinstance(request,str) or not REQUEST.fullmatch(request):
+            raise Denied("Invalid call identity")
+        with self.transaction() as db:
+            row=db.execute("""SELECT a.digest,c.peer_hash,b.summary,b.transcript
+                FROM attempts a JOIN live_context c ON a.request=c.request
+                JOIN live_artifacts b ON a.request=b.request
+                WHERE a.request=? AND a.state='terminal' AND a.terminal='completed'
+                AND c.consent_stage=2 AND c.media_closed=1
+                AND b.summary_state='commitment_draft' AND b.expires>?""",(request,now)).fetchone()
+            if not row or not row["summary"] or not row["transcript"]:
+                raise Denied("Consented commitment draft unavailable or expired")
+            entries=json.loads(unseal(self.private,request,"transcript",row["transcript"]))
+            data=decode_review(unseal(self.private,request,"summary",row["summary"]).decode("utf-8"),entries)
+            return {"draft":data,"digest":row["digest"],"peer_hash":row["peer_hash"]}
 
     def purge_expired(self,*,now=None):
         now=time.time() if now is None else now
