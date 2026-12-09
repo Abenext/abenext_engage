@@ -31,5 +31,12 @@ class UrduConsentTests(unittest.TestCase):
         self.assertIsNotNone(xml.find("Hangup"))
         self.assertIsNone(xml.find("Gather/Say"))
         with self.assertRaises(ValueError):prompt(route,True)
-        with self.assertRaises(ValueError):prompt({**route,"public_origin":"https://example.invalid"})
+        # The public file follows the trusted route origin, not a product domain.
+        other=fromstring(prompt({**route,"public_origin":"https://customer.example.invalid"}))
+        self.assertEqual(other.find("Gather/Play").text,url_for("customer.example.invalid",name))
+        self.assertEqual(other.find("Gather").get("action"),"https://customer.example.invalid/engage-live/consent")
+        for value in ("https://example.invalid/path","https://evil@example.invalid","http://example.invalid","https://example.invalid?x=1"):
+            with self.assertRaises(ValueError):prompt({**route,"public_origin":value})
+        for value in ("example.invalid/path","example.invalid?x=1","../example.invalid"):
+            with self.assertRaises(ValueError):url_for(value,name)
         with self.assertRaises(ValueError):prompt({**route,"consent_audio":"../../secret.wav"})
