@@ -2,6 +2,8 @@
 import re
 from abenext_engage.agent_policy import valid_id
 
+MAX_PROVIDER_SECONDS=86400
+
 FLAGS=("incoming","outgoing","automatic_greeting","recording","transcript","automatic_summary")
 LEGACY_FIELDS=set(FLAGS)|{"max_seconds","daily_calls","retention_days","allowed_numbers"}
 FIELDS=LEGACY_FIELDS|{"incoming_mode","outgoing_mode","blocked_numbers"}
@@ -24,7 +26,7 @@ def validate(values):
         if type(values[flag]) is not bool:
             raise ValueError("Boolean options required")
         out[flag]=values[flag]
-    for field,lo,hi in (("max_seconds",30,300),("daily_calls",1,100),("retention_days",1,100)):
+    for field,lo,hi in (("max_seconds",30,MAX_PROVIDER_SECONDS),("daily_calls",1,100),("retention_days",1,100)):
         n=values[field]
         if type(n) is not int or not lo<=n<=hi:
             raise ValueError(f"{field} must be a whole number from {lo} to {hi}")
