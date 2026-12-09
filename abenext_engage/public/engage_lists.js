@@ -78,13 +78,35 @@ function enhance(table){
  if(action>=0){labels[action]="Actions";cols[action].textContent="Actions";cols[action].classList.add("engage-actions-heading");}
  const specialized=body.id==="live-history-rows";const originalSearch=document.getElementById(({ "provider-list-body":"provider-list-search","e2-list":"e2-search","e3-rows":"e3-search","e4-rows":"e4-search","e5-rows":"e5-search" })[body.id]||"");const originalState=body.id==="e3-rows"?document.getElementById("e3-state-filter"):null;const state=specialized||originalState?-1:labels.findIndex(s=>/^(status|state)$/i.test(s));
  const toolbar=make("div","engage-local-list-tools"),filter=make("select"),search=make("input"),count=make("span","studio-help"),settings=make("details","engage-list-settings"),choices=make("div","engage-list-options"),summary=make("summary",null,"List Settings"),clear=make("button","studio-reset","Clear Filters"),selectedOnly=make("input");
- clear.type="button";if(specialized)clear.textContent="Clear Selection";filter.setAttribute("aria-label","Filter loaded records by status");search.type="search";search.placeholder="Filter loaded rows";search.setAttribute("aria-label","Filter loaded rows");selectedOnly.type="checkbox";count.setAttribute("aria-live","polite");
+ clear.type="button";filter.setAttribute("aria-label","Filter loaded records by status");search.type="search";search.placeholder="Filter loaded rows";search.setAttribute("aria-label","Filter loaded rows");selectedOnly.type="checkbox";count.setAttribute("aria-live","polite");
  const label=make("label","engage-selected-filter");label.append(selectedOnly,document.createTextNode("Selected only"));
  settings.append(summary,choices);
  const actions=make("details","engage-list-actions"),actionSummary=make("summary",null,"Actions"),actionItems=make("div","engage-list-action-menu");
  actions.append(actionSummary,actionItems);
  const checks=cols.map((c,i)=>{const check=make("input");check.type="checkbox";check.checked=true;check.disabled=i===0||i===action;const l=make("label");l.append(check,document.createTextNode(labels[i]));choices.append(l);check.addEventListener("change",render);return check;});
- if(body.id==="provider-list-body"&&originalSearch)toolbar.append(originalSearch);else if(!specialized&&!originalSearch)toolbar.append(search);if(state>=0)toolbar.append(filter);toolbar.append(label,clear,settings,actions,count);
+ // Move existing controls, not copies, so every original event handler and
+ // server-side filter continues to work. Do not move setup or editor fields.
+ const filterIds=({
+  "live-history-rows":["live-history-search","live-history-direction","live-history-carrier"],
+  "e3-rows":["e3-queue-rule","e3-state-filter"],
+  "e4-rows":["e4-type-filter"]
+ })[body.id]||[];
+ const moved=[];
+ function attachControl(control){
+  if(!control||moved.includes(control))return;
+  const wrapper=control.closest(".studio-field"),parent=wrapper?.parentElement;
+  const originalLabel=wrapper?.querySelector("label");
+  if(originalLabel&&!control.getAttribute("aria-label"))control.setAttribute("aria-label",originalLabel.textContent.trim());
+  if(control.tagName==="SELECT"&&originalLabel)control.title=originalLabel.textContent.trim();
+  toolbar.append(control);moved.push(control);
+  if(wrapper&&!wrapper.querySelector("input,select,button,textarea"))wrapper.hidden=true;
+  if(parent?.matches(".directory-filter,.engage-list-toolbar")&&!parent.querySelector(".studio-field:not([hidden])")&&!Array.from(parent.children).some(el=>!el.hidden&&!el.matches(".studio-field")))parent.hidden=true;
+ }
+ if(originalSearch)attachControl(originalSearch);else if(!specialized&&!filterIds.includes("live-history-search"))toolbar.append(search);
+ for(const id of filterIds)attachControl(document.getElementById(id));
+ if(body.id==="e3-rows"&&document.getElementById("e3-queue-rule"))toolbar.append(document.getElementById("e3-refresh"));
+ if(specialized){const reset=document.getElementById("live-history-reset");if(reset){reset.hidden=true;const old=reset.parentElement;if(old?.matches(".engage-list-toolbar")&&!old.querySelector(".studio-field:not([hidden])"))old.hidden=true;}}
+ if(state>=0)toolbar.append(filter);toolbar.append(label,clear,settings,actions,count);
  table.parentElement.before(toolbar);
  const selection=make("th"),all=make("input");all.type="checkbox";all.setAttribute("aria-label","Select all visible loaded rows");selection.append(all);header.prepend(selection);
  const rowSelection=new WeakMap();
@@ -157,7 +179,7 @@ function enhance(table){
  actions.addEventListener("keydown",e=>{if(e.key==="Escape"){actions.open=false;actionSummary.focus();}});
  all.addEventListener("change",()=>{for(const r of records())if(!r.hidden)rowSelection.get(r).checked=all.checked;render();});
  for(const el of [search,filter,selectedOnly])el.addEventListener(el===search?"input":"change",render);
- clear.addEventListener("click",()=>{search.value="";filter.value="";if(originalSearch&&originalSearch.value){originalSearch.value="";originalSearch.dispatchEvent(new Event("input",{bubbles:true}));}if(originalState&&originalState.value){originalState.value="";originalState.dispatchEvent(new Event("change",{bubbles:true}));}selectedOnly.checked=false;for(const r of records()){const check=rowSelection.get(r);if(check)check.checked=false;}render();});
+ clear.addEventListener("click",()=>{search.value="";filter.value="";if(originalSearch&&originalSearch.value){originalSearch.value="";originalSearch.dispatchEvent(new Event("input",{bubbles:true}));}for(const el of moved){if(el===originalSearch||el.id==="e3-queue-rule")continue;if(el.value){el.value="";el.dispatchEvent(new Event(el.tagName==="SELECT"?"change":"input",{bubbles:true}));}}selectedOnly.checked=false;for(const r of records()){const check=rowSelection.get(r);if(check)check.checked=false;}render();});
  // Render after existing app replaces rows. Observe child changes only;
  // don't alter application permissions, handlers or backend state.
  let queued=false;
