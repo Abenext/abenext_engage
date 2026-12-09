@@ -27,7 +27,7 @@ class StandaloneAuthorityTests(unittest.TestCase):
         self.assertEqual(self.check(until=short.isoformat()), short.timestamp())
 
     def test_saved_daily_budget_is_supported(self):
-        for n in (1,2,20,100):
+        for n in (1,2,20,100,10000):
             s={**self.settings,"daily_calls":n,"retention_days":100}
             self.assertEqual(scope("abenext.com",s)["daily_calls"],n)
             self.assertEqual(self.check(settings=s),self.now.timestamp()+120)
