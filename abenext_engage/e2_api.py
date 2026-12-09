@@ -65,6 +65,22 @@ def link_options(kind):
     spec = spec_for(kind)
     from zoneinfo import available_timezones
     result = {"timezones":{"rows":[{"name":z,"label":z.replace("_"," ")} for z in sorted(available_timezones()|{"UTC"}) if not z.startswith(("posix/","right/"))],"truncated":False}}
+    # Existing site-approved destinations are available in the contact editor.
+    # This is a read-only projection, not a change to the phone policy or approval.
+    if kind=="contacts" or "contact" in spec["fields"]:
+        result["outgoing_numbers"]={"available":False,"rows":[],"truncated":False}
+        try:
+            from abenext_engage.live_phone_api import load
+            from abenext_engage.live_phone_policy import permits
+            saved=load()
+            if saved:
+                settings=saved["settings"]
+                numbers=[n for n in settings["allowed_numbers"]
+                         if settings["outgoing_mode"]=="approved" and permits(settings,"outgoing",n)]
+                result["outgoing_numbers"]={"available":True,
+                    "rows":[{"name":n,"label":n} for n in numbers],"truncated":False}
+        except Exception:
+            pass
     for key, field in spec["fields"].items():
         if field["kind"] != "Link":
             continue
