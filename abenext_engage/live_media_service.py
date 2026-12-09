@@ -14,7 +14,7 @@ from xml.etree.ElementTree import Element,SubElement,tostring
 
 from abenext_engage.live_phone_policy import validate
 from abenext_engage.live_call_ledger import DIGEST,CALL_SID
-from abenext_engage.gemini_telephone_session import Bridge,relay,setup
+from abenext_engage.gemini_telephone_session import Bridge,relay,relay_resumable,setup,MAX_LOCAL_SECONDS
 
 MEDIA="/engage-live/media"
 HEALTH="/engage-live/health"
@@ -229,6 +229,13 @@ def create_app(ledger,load_authorized_route,validator_factory,connect_ai,summary
             bridge=Bridge(stream,tracks=Tracks(options["recording"]),retain_transcript=options["transcript"])
             stage="ai_relay"
             async def run_relay():
+                if options["max_seconds"]>MAX_LOCAL_SECONDS:
+                    if current.get("authorization_mode")!="local-owner" or current.get("session_resumption") is not True:
+                        raise PermissionError("Extended provider session approval required")
+                    await relay_resumable(ws,lambda:connect_ai(current),bridge,config,
+                        seconds=options["max_seconds"],greet=options["automatic_greeting"],
+                        greeting_prompt=greeting_prompt(current))
+                    return
                 async with connect_ai(current) as ai:
                     await relay(ws,ai,bridge,config,seconds=options["max_seconds"],
                                 greet=options["automatic_greeting"],
