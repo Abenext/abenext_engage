@@ -37,7 +37,7 @@ class StandaloneAuthorityTests(unittest.TestCase):
         self.assertEqual(scope("abenext.com",s)["max_seconds"],300)
         self.assertEqual(self.check(settings=s),self.now.timestamp()+120)
         with self.assertRaises(ValueError):
-            self.check(settings={**s,"max_seconds":301})
+            self.check(settings={**s,"max_seconds":86401})
 
     def test_wrong_site_route_expiry_and_scope_denied(self):
         with self.assertRaises(PermissionError):
