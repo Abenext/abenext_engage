@@ -1,4 +1,5 @@
 """Deterministic offline retrieval; no model, file parser, network, or executable content."""
+import json
 import re
 import unicodedata
 from abenext_engage.e2_policy import text_value
@@ -75,3 +76,27 @@ def reply(question, language, sources):
         excerpt = paragraph[:1000] + ("\n[Excerpt truncated]" if len(paragraph) > 1000 else "")
         return result(excerpt, "Document excerpt", row)
     return result(NO_MATCH, "No match")
+
+
+# Limit the private broker payload, not a client plan or number of records.
+# Never silently omit approved entries and then claim complete coverage.
+LIVE_CONTEXT_BYTES=16000
+
+def live_context(sources,language):
+    if language not in LANGUAGES:
+        raise ValueError("Invalid knowledge language")
+    entries=[]
+    size=2
+    for row in sources:
+        if row.get("status")!="Ready for Preview":
+            continue
+        if language!="English + Urdu" and row.get("language") not in (language,"English + Urdu"):
+            continue
+        clean=validate_knowledge({k:row.get(k) for k in KNOWLEDGE_FIELDS})
+        entry={k:clean[k] for k in ("title","source_type","language","question","content")}
+        encoded=json.dumps(entry,ensure_ascii=False,separators=(",",":"),sort_keys=True)
+        size+=len(encoded.encode("utf-8"))+1
+        if size>LIVE_CONTEXT_BYTES:
+            raise ValueError("Reviewed live knowledge exceeds context capacity")
+        entries.append(encoded)
+    return "["+",".join(sorted(entries))+"]"
