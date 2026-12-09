@@ -4,6 +4,9 @@ from abenext_engage.execution_api import enabled,process_due
 
 
 def tick():
+    # Internal follow-up creation is independently opt-in; simulation stays isolated.
+    from abenext_engage.e2_api import auto_followups_tick
+    auto_followups_tick()
     # Never elevate privileges or enable a site automatically.
     if not enabled():
         return
