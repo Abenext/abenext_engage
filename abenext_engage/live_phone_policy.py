@@ -43,6 +43,11 @@ def validate(values):
     out["allowed_numbers"]=sorted(numbers)
     return out
 
+def same_draft(existing,agent,fingerprint,settings):
+    """An unchanged save must not revoke an existing exact-route approval."""
+    return bool(existing and existing["agent"]==agent and existing["route"]==fingerprint
+                and validate(existing["settings"])==validate(settings))
+
 def permits(settings,direction,number):
     options=validate(settings)
     return (direction in ("incoming","outgoing") and options[direction] is True
