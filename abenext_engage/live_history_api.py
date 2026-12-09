@@ -78,7 +78,7 @@ def _commitment_plan(request_id,*,for_update=False):
     return person,ids,item,values,digest
 
 def _existing_tasks(ids):
-    pairs=(("review","ABX Engage Call Review"),("commitment","ABX Engage Commitment"),("followup","ABX Engage Follow Up"))
+    pairs=(("review","ABX Engage Call Review"),("followup","ABX Engage Follow Up"))
     found=[bool(frappe.db.exists(doctype,ids[kind])) for kind,doctype in pairs]
     if any(found):
         if all(found):return True
@@ -92,7 +92,7 @@ def commitment_preview(request_id,confirmation=None):
     try:
         ids=task_ids(request_id)
         if _existing_tasks(ids):
-            return {"available":False,"reason":"Commitment and follow-up already created."}
+            return {"available":False,"reason":"Follow-up already created."}
         person,ids,item,values,digest=_commitment_plan(request_id)
         return {"available":True,"contact":person.contact_name,"draft":item,"approval_digest":digest}
     except (ValueError,TypeError,KeyError,OverflowError):
@@ -115,7 +115,7 @@ def create_commitment(request_id,approval_digest,confirmation=None):
         if not hmac.compare_digest(digest,approval_digest):
             raise ValueError("Draft or contact changed. Review again.")
         try:
-            for key,kind in (("review","reviews"),("commitment","commitments"),("followup","followups")):
+            for key,kind in (("review","reviews"),("followup","followups")):
                 spec=spec_for(kind)
                 doc=frappe.get_doc({"doctype":spec["doctype"],**values[key]})
                 doc.insert(ignore_permissions=True,set_name=ids[key])
@@ -124,4 +124,4 @@ def create_commitment(request_id,approval_digest,confirmation=None):
         except BaseException:
             frappe.db.rollback()
             raise
-        return {"created":True,"commitment":ids["commitment"],"follow_up":ids["followup"],"external_dispatches":0}
+        return {"created":True,"follow_up":ids["followup"],"external_dispatches":0}
