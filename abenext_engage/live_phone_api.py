@@ -7,7 +7,7 @@ from abenext_engage.common_voice_api import selected
 from abenext_engage.provider_credentials import private_dir,read_cipher,store_cipher,check_provider
 from abenext_engage.e1_policy import attempt_lock
 from abenext_engage.gemini_setup import protected_post
-from abenext_engage.live_phone_policy import validate,defaults,validate_route,readiness,same_draft
+from abenext_engage.live_phone_policy import validate,defaults,validate_route,readiness,same_draft,field_limits,MAX_POLICY_CIPHER_BYTES
 
 def path():
     return private_dir()/"engage-live-phone-draft.enc"
@@ -84,6 +84,7 @@ def report(agent):
     if extended and not active:
         state["activation"]["reason"]="Extended calls require approved provider-retention disclosure, exact owner authorization and provider-supported duration."
     return {"available":True,"route":public,"settings":saved["settings"] if same else defaults(),
+            "field_limits":field_limits(),
             "revision":saved["revision"] if saved else "",
             "other_agent":bool(saved and not same),
             "reason":"Authorized production service connected. Calls require consent and current route approval." if active else ("Extended duration draft saved; separate long-session disclosure and owner authorization required." if extended else "Configuration only. Live calling remains locked until production service, acceptance and entitlement are approved."),
@@ -121,8 +122,8 @@ def save(agent,settings,revision="",confirmation=None):
             if not unchanged:
                 item={"agent":agent,"route":fingerprint,"settings":values,"revision":secrets.token_hex(16)}
                 cipher=encrypt(json.dumps(item,separators=(",",":")))
-                if len(cipher)>4096:
-                    raise ValueError("Configuration size limit")
+                if len(cipher)>MAX_POLICY_CIPHER_BYTES:
+                    return {"saved":False,"live_enabled":False,"reason":"Approved/blocked numbers exceed encrypted policy storage capacity."}
                 store_cipher(path(),cipher)
                 if load()!=item:
                     raise ValueError("Configuration read-back failed")
