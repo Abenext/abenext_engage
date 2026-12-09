@@ -26,6 +26,12 @@ class StandaloneAuthorityTests(unittest.TestCase):
         short = self.now + dt.timedelta(seconds=30)
         self.assertEqual(self.check(until=short.isoformat()), short.timestamp())
 
+    def test_saved_daily_budget_is_supported(self):
+        for n in (1,2,20,100):
+            s={**self.settings,"daily_calls":n,"retention_days":100}
+            self.assertEqual(scope("abenext.com",s)["daily_calls"],n)
+            self.assertEqual(self.check(settings=s),self.now.timestamp()+120)
+
     def test_wrong_site_route_expiry_and_scope_denied(self):
         with self.assertRaises(PermissionError):
             self.check(site="customer.example.invalid")
@@ -38,7 +44,7 @@ class StandaloneAuthorityTests(unittest.TestCase):
                        {"allowed_numbers": ["+12025550101", "+12025550102"]},
                        {"recording": True}, {"transcript": True},
                        {"transcript": True, "automatic_summary": True},
-                       {"daily_calls": 2}, {"max_seconds": 90}):
+                       {"max_seconds": 90}):
             with self.assertRaises(PermissionError):
                 self.check(settings={**self.settings, **change})
         with self.assertRaises(ValueError):
