@@ -6,7 +6,9 @@ from abenext_engage.execution_api import enabled,process_due
 def tick():
     # Internal follow-up creation is independently opt-in; simulation stays isolated.
     from abenext_engage.e2_api import auto_followups_tick
-    auto_followups_tick()
+    result=auto_followups_tick()
+    if result.get("created"):
+        frappe.db.commit()
     from abenext_engage.execution_api import callbacks_enabled,process_callbacks
     if callbacks_enabled():
         try:
