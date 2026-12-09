@@ -48,7 +48,7 @@
     return links[key]?.rows?.find(row => row.name === value)?.label || value || "—";
   }
   const callbackFeedback=new Map();
-  const canSchedule=kind==="commitments"||kind==="followups";
+  const canSchedule=kind==="followups";
   async function callbackApi(method,params,post=false){
     let url="/api/method/abenext_engage.execution_api."+method;
     const opts={credentials:"same-origin",cache:"no-store",headers:{"Accept":"application/json"}};
@@ -127,7 +127,7 @@
       });
       const td=document.createElement("td"), button=document.createElement("button");
       button.type="button";button.textContent="Edit";button.className="studio-reset provider-dismiss";
-      button.disabled=!loaded||!csrf||busy;button.addEventListener("click",()=>open(row));td.append(button);if(kind==="commitments"&&row.status==="Pending"){const follow=document.createElement("button");follow.type="button";follow.className="studio-reset";follow.textContent="Create Follow-up";follow.disabled=!loaded||!csrf||busy;follow.addEventListener("click",()=>followup(row));td.append(follow);}if(canSchedule&&row.status==="Pending"&&!row.callback_state){
+      button.disabled=!loaded||!csrf||busy;button.addEventListener("click",()=>open(row));td.append(button);if(canSchedule&&row.status==="Pending"&&!row.callback_state){
         const schedule=document.createElement("button");schedule.type="button";schedule.className="studio-reset";
         schedule.textContent="Schedule AI Callback";schedule.disabled=!loaded||!csrf||busy;
         schedule.addEventListener("click",()=>scheduleCallback(row));td.append(schedule);
@@ -167,6 +167,7 @@
       else if(row)field.value=val??"";
     });
     mobilePolicy(id("e2-mobile_number"));
+    if(kind==="followups"&&id("e2-contact"))id("e2-contact").disabled=Boolean(row?.commitment);
     contactPrevious=id("e2-contact")?.value||"";
     id("e2-form-title").textContent=row?"Edit record":"New record";
     id("e2-message").textContent=Object.values(links).some(x=>x.truncated)?"Link lists show the latest 100 records.":"";
@@ -184,7 +185,7 @@
     contactDialog.addEventListener("cancel",e=>{if(contactBusy)e.preventDefault();});
     contactDialog.addEventListener("close",()=>{if(dialog.open)contactSelect.focus();});
     contactSelect.addEventListener("change",()=>{
-      if(contactSelect.value!=="__new_contact__"){contactPrevious=contactSelect.value;return;}
+      if(contactSelect.value!=="__new_contact__"){if(contactSelect.value!==contactPrevious&&id("e2-call_review"))id("e2-call_review").value="";contactPrevious=contactSelect.value;return;}
       contactSelect.value=contactPrevious;
       if(busy||!loaded||!csrf||!dialog.open)return;
       contactForm.reset();
@@ -226,10 +227,6 @@
         id("e2-save").disabled=!loaded;
       }
     });
-  }
-  async function followup(row){
-    if(busy||!loaded||!csrf||!await window.EngageNotice.confirm("Create an internal follow-up from this commitment? No call or message will be sent."))return;
-    busy=true;render();try{const d=await api("followup_from_commitment",{name:row.name,expected_modified:row.modified,confirmation:"CREATE_INTERNAL_FOLLOWUP"});id("e2-list-status").textContent=d.created?"Follow-up created. Open Follow-ups.":d.reason||"Follow-up not created.";}catch(_){id("e2-list-status").textContent="Creation not confirmed. Check Follow-ups before retrying.";}finally{const feedback=id("e2-list-status").textContent;busy=false;render();id("e2-list-status").textContent=feedback;}
   }
   async function refresh(){
     const [records,options]=await Promise.all([api("list_records"),api("link_options")]);
