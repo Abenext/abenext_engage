@@ -93,9 +93,12 @@ def queue_preview(rule):
     from abenext_engage.execution_policy import LIVE_MODE
     live={}
     if result and frappe.db.exists("DocType",EXECUTION):
-        jobs=frappe.get_all(EXECUTION,filters={"mode":LIVE_MODE,"follow_up":["in",[r["name"] for r in result]]},fields=["follow_up","state"])
-        live={r.follow_up:r.state for r in jobs}
-    for item in result:item["callback_state"]=live.get(item["name"])
+        jobs=frappe.get_all(EXECUTION,filters={"mode":LIVE_MODE,"follow_up":["in",[r["name"] for r in result]]},fields=["follow_up","state","reason"])
+        live={r.follow_up:r for r in jobs}
+    for item in result:
+        job=live.get(item["name"])
+        item["callback_state"]=job.state if job else None
+        item["callback_reason"]=job.reason if job else None
     return {"rows": result, "truncated": len(rows) > 100, "as_of_utc": now.isoformat(), "mode": "Simulation only",
             "live_callbacks_enabled":callbacks_enabled() and config["action_type"]=="Callback"}
 
