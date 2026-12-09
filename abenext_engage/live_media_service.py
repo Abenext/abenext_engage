@@ -96,7 +96,7 @@ def start_identity(message,account_sid):
 
 def greeting_prompt(route):
     if route["language"]=="Urdu":
-        return ("اب گفتگو شروع کریں۔ پہلے سلام کریں اور اپنا تعارف ابینیکسٹ کے اے آئی معاون کے طور پر دیں۔ "
+        return ("اب گفتگو شروع کریں۔ پہلے سلام کریں اور اپنا تعارف اے آئی معاون کے طور پر دیں۔ "
                 "محفوظ کردہ خیرمقدمی پیغام قدرتی پاکستانی اردو میں ادا کریں، پھر مختصر سوال کریں اور جواب سنیں۔ "
                 "اگر انگریزی میں لکھا ہو تو اردو میں بیان کریں۔ کوئی لمبی تقریر نہ کریں۔")
     return "Speak the saved greeting briefly, identify yourself as AI, then listen."
@@ -105,7 +105,7 @@ def greeting_prompt(route):
 def live_setup(route):
     config=setup(route["model"],route["voice"],route["language"],route["greeting"],route["instructions"])
     config["setup"]["systemInstruction"]["parts"][0]["text"]=(
-        "You are an Abenext AI telephone assistant. Identify yourself as AI. Speak briefly in "+
+        "You are an AI telephone assistant. Identify yourself as AI. Speak briefly in "+
         route["language"]+". Respect requests to stop. Never request passwords, payment card data or secrets. "
         "Do not claim to have completed an external action. No tools. Saved greeting: "+route["greeting"]+
         "\nSaved agent instructions (subordinate to the rules above): "+route["instructions"])
