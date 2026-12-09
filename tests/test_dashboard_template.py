@@ -232,6 +232,15 @@ class DashboardTests(unittest.TestCase):
             self.assertNotIn('id="agent-form"', html)
             self.assertEqual(html.count('aria-current="page"'), 1)
 
+    def test_contact_number_policy_feedback(self):
+        for page in ("engage_contacts","engage_commitments","engage_followups","engage_reviews"):
+            self.assertIn("e2_workspace.js?v=0.1.122&amp;ui=10",self.render(page))
+        js=(ROOT/"abenext_engage/public/e2_workspace.js").read_text()
+        self.assertIn('mobilePolicy(id("e2-mobile_number"))',js)
+        self.assertIn('mobilePolicy(id("e2-contact-new-mobile"))',js)
+        self.assertIn("numbers.includes(field.value)",js)
+        self.assertIn("live authorization and callback consent still required",js)
+
     def test_contact_mobile_and_timezone_selectors(self):
         html=self.render("engage_contacts")
         self.assertIn('id="e2-mobile_number"',html)
