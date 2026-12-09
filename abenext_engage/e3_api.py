@@ -4,7 +4,7 @@ import json
 import frappe
 from abenext_engage.agent_policy import valid_id
 from abenext_engage.e2_api import require_admin
-from abenext_engage.e3_policy import RULE_FIELDS, validate_rule, preview, OUTCOMES
+from abenext_engage.e3_policy import RULE_FIELDS, validate_rule, preview, OUTCOMES, due_utc
 
 DT = "ABX Engage Automation Rule"
 FOLLOW = "ABX Engage Follow Up"
@@ -72,9 +72,9 @@ def save_rule(values, name=None, expected_modified=None):
 
 
 @frappe.whitelist(methods=["GET"])
-def queue_preview(rule):
+def queue_preview(rule=None):
     require_schema()
-    config = get_rule(rule)
+    config = get_rule(rule) if rule else None
     now = dt.datetime.now(dt.timezone.utc)
     rows = frappe.get_all(FOLLOW, filters={"status": "Pending"}, fields=FOLLOW_FIELDS,
                           order_by="due_date asc, due_time asc, name asc", limit_page_length=101)
@@ -82,7 +82,16 @@ def queue_preview(rule):
     for row in rows[:100]:
         data = context_record(row)
         try:
-            plan = preview(data, config, now)
+            if config:
+                plan = preview(data, config, now)
+            else:
+                from zoneinfo import ZoneInfo
+                due = due_utc(data)
+                blocked = data.get("contact_status") != "Active" or (data.get("commitment") and data.get("commitment_status") != "Pending")
+                plan = {"state": "Blocked" if blocked else "Due" if due <= now else "Scheduled",
+                        "reason": "Contact or commitment is not eligible" if blocked else "Choose a rule in the list to authorize or simulate",
+                        "scheduled_utc": due.isoformat(),
+                        "scheduled_local": due.astimezone(ZoneInfo(data["timezone"])).isoformat()}
         except (ValueError, TypeError, KeyError, OverflowError):
             plan = {"state": "Blocked", "reason": "Invalid stored schedule", "scheduled_utc": None}
         result.append({"name": data["name"], "subject": data["subject"], "contact_name": data["contact_name"],
@@ -100,7 +109,7 @@ def queue_preview(rule):
         item["callback_state"]=job.state if job else None
         item["callback_reason"]=job.reason if job else None
     return {"rows": result, "truncated": len(rows) > 100, "as_of_utc": now.isoformat(), "mode": "Simulation only",
-            "live_callbacks_enabled":callbacks_enabled() and config["action_type"]=="Callback"}
+            "live_callbacks_enabled":bool(config and callbacks_enabled() and config["action_type"]=="Callback")}
 
 
 @frappe.whitelist(methods=["GET"])
