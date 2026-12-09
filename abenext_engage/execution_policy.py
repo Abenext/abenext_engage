@@ -94,8 +94,10 @@ def callback_approval(record,rule,contact,route,until,now):
     plan=preview(record,rule,now)
     if rule["action_type"]!="Callback" or plan["state"] not in ("Due","Scheduled"):
         raise PermissionError("Pending active callback required")
-    if route.get("authorized") is not True or route.get("authorization_mode")!="local-owner":
+    if route.get("authorized") is not True or route.get("authorization_mode")!="local-owner" or route.get("callback_dispatch_allowed") is not True:
         raise PermissionError("Standalone owner authorization required")
+    if route["settings"].get("automatic_greeting") is not True:
+        raise PermissionError("Enable the saved automatic greeting for scheduled callbacks")
     if route["settings"]["outgoing_mode"]!="approved" or not permits(route["settings"],"outgoing",contact.get("mobile_number")):
         raise PermissionError("Contact mobile number must be approved")
     if contact.get("status")!="Active" or record.get("contact")!=contact.get("name"):
