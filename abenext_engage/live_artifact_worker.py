@@ -19,7 +19,9 @@ def finalize_media(ledger,request,options,bridge,relay_ok):
     tracks=bridge.tracks.buffers if options["recording"] and bridge.tracks else {}
     metrics={"relay_completed":relay_ok is True,"input_frames":bridge.received,"output_frames":bridge.sent,
              "turns":bridge.turns,"interruptions":bridge.interruptions,"stop_requested":bridge.stop_requested,
-             "recording_truncated":bool(bridge.tracks and bridge.tracks.truncated)}
+             "recording_truncated":bool(bridge.tracks and bridge.tracks.truncated),
+             "setup_latency_ms":getattr(bridge,"setup_latency_ms",None),
+             "first_audio_after_setup_ms":getattr(bridge,"first_audio_latency_ms",None)}
     ledger.close_media(request,time.time()+options["retention_days"]*86400,
         bridge.transcript if options["transcript"] else None,wav(tracks.get("tester")),wav(tracks.get("agent_sent")),
         options["automatic_summary"] and relay_ok,metrics)
