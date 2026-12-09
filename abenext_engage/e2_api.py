@@ -187,7 +187,7 @@ def _auto_followup(name):
     if not row or row.status!="Pending":
         return False
     # A cancelled/completed task is a deliberate decision. Never recreate it automatically.
-    if frappe.db.exists(target["doctype"],{"commitment":name}):
+    if frappe.db.get_value(target["doctype"],{"commitment":name},"name",for_update=True):
         return False
     contact_status=frappe.db.get_value("ABX Engage Contact",row.contact,"status")
     review=None
@@ -270,7 +270,7 @@ def merge_legacy_followups(apply=False):
     for name in names:
         try:
             row=frappe.db.get_value(source["doctype"],name,record_fields(source),as_dict=True,for_update=True)
-            if not row or frappe.db.exists(target["doctype"],{"commitment":name}):
+            if not row or frappe.db.get_value(target["doctype"],{"commitment":name},"name",for_update=True):
                 result["skipped"]+=1
                 continue
             values=validate_record("followups",{"contact":row.contact,"commitment":name,
