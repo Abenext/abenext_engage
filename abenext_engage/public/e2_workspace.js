@@ -19,6 +19,31 @@
     if (!response.ok || result.exc || result.exception || !("message" in result)) throw Error("Request failed");
     return result.message;
   }
+  // Show policy eligibility before saving or scheduling; no implicit approval.
+  function mobilePolicy(field){
+    if(!field)return;
+    const listId=field.id+"-approved-list";
+    let list=id(listId),note=id(field.id+"-policy");
+    if(!list){
+      list=document.createElement("datalist");list.id=listId;
+      field.setAttribute("list",listId);
+      note=document.createElement("p");note.id=field.id+"-policy";note.className="studio-help";note.setAttribute("aria-live","polite");
+      field.after(list,note);
+      field.addEventListener("input",()=>mobilePolicy(field));
+    }
+    const policy=links.outgoing_numbers;
+    const numbers=(policy?.rows||[]).map(r=>r.name);
+    if(JSON.stringify(Array.from(list.options,o=>o.value))!==JSON.stringify(numbers)){
+      list.replaceChildren(...numbers.map(n=>new Option(n,n)));
+    }
+    if(!policy?.available){note.textContent="Saved call policy unavailable. Contact can be saved; live calling needs operator review.";return;}
+    if(!field.value){note.textContent="Enter the contact's own international number. Existing approved numbers are suggested.";return;}
+    if(numbers.includes(field.value)){
+      note.textContent="Number matches saved outgoing policy. Verify it belongs to this contact; live authorization and callback consent still required.";
+      return;
+    }
+    note.textContent="Number not approved for outgoing calls. You can save the contact, but live callbacks need owner approval of the calling policy.";
+  }
   function label(key,value) {
     return links[key]?.rows?.find(row => row.name === value)?.label || value || "—";
   }
@@ -66,6 +91,7 @@
       }
       else if(row)field.value=val??"";
     });
+    mobilePolicy(id("e2-mobile_number"));
     contactPrevious=id("e2-contact")?.value||"";
     id("e2-form-title").textContent=row?"Edit record":"New record";
     id("e2-message").textContent=Object.values(links).some(x=>x.truncated)?"Link lists show the latest 100 records.":"";
@@ -87,6 +113,7 @@
       contactSelect.value=contactPrevious;
       if(busy||!loaded||!csrf||!dialog.open)return;
       contactForm.reset();
+      mobilePolicy(id("e2-contact-new-mobile"));
       fillTimezones(id("e2-contact-new-timezone"),id("e2-timezone")?.value||defaultTimezone||"");
       message.textContent="";
       save.disabled=false;
