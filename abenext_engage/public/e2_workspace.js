@@ -57,6 +57,13 @@
         field.disabled=false;
       }
       if(key==="timezone")fillTimezones(field,row?(val||""):defaultTimezone);
+      else if(key==="due_time"){
+        // Minute precision for new schedules avoids Safari's extra seconds segment.
+        // Preserve existing schedules that actually have nonzero seconds.
+        const time=String(val||"");
+        field.step=/^\d{2}:\d{2}:[0-5][1-9]$|^\d{2}:\d{2}:[1-5]0$/.test(time)?"1":"60";
+        field.value=row?time:"";
+      }
       else if(row)field.value=val??"";
     });
     contactPrevious=id("e2-contact")?.value||"";
