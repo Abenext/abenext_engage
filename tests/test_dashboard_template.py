@@ -232,6 +232,16 @@ class DashboardTests(unittest.TestCase):
             self.assertNotIn('id="agent-form"', html)
             self.assertEqual(html.count('aria-current="page"'), 1)
 
+    def test_ai_commitment_review_in_existing_history(self):
+        html=self.render("engage_history")
+        self.assertIn("live_history.js?v=0.1.122&amp;ui=2",html)
+        js=(ROOT/"abenext_engage/public/live_history.js").read_text()
+        self.assertIn("Review AI Commitment",js)
+        self.assertIn('commitmentApi("commitment_preview"',js)
+        self.assertIn('EngageNotice.confirm(text,"Create reviewed commitment and follow-up")',js)
+        self.assertIn('commitmentApi("create_commitment"',js)
+        self.assertIn("No call will be scheduled or sent.",js)
+
     def test_direct_callback_from_existing_lists(self):
         for page in ("engage_commitments","engage_followups"):
             self.assertIn("e2_workspace.js?v=0.1.122&amp;ui=11",self.render(page))
