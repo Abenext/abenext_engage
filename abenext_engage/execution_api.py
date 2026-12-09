@@ -235,6 +235,39 @@ CALLBACK_REASONS={
     "Live media service unavailable or version mismatch":"Live media service unavailable or version mismatch. Check Voice Studio.",
 }
 @frappe.whitelist(methods=["GET"])
+def direct_callback_options(kind,name):
+    """Resolve an existing follow-up and saved rules without creating or authorizing anything."""
+    schema()
+    if kind not in ("commitments","followups") or not valid_id(name):
+        raise ValueError("Invalid callback source")
+    if not callbacks_enabled():
+        return {"available":False,"reason":"Live callbacks are disabled for this site."}
+    if kind=="commitments":
+        source=frappe.db.get_value("ABX Engage Commitment",name,["contact","status"],as_dict=True)
+        if not source or source.status!="Pending":
+            return {"available":False,"reason":"Commitment is not pending."}
+        linked=frappe.get_all(FOLLOW,filters={"commitment":name,"contact":source.contact,"status":"Pending"},
+                              fields=["name"],limit_page_length=2)
+        if len(linked)!=1:
+            return {"available":False,"reason":"Exactly one pending linked follow-up is required. Check linked follow-ups."}
+        follow_up=linked[0].name
+    else:
+        follow_up=name
+    if frappe.db.get_value(FOLLOW,follow_up,"status")!="Pending":
+        return {"available":False,"reason":"Follow-up is not pending."}
+    job=frappe.db.get_value(DT,live_job_id(follow_up),["state","reason","mode"],as_dict=True)
+    if job:
+        return {"available":False,"reason":("Callback: "+job.state+" — "+(job.reason or "")) if job.mode==LIVE_MODE else "Execution identity already exists."}
+    rules=frappe.get_all(RULE_DT,filters={"action_type":"Callback","status":"Draft"},
+                         fields=["name","rule_name"],order_by="rule_name asc,name asc",limit_page_length=101)
+    if not rules:
+        return {"available":False,"reason":"Create a callback rule in Automation first."}
+    if len(rules)>100:
+        return {"available":False,"reason":"More than 100 callback rules; select a rule in Follow-up Queue."}
+    return {"available":True,"follow_up":follow_up,"rules":[{"name":r.name,"label":r.rule_name} for r in rules]}
+
+
+@frappe.whitelist(methods=["GET"])
 def callback_preview(follow_up,rule):
     schema()
     if not callbacks_enabled():
