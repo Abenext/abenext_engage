@@ -417,7 +417,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="engage-csrf" content="{{ engage_csrf_token | default('', true) | e }}">
 <title>Abenext Engage | {{ workspace_title }}</title>
-<link rel="stylesheet" href="/assets/abenext_engage/engage.css?v=0.1.122&amp;ui=17">
+<link rel="stylesheet" href="/assets/abenext_engage/engage.css?v=0.1.122&amp;ui=18">
 <script src="/assets/abenext_engage/engage_notice.js?v=0.1.122&amp;ui=8" defer></script>
 <script src="/assets/abenext_engage/engage_progress.js?v=0.1.122"></script><script src="/assets/abenext_engage/engage_status.js?v=0.1.122" defer></script>
 </head>
@@ -653,7 +653,7 @@
 <div class="provider-dialog-footer engage-record-actions"><button id="e2-contact-save" type="submit" form="e2-contact-form" class="studio-save">Save Contact</button><button id="e2-contact-cancel" type="button" class="studio-reset provider-dismiss">Cancel</button></div>
 </dialog>
 {% endif %}
-</section><script src="/assets/abenext_engage/e2_workspace.js?v=0.1.122&amp;ui=10" defer></script>
+</section><script src="/assets/abenext_engage/e2_workspace.js?v=0.1.122&amp;ui=11" defer></script>
 {% elif workspace_page == "reviews" %}
 <section class="studio e2-workspace" id="e2-workspace" data-e2-kind="reviews">
 <div class="studio-heading"><div class="card-icon">{{ icon("list") }}</div><div><div class="section-kicker">WORKFLOW MANAGEMENT</div><h2>Call Reviews</h2><p>Manage fictional preview records. No calls, messages or reminders are sent.</p></div><span class="status-pill">Administrator preview</span></div>
@@ -682,7 +682,7 @@
 <div class="provider-dialog-footer engage-record-actions"><button id="e2-contact-save" type="submit" form="e2-contact-form" class="studio-save">Save Contact</button><button id="e2-contact-cancel" type="button" class="studio-reset provider-dismiss">Cancel</button></div>
 </dialog>
 {% endif %}
-</section><script src="/assets/abenext_engage/e2_workspace.js?v=0.1.122&amp;ui=10" defer></script>
+</section><script src="/assets/abenext_engage/e2_workspace.js?v=0.1.122&amp;ui=11" defer></script>
 {% elif workspace_page == "commitments" %}
 <section class="studio e2-workspace" id="e2-workspace" data-e2-kind="commitments">
 <div class="studio-heading"><div class="card-icon">{{ icon("list") }}</div><div><div class="section-kicker">WORKFLOW MANAGEMENT</div><h2>Commitments</h2><p>Manage fictional preview records. No calls, messages or reminders are sent.</p></div><span class="status-pill">Administrator preview</span></div>
@@ -712,7 +712,7 @@
 <div class="provider-dialog-footer engage-record-actions"><button id="e2-contact-save" type="submit" form="e2-contact-form" class="studio-save">Save Contact</button><button id="e2-contact-cancel" type="button" class="studio-reset provider-dismiss">Cancel</button></div>
 </dialog>
 {% endif %}
-</section><script src="/assets/abenext_engage/e2_workspace.js?v=0.1.122&amp;ui=10" defer></script>
+</section><script src="/assets/abenext_engage/e2_workspace.js?v=0.1.122&amp;ui=11" defer></script>
 {% elif workspace_page == "followups" %}
 <section class="studio e2-workspace" id="e2-workspace" data-e2-kind="followups">
 <div class="studio-heading"><div class="card-icon">{{ icon("list") }}</div><div><div class="section-kicker">WORKFLOW MANAGEMENT</div><h2>Follow-ups</h2><p>Manage internal follow-up tasks. When site automation is enabled, eligible saved commitments create follow-ups automatically. No calls, messages or reminders are sent.</p></div><span class="status-pill">Internal workflow</span></div>
@@ -743,7 +743,7 @@
 <div class="provider-dialog-footer engage-record-actions"><button id="e2-contact-save" type="submit" form="e2-contact-form" class="studio-save">Save Contact</button><button id="e2-contact-cancel" type="button" class="studio-reset provider-dismiss">Cancel</button></div>
 </dialog>
 {% endif %}
-</section><script src="/assets/abenext_engage/e2_workspace.js?v=0.1.122&amp;ui=10" defer></script>
+</section><script src="/assets/abenext_engage/e2_workspace.js?v=0.1.122&amp;ui=11" defer></script>
 {% elif workspace_page == "automation" %}
 <section class="studio e3-workspace" id="e3-workspace" data-e3-page="rules">
 <div class="studio-heading"><div class="card-icon">{{ icon("settings") }}</div><div><div class="section-kicker">AUTOMATION MANAGEMENT</div><h2>Automation Rules</h2><p>Configure callback and reminder plans. No external action is dispatched.</p></div><span class="status-pill">Simulation only</span></div>
