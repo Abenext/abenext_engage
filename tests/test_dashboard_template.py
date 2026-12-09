@@ -194,6 +194,19 @@ class DashboardTests(unittest.TestCase):
             self.assertNotIn('id="agent-form"', html)
             self.assertEqual(html.count('aria-current="page"'), 1)
 
+    def test_inline_contact_creation_on_linked_pages(self):
+        for kind in ("reviews","commitments","followups"):
+            html=self.render("engage_"+kind)
+            self.assertEqual(html.count('id="e2-contact-dialog"'),1)
+            self.assertIn('id="e2-contact-form"',html)
+            self.assertIn('name="contact_name"',html)
+            self.assertIn('name="reference"',html)
+            self.assertIn('name="timezone"',html)
+            self.assertIn('form="e2-contact-form"',html)
+            self.assertIn("Save Contact",html)
+            self.assertIn("No calls or messages are sent.",html)
+        self.assertNotIn('id="e2-contact-dialog"',self.render("engage_contacts"))
+
     def test_e3_pages(self):
         for page,kind in (("automation","rules"),("queue","queue")):
             html=self.render("engage_"+page)
