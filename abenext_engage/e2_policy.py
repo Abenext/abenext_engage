@@ -140,6 +140,11 @@ SPECS = json.loads(r'''{
         "required": false,
         "options": "ABX Engage Commitment"
       },
+      "call_review": {
+        "kind": "Link",
+        "required": false,
+        "options": "ABX Engage Call Review"
+      },
       "subject": {
         "kind": "Data",
         "required": true
