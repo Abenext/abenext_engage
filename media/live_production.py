@@ -88,20 +88,24 @@ class Production:
         if not isinstance(data,dict):raise ValueError("Control object required")
         action=data.get("action")
         if action=="status" and set(data)=={"action"}:return await self.state()
-        if action=="start" and set(data)=={"action","agent","revision","request","number","confirmation","contact_permission","charges_confirmed"}:
+        base={"action","agent","revision","request","number","confirmation","contact_permission","charges_confirmed"}
+        scheduled=action=="scheduled_callback" and set(data)==base|{"route_digest","purpose"}
+        if (action=="start" and set(data)==base) or scheduled:
             if data["confirmation"]!="AUTHORIZE_APPROVED_OUTGOING_CALL_AND_CHARGES" or data["contact_permission"] is not True or data["charges_confirmed"] is not True:
                 raise PermissionError("Explicit call permission and charges required")
             if not self.serving:raise PermissionError("Media listener not ready")
             r=await self.current()
             if (r["agent"],r["revision"])!=(data["agent"],data["revision"]) or not permits(r["settings"],"outgoing",data["number"]):
                 raise PermissionError("Exact saved route and approved destination required")
+            if scheduled and (r["digest"]!=data["route_digest"] or r.get("authorization_mode")!="local-owner" or r["settings"]["outgoing_mode"]!="approved"):
+                raise PermissionError("Exact approved callback route required")
             # Bind the operator selection throughout the dispatch; do not silently use a newly saved agent.
             async def exact():
                 latest=await self.current()
                 if not self.serving or latest["digest"]!=r["digest"]:raise PermissionError("Route changed")
                 return latest
             carrier=Carrier(self.ledger,exact,self.original)
-            return await CallFlow(self.ledger,exact,self.validator).outgoing(data["request"],data["number"],data["confirmation"],carrier=carrier)
+            return await CallFlow(self.ledger,exact,self.validator).outgoing(data["request"],data["number"],data["confirmation"],carrier=carrier,**({"purpose":data["purpose"]} if scheduled else {}))
         if action=="end" and set(data)=={"action","request","confirmation"} and data["confirmation"]=="END_KNOWN_LIVE_CALL":
             await asyncio.to_thread(self.ledger.request_end,data["request"])
             return {"stop_requested":True,"carrier_termination_confirmed":False}
