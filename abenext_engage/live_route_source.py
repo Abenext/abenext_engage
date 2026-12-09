@@ -92,6 +92,11 @@ def snapshot():
             route["digest"]=hashlib.sha256(canonical({"base_digest":route["digest"],"knowledge_digest":knowledge_hash})).hexdigest()
     if flag("abenext_engage_live_callbacks_enabled"):
         route["callback_dispatch_allowed"]=True
+    if flag("abenext_engage_live_commitment_drafts"):
+        if mode==local.MODE or not (settings["transcript"] and settings["automatic_summary"]):
+            raise PermissionError("Commitment drafts require separately authorized transcript and summary consent")
+        route["commitment_drafts"]=True
+        route["digest"]=hashlib.sha256(canonical({"base_digest":route["digest"],"commitment_drafts":True})).hexdigest()
     from abenext_engage.live_media_service import live_setup
     live_setup(route)
     from abenext_engage.live_call_flow import prompt
@@ -105,6 +110,7 @@ def snapshot():
         if consent_audio:
             approval.update(consent_audio=consent_audio)
     if knowledge_hash is not None:approval["knowledge_digest"]=knowledge_hash
+    if route.get("commitment_drafts"):approval["commitment_drafts"]=True
     acceptance=hashlib.sha256(canonical(approval)).hexdigest()
     if binding(agent)!=(site,digest,settings) or load()!=saved:raise PermissionError("Saved route changed")
     return site,route,acceptance
@@ -122,7 +128,7 @@ def readiness():
                 local_scope=True
             except (ValueError,PermissionError):pass
         return {"authorization_mode":mode,"local_scope_ready":local_scope,"consent_language":r.get("consent_language",r["language"]),"consent_audio":r.get("consent_audio"),"site":site,"agent":r["agent"],"route_digest":r["digest"],"owner_acceptance_digest":acceptance,
-                "knowledge_enabled":flag("abenext_engage_live_knowledge_enabled"),"knowledge_digest":r.get("knowledge_digest"),
+                "commitment_drafts_enabled":r.get("commitment_drafts") is True,"knowledge_enabled":flag("abenext_engage_live_knowledge_enabled"),"knowledge_digest":r.get("knowledge_digest"),
                 "runtime_flag":flag("abenext_engage_live_runtime_enabled"),
                 "owner_acceptance":frappe.conf.get("abenext_engage_live_owner_acceptance")==acceptance,
                 "central_grant_check":flag("abenext_engage_grant_check_enabled"),"stop_requested":stopped(private_dir()),
