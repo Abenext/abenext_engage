@@ -1,11 +1,13 @@
 """Bounded Gemini/Twilio protocol core. No public endpoint or call authority."""
 import asyncio
 import base64
+import copy
 import json
 import re
 from urllib.parse import urlencode
 from abenext_engage.gemini_policy import MODELS, VOICES, validate_key
 from abenext_engage.gemini_telephone_audio import TelephoneAudio
+from abenext_engage.live_phone_policy import MAX_PROVIDER_SECONDS
 
 MAX_EVENTS=12000
 MAX_QUEUE=150
@@ -17,6 +19,9 @@ ACK_TIMEOUT=8
 MAX_TURNS=12
 MAX_SECONDS=90
 MAX_LOCAL_SECONDS=300
+
+class ResumeSession(Exception):
+    """Internal planned provider rotation; never expose a session handle."""
 
 def setup(model,voice,language,greeting="",instructions=""):
     for value,limit in ((greeting,500),(instructions,4000)):
@@ -163,11 +168,11 @@ async def configure(ai,configuration):
                 return
     raise ValueError("Provider setup not confirmed")
 
-async def relay(carrier,ai,bridge,configuration,seconds=MAX_SECONDS,greet=False,greeting_prompt=None,*,extended_local=False):
+async def relay(carrier,ai,bridge,configuration,seconds=MAX_SECONDS,greet=False,greeting_prompt=None,*,extended_local=False,resume_state=None):
     """Injected sockets; caller owns verified carrier handshake and cleanup.
     No retries, no persistent audio/transcripts, no carrier API actions.
     """
-    limit=MAX_LOCAL_SECONDS if extended_local is True else MAX_SECONDS
+    limit=(MAX_PROVIDER_SECONDS if resume_state is not None else MAX_LOCAL_SECONDS) if extended_local is True else MAX_SECONDS
     if type(seconds) is not int or not 1<=seconds<=limit:
         raise ValueError("Invalid deadline")
     multiplier=max(1,(seconds+MAX_SECONDS-1)//MAX_SECONDS)
@@ -189,7 +194,22 @@ async def relay(carrier,ai,bridge,configuration,seconds=MAX_SECONDS,greet=False,
                 # Gemini can generate audio faster than telephone playout.
                 # Reserve each mark only when sending it, and let upstream
                 # continue receiving carrier acknowledgements while we wait.
-                events=bridge.provider(json.loads(await ai.recv()),defer=True)
+                message=json.loads(await ai.recv())
+                if resume_state is not None and isinstance(message,dict) and "error" not in message and "toolCall" not in message:
+                    if "sessionResumptionUpdate" in message:
+                        update=message["sessionResumptionUpdate"]
+                        if not isinstance(update,dict):
+                            raise ValueError("Invalid resumption update")
+                        handle=update.get("newHandle")
+                        if update.get("resumable") is True and isinstance(handle,str) and 0<len(handle)<=4096:
+                            resume_state["handle"]=handle
+                        elif update.get("resumable") is False:
+                            resume_state["handle"]=None
+                    if "goAway" in message:
+                        if not resume_state.get("handle"):
+                            raise ValueError("Provider resumption unavailable")
+                        raise ResumeSession()
+                events=bridge.provider(message,defer=True)
                 for index,event in enumerate(events):
                     if event.get("event")=="media":
                         async with asyncio.timeout(ACK_TIMEOUT):
@@ -206,14 +226,50 @@ async def relay(carrier,ai,bridge,configuration,seconds=MAX_SECONDS,greet=False,
         tasks=[asyncio.create_task(upstream()),asyncio.create_task(downstream())]
         try:
             done,_=await asyncio.wait(tasks,return_when=asyncio.FIRST_COMPLETED)
-            for task in done:
-                task.result()
+            for task in tasks:
+                if task in done:
+                    task.result()
+                    if task is tasks[0] and resume_state is not None:
+                        break
         finally:
             for task in tasks:
                 task.cancel()
             await asyncio.gather(*tasks,return_exceptions=True)
             bridge.flush_transcript()
     return {"input_frames":bridge.received,"output_frames":bridge.sent,"turns":bridge.turns,"interruptions":bridge.interruptions}
+
+async def relay_resumable(carrier,open_ai,bridge,configuration,*,seconds,greet=False,greeting_prompt=None):
+    """Rotate the AI websocket within the same already-authorized carrier call.
+    Requires explicit owner and participant disclosure at the caller.
+    A missing handle, unexpected provider error or exhausted budget fails closed.
+    No new dial, no disk storage of handles, no replay of caller audio.
+    """
+    if type(seconds) is not int or not MAX_LOCAL_SECONDS<seconds<=MAX_PROVIDER_SECONDS:
+        raise ValueError("Invalid extended deadline")
+    if bridge.retain_transcript or (bridge.tracks is not None and bridge.tracks.enabled):
+        raise ValueError("Extended mode does not retain local artifacts")
+    config=copy.deepcopy(configuration)
+    config["setup"]["contextWindowCompression"]={"slidingWindow":{}}
+    handle=None
+    rotations=0
+    async with asyncio.timeout(seconds):
+        while True:
+            config["setup"]["sessionResumption"]={"handle":handle} if handle else {}
+            state={"handle":None}
+            try:
+                async with open_ai() as ai:
+                    return await relay(carrier,ai,bridge,config,seconds=seconds,
+                        greet=greet and rotations==0,greeting_prompt=greeting_prompt,
+                        extended_local=True,resume_state=state)
+            except ResumeSession:
+                rotations+=1
+                if rotations>1+seconds//60 or not state.get("handle"):
+                    raise ValueError("Provider rotation limit") from None
+                handle=state["handle"]
+                # Drop only unplayed output; do not replay private caller data.
+                bridge.audio.interrupt_output()
+                bridge.pending.clear()
+                await carrier.send_json({"event":"clear","streamSid":bridge.stream})
 
 def self_test():
     stream="MZ"+"0"*32
