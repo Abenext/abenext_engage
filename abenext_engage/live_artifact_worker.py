@@ -55,5 +55,8 @@ async def summary_tick(ledger,load_route,provider):
             result=draft(answer)
     except Exception:
         pass
-    await asyncio.to_thread(ledger.save_summary,request,result)
+    if route.get("commitment_drafts") is True:
+        await asyncio.to_thread(ledger.save_summary,request,result,commitment_scope=True)
+    else:
+        await asyncio.to_thread(ledger.save_summary,request,result)
     return result is not None
