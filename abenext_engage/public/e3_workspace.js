@@ -75,17 +75,20 @@
   }
   const rule=id("e3-queue-rule"),filter=id("e3-state-filter"),dialog=id("e3-sim-dialog");
   let previewRequest=0, simulationRequest=0, queueReady=false,liveCallbacks=false,callbackBusy=false;
+  const feedback=new Map();
   function renderQueue(){
     rowsEl.replaceChildren();
     const matches=rows.filter(r=>!filter.value||r.state===filter.value);
     matches.forEach(r=>{
-      const actions=row([r.subject,r.contact_name,r.scheduled_local||r.reason,r.scheduled_utc,r.state+(r.callback_state?" · "+r.callback_state:"")],"Simulate",()=>openSim(r),!queueReady||r.state==="Blocked"||callbackBusy);
+      const note=feedback.get(rule.value+":"+r.name);
+      const actions=row([r.subject,r.contact_name,r.scheduled_local||"—",r.scheduled_utc,r.callback_state||r.state,note?.text||r.callback_reason||(r.state==="Blocked"?r.reason:liveCallbacks?"Ready for eligibility check":"Preview only; live callback not enabled")],"Simulate",()=>openSim(r),!queueReady||r.state==="Blocked"||callbackBusy);
+      const reason=actions.previousElementSibling;reason.classList.add("engage-callback-reason");reason.setAttribute("aria-live","polite");if(note)reason.dataset.kind=note.kind;
       if(liveCallbacks&&!r.callback_state&&r.state!=="Blocked"){
         const b=document.createElement("button");b.type="button";b.className="studio-reset";b.textContent="Authorize Callback";
         b.disabled=!queueReady||callbackBusy||!csrf;b.addEventListener("click",()=>authorize(r));actions.append(b);
       }
     });
-    if(!matches.length)empty(6,rule.value?"No matching preview rows.":"Select a rule first.");
+    if(!matches.length)empty(7,rule.value?"No matching preview rows.":"Select a rule first.");
     if(queueReady)status.textContent=matches.length+" of "+rows.length+" preview rows · "+queueLabel;
   }
   async function refreshQueue(){
@@ -113,22 +116,28 @@
   async function authorize(record){
     if(!queueReady||!liveCallbacks||callbackBusy||!csrf)return;
     const links={follow_up:record.name,rule:rule.value};
-    callbackBusy=true;renderQueue();
+    const key=links.rule+":"+links.follow_up;
+    const note=(text,kind)=>feedback.set(key,{text,kind});
+    callbackBusy=true;note("Checking callback eligibility…","working");renderQueue();
     try{
       const plan=await callbackApi("callback_preview",links);
-      if(rule.value!==links.rule||!plan.digest||!plan.rule_revision)return;
+      if(rule.value!==links.rule){feedback.delete(key);return;}
+      if(plan.eligible===false){note(plan.reason,"warning");return;}
+      if(!plan.digest||!plan.rule_revision){note("Eligibility not confirmed. Refresh and check Voice Studio.","warning");return;}
       const text="Authorize a scheduled AI callback to "+plan.number+" at "+plan.scheduled_local+
         " for: "+plan.subject+". Up to "+plan.max_attempts+" paid attempt(s), each limited to "+plan.max_seconds+
         " seconds. Dispatch may occur within five minutes of the due time, only before approval expires at "+plan.until+
         ". By confirming, you verify that this recipient agreed to the callback, including permitted retries, and authorize provider charges and sharing the purpose with the AI after consent.";
-      if(!await window.EngageNotice.confirm(text,"Authorize scheduled callback"))return;
-      if(rule.value!==links.rule)return;
-      await callbackApi("authorize_callback",{...links,approval_digest:plan.digest,rule_revision:plan.rule_revision,
+      if(!await window.EngageNotice.confirm(text,"Authorize scheduled callback")){feedback.delete(key);return;}
+      if(rule.value!==links.rule){feedback.delete(key);return;}
+      note("Saving authorization…","working");renderQueue();
+      const saved=await callbackApi("authorize_callback",{...links,approval_digest:plan.digest,rule_revision:plan.rule_revision,
           contact_permission:true,charges_confirmed:true,confirmation:"AUTHORIZE_SCHEDULED_CALLBACK"},true);
+      if(!saved?.name||saved.state!=="Scheduled")throw Error("Unconfirmed");
+      feedback.delete(key);
       await refreshQueue();
-      window.EngageNotice.report("Callback scheduled. Monitor actual carrier results in Execution Monitor.","success");
     }catch(_){
-      window.EngageNotice.report("Callback not confirmed. Check the approved mobile, automatic greeting, live owner window and Execution Monitor before retrying.","warning");
+      note("Callback not confirmed. Refresh and check Execution Monitor before retrying.","warning");
     }finally{callbackBusy=false;renderQueue();}
   }
   function openSim(record){
