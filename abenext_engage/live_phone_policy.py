@@ -24,7 +24,7 @@ def validate(values):
         if type(values[flag]) is not bool:
             raise ValueError("Boolean options required")
         out[flag]=values[flag]
-    for field,lo,hi in (("max_seconds",30,90),("daily_calls",1,100),("retention_days",1,100)):
+    for field,lo,hi in (("max_seconds",30,300),("daily_calls",1,100),("retention_days",1,100)):
         n=values[field]
         if type(n) is not int or not lo<=n<=hi:
             raise ValueError(f"{field} must be a whole number from {lo} to {hi}")
