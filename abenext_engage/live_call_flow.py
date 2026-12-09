@@ -28,7 +28,11 @@ def prompt(route,artifacts=False):
         if options["transcript"]: items.append("transcript storage")
         if options["automatic_summary"]: items.append("AI summary generation from your transcript")
         text="This call requests "+", ".join(items)+". Records are retained for up to "+str(options["retention_days"])+" days. Press one to consent to all listed uses, or hang up to decline."
+        if route.get("commitment_drafts") is True:
+            text+=" AI may identify agreed callback details for staff review and create internal tasks after review. Approved task details may remain in business records after the transcript expires."
         ur="اس کال میں "+("آواز کی ریکارڈنگ، " if options["recording"] else "")+("گفتگو کی تحریر محفوظ کرنا، " if options["transcript"] else "")+("اے آئی خلاصہ بنانا، " if options["automatic_summary"] else "")+"شامل ہے۔ ریکارڈ زیادہ سے زیادہ "+str(options["retention_days"])+" دن محفوظ رہے گا۔ رضامندی کے لیے ایک دبائیں، انکار کے لیے کال بند کریں۔"
+        if route.get("commitment_drafts") is True:
+            ur+=" اے آئی طے شدہ اگلی کال کی تفصیلات تجویز کر سکتا ہے۔ عملے کی منظوری کے بعد اندرونی کام بن سکتا ہے اور منظور شدہ تفصیلات گفتگو کی تحریر کی مدت ختم ہونے کے بعد بھی کاروباری ریکارڈ میں رہ سکتی ہیں۔"
     else:
         text="This is an automated AI assistant. Your voice will be processed by our AI provider. Press one to agree to speak with AI, or hang up to decline."
         ur="یہ ایک خودکار اے آئی معاون ہے۔ آپ کی آواز اے آئی فراہم کنندہ کے ذریعے پراسیس ہوگی۔ رضامندی کے لیے ایک دبائیں، انکار کے لیے کال بند کریں۔"
