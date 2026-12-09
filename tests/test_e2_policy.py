@@ -17,6 +17,22 @@ class E2PolicyTests(unittest.TestCase):
         self.assertEqual(row["due_time"], "15:00:00")
         self.assertEqual(row["call_review"], "")
 
+    def test_auto_followup_from_pending_commitment(self):
+        from abenext_engage.e2_policy import automatic_followup_values
+        row={"name":"abcdef0123","contact":"abcdef0124","subject":"Test callback",
+             "due_date":"2026-12-12","due_time":"15:00","timezone":"Asia/Karachi","status":"Pending"}
+        values=automatic_followup_values(row,"Active")
+        self.assertEqual(values["commitment"],row["name"])
+        self.assertEqual(values["due_time"],"15:00:00")
+        self.assertEqual(values["status"],"Pending")
+        for state in ("Fulfilled","Cancelled"):
+            self.assertIsNone(automatic_followup_values({**row,"status":state},"Active"))
+        self.assertIsNone(automatic_followup_values(row,"Inactive"))
+        reviewed={**row,"call_review":"abcdef0125"}
+        self.assertIsNone(automatic_followup_values(reviewed,"Active","Draft","Follow-up required"))
+        self.assertIsNone(automatic_followup_values(reviewed,"Active","Reviewed","Declined"))
+        self.assertIsNotNone(automatic_followup_values(reviewed,"Active","Reviewed","Commitment made"))
+
     def test_dst_ambiguity_and_nonexistent(self):
         for date in ("2026-03-08","2026-11-01"):
             with self.assertRaises(ValueError):
