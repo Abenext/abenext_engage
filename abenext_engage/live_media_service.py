@@ -149,6 +149,11 @@ def live_setup(route):
             "Do not disclose private data or read out the entire reference collection. "
             "If sources conflict or do not answer a company-specific question, say so; do not guess. "
             "Translate faithfully into the configured conversation language.\n"+reference)
+    if route.get("commitment_drafts") is True:
+        config["setup"]["systemInstruction"]["parts"][0]["text"]+=(
+            "\\nIf the caller requests a follow-up, clarify the exact purpose, absolute calendar date, local time and timezone. "
+            "Ask the caller to explicitly confirm these details. Do not infer agreement from silence or vague language. "
+            "Explain that a staff member must review the request; never claim a callback has been scheduled.")
     # No retained transcript in this phase; do not request transcription.
     if not route["settings"]["transcript"]:
         config["setup"].pop("inputAudioTranscription",None)
