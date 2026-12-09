@@ -90,6 +90,8 @@ def snapshot():
         route["knowledge_digest"]=knowledge_hash
         if mode==local.MODE:
             route["digest"]=hashlib.sha256(canonical({"base_digest":route["digest"],"knowledge_digest":knowledge_hash})).hexdigest()
+    if flag("abenext_engage_live_callbacks_enabled"):
+        route["callback_dispatch_allowed"]=True
     from abenext_engage.live_media_service import live_setup
     live_setup(route)
     from abenext_engage.live_call_flow import prompt
