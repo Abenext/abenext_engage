@@ -37,8 +37,16 @@ def snapshot():
     # The first local test uses English carrier disclosure, not a guessed Urdu TTS voice.
     # The owner must confirm that the one approved recipient understands English.
     consent_audio=None
+    from abenext_engage.gemini_telephone_session import MAX_LOCAL_SECONDS
+    extended=(mode==local.MODE and settings["max_seconds"]>MAX_LOCAL_SECONDS)
     if mode==local.MODE:
-        candidate=frappe.conf.get("abenext_engage_live_urdu_consent_file")
+        base_audio=frappe.conf.get("abenext_engage_live_urdu_consent_file")
+        candidate=base_audio
+        if extended:
+            candidate=frappe.conf.get("abenext_engage_live_extended_consent_file")
+            if (not flag("abenext_engage_live_extended_consent_confirmed")
+                    or not candidate or candidate==base_audio or doc.language!="Urdu"):
+                raise PermissionError("Extended provider-retention disclosure and owner approval required")
         if candidate is not None:
             from abenext_engage.live_urdu_consent import checked_file
             if doc.language!="Urdu" or any(settings[k] for k in ("recording","transcript","automatic_summary")):
@@ -59,6 +67,7 @@ def snapshot():
            "instructions":doc.instructions or "","consent_tts_voice":voice,"summary_model":model}
     if mode==local.MODE:
         route["consent_language"]=consent_language
+        if extended:route["session_resumption"]=True
         if consent_audio:
             route["consent_audio"]=consent_audio
             route["digest"]=hashlib.sha256(canonical({"base_digest":digest,"consent_audio":consent_audio})).hexdigest()
@@ -71,6 +80,7 @@ def snapshot():
               "consent_tts_voice":voice,"summary_model":model}
     if mode==local.MODE:
         approval.update(authority=mode,consent_language=consent_language)
+        if extended:approval["session_resumption"]=True
         if consent_audio:
             approval.update(consent_audio=consent_audio)
     acceptance=hashlib.sha256(canonical(approval)).hexdigest()
