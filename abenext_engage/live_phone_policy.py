@@ -24,10 +24,10 @@ def validate(values):
         if type(values[flag]) is not bool:
             raise ValueError("Boolean options required")
         out[flag]=values[flag]
-    for field,lo,hi in (("max_seconds",30,90),("daily_calls",1,20),("retention_days",1,7)):
+    for field,lo,hi in (("max_seconds",30,90),("daily_calls",1,100),("retention_days",1,100)):
         n=values[field]
         if type(n) is not int or not lo<=n<=hi:
-            raise ValueError("Invalid bounded call or retention limit")
+            raise ValueError(f"{field} must be a whole number from {lo} to {hi}")
         out[field]=n
     numbers=number_list(values["allowed_numbers"])
     blocked=number_list(values["blocked_numbers"])
