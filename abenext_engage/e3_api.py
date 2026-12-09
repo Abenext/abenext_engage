@@ -89,7 +89,15 @@ def queue_preview(rule):
                        "due_date": str(data["due_date"]), "due_time": str(data["due_time"]),
                        "timezone": data["timezone"], **plan})
     result.sort(key=lambda row: (row["scheduled_utc"] is None, row["scheduled_utc"] or "", row["name"]))
-    return {"rows": result, "truncated": len(rows) > 100, "as_of_utc": now.isoformat(), "mode": "Simulation only"}
+    from abenext_engage.execution_api import callbacks_enabled,DT as EXECUTION
+    from abenext_engage.execution_policy import LIVE_MODE
+    live={}
+    if result and frappe.db.exists("DocType",EXECUTION):
+        jobs=frappe.get_all(EXECUTION,filters={"mode":LIVE_MODE,"follow_up":["in",[r["name"] for r in result]]},fields=["follow_up","state"])
+        live={r.follow_up:r.state for r in jobs}
+    for item in result:item["callback_state"]=live.get(item["name"])
+    return {"rows": result, "truncated": len(rows) > 100, "as_of_utc": now.isoformat(), "mode": "Simulation only",
+            "live_callbacks_enabled":callbacks_enabled() and config["action_type"]=="Callback"}
 
 
 @frappe.whitelist(methods=["GET"])
