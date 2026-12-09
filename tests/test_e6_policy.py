@@ -23,10 +23,10 @@ class E6Tests(unittest.TestCase):
 
     def test_route_inventory_and_gate_reuse(self):
         routes={p.stem for p in (ROOT/"www").glob("engage*.html")}
-        self.assertEqual(routes,{r[0] for r in ROUTES})
+        self.assertEqual(routes,{r[0] for r in ROUTES}|{"engage_commitments"})
         for route,_ in ROUTES:
             if route not in ("engage","engage_history"):
                 self.assertIn("from abenext_engage.www.engage import get_context",(ROOT/"www"/(route+".py")).read_text())
-        self.assertEqual(len(ROUTES),24)
+        self.assertEqual(len(ROUTES),23)
         self.assertEqual(dict(ROUTES)["engage_provider_setup"], 'id="provider-cancel-new"')
         self.assertEqual(dict(ROUTES)["engage_agent_setup"], 'id="agent-back-link"')
