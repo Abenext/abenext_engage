@@ -36,10 +36,15 @@ class LivePhonePolicyTests(unittest.TestCase):
         self.assertFalse(permits(p,"incoming","+12025550102"))
 
     def test_requested_limits_saved_exactly(self):
-        p={**defaults(),"max_seconds":86400,"daily_calls":100,"retention_days":100}
+        p={**defaults(),"max_seconds":86400,"daily_calls":10000,"retention_days":730}
         self.assertEqual(validate(p),p)
+        from abenext_engage.live_phone_policy import field_limits
         for field in ("daily_calls","retention_days"):
-            with self.assertRaisesRegex(ValueError,field):validate({**p,field:101})
+            with self.assertRaisesRegex(ValueError,field):validate({**p,field:field_limits()[field]["max"]+1})
+
+    def test_distinct_number_lists_not_limited_to_ten(self):
+        p={**defaults(),"allowed_numbers":["+1202555"+str(i).zfill(4) for i in range(25)]}
+        self.assertEqual(validate(p),p)
 
     def test_same_draft_preserves_approval_only_when_unchanged(self):
         from abenext_engage.live_phone_policy import same_draft
