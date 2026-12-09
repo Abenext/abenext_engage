@@ -47,16 +47,91 @@
   function label(key,value) {
     return links[key]?.rows?.find(row => row.name === value)?.label || value || "—";
   }
+  const callbackFeedback=new Map();
+  const canSchedule=kind==="commitments"||kind==="followups";
+  async function callbackApi(method,params,post=false){
+    let url="/api/method/abenext_engage.execution_api."+method;
+    const opts={credentials:"same-origin",cache:"no-store",headers:{"Accept":"application/json"}};
+    if(post){opts.method="POST";opts.headers["Content-Type"]="application/json";opts.headers["X-Frappe-CSRF-Token"]=csrf;opts.body=JSON.stringify(params);}
+    else url+="?"+new URLSearchParams(params);
+    const response=await fetch(url,opts),data=await response.json();
+    if(!response.ok||data.exc||data.exception||!data.message)throw Error("Callback request unavailable");
+    return data.message;
+  }
+  function chooseRule(rules){
+    if(rules.length===1)return Promise.resolve(rules[0].name);
+    return new Promise(resolve=>{
+      const picker=document.createElement("dialog");picker.className="engage-record-view";
+      picker.setAttribute("aria-label","Choose callback rule");
+      const title=document.createElement("h3");title.textContent="Choose callback rule";
+      const select=document.createElement("select");select.setAttribute("aria-label","Callback rule");
+      select.add(new Option("Select a rule",""));rules.forEach(r=>select.add(new Option(r.label,r.name)));
+      const next=document.createElement("button");next.type="button";next.className="studio-reset";next.textContent="Continue";next.disabled=true;
+      const cancel=document.createElement("button");cancel.type="button";cancel.className="studio-reset";cancel.textContent="Cancel";
+      select.addEventListener("change",()=>{next.disabled=!select.value;});
+      next.addEventListener("click",()=>picker.close("continue"));cancel.addEventListener("click",()=>picker.close("cancel"));
+      picker.addEventListener("close",()=>{const value=picker.returnValue==="continue"?select.value:"";picker.remove();resolve(value);},{once:true});
+      picker.append(title,select,next,cancel);document.body.append(picker);picker.showModal();
+    });
+  }
+  async function scheduleCallback(row){
+    if(!canSchedule||busy||!loaded||!csrf||row.status!=="Pending"||row.callback_state)return;
+    const note=(text,kind)=>{callbackFeedback.set(row.name,{text,kind});render();};
+    busy=true;note("Checking callback eligibility…","working");
+    let submitted=false;
+    try{
+      const options=await callbackApi("direct_callback_options",{kind,name:row.name});
+      if(!options.available){note(options.reason||"Callback unavailable.","warning");return;}
+      if(!Array.isArray(options.rules)||!options.rules.length||!options.follow_up)throw Error("Invalid options");
+      const rule=await chooseRule(options.rules);
+      if(!rule){callbackFeedback.delete(row.name);return;}
+      const links={follow_up:options.follow_up,rule};
+      const plan=await callbackApi("callback_preview",links);
+      if(plan.eligible!==true){note(plan.reason||"Callback eligibility not confirmed.","warning");return;}
+      if(!plan.digest||!plan.rule_revision)throw Error("Invalid plan");
+      const ruleName=options.rules.find(r=>r.name===rule)?.label||"Selected callback rule";
+      const text="Schedule AI callback to "+plan.number+" at "+plan.scheduled_local+
+        " for: "+plan.subject+". Rule: "+ruleName+". Up to "+plan.max_attempts+" paid attempts, each limited to "+plan.max_seconds+
+        " seconds. Dispatch may occur within five minutes of the due time and before approval expires at "+plan.until+
+        ". Confirm only if the recipient agreed to the callback and permitted retries, provider charges are authorized, and the purpose may be shared with the AI after consent.";
+      if(!await window.EngageNotice.confirm(text,"Authorize scheduled callback")){callbackFeedback.delete(row.name);return;}
+      note("Saving callback authorization…","working");
+      submitted=true;
+      const saved=await callbackApi("authorize_callback",{...links,approval_digest:plan.digest,rule_revision:plan.rule_revision,
+        contact_permission:true,charges_confirmed:true,confirmation:"AUTHORIZE_SCHEDULED_CALLBACK"},true);
+      if(!saved?.name||saved.state!=="Scheduled")throw Error("Authorization unconfirmed");
+      row.callback_state=saved.state;row.callback_reason=saved.reason;
+      callbackFeedback.delete(row.name);
+      try{await refresh();}catch(_){note("Callback scheduled. Refresh to verify current state.","success");}
+    }catch(_){
+      note(submitted?"Callback not confirmed. Refresh and check Execution Monitor before retrying.":"Callback check unavailable. Refresh and try the eligibility check again.","warning");
+    }finally{busy=false;render();}
+  }
   function render() {
     const query = id("e2-search").value.trim().toLowerCase();
     const matches = rows.filter(row => fields.some(field => String(label(field.dataset.e2Field,row[field.dataset.e2Field])).toLowerCase().includes(query)));
     const tbody = id("e2-list"); tbody.replaceChildren();
     matches.forEach(row => {
       const tr = document.createElement("tr");
-      columns.forEach(key => {const td=document.createElement("td");td.textContent=label(key,row[key]);tr.append(td);});
+      columns.forEach(key => {
+        const td=document.createElement("td");td.textContent=label(key,row[key]);
+        if(key==="status"&&canSchedule){
+          const note=callbackFeedback.get(row.name);
+          if(note||row.callback_state){
+            const detail=document.createElement("div");detail.className="engage-callback-reason";
+            detail.dataset.kind=note?.kind||"info";detail.setAttribute("aria-live","polite");
+            detail.textContent=note?.text||("Callback: "+row.callback_state+(row.callback_reason?" — "+row.callback_reason:""));td.append(detail);
+          }
+        }
+        tr.append(td);
+      });
       const td=document.createElement("td"), button=document.createElement("button");
       button.type="button";button.textContent="Edit";button.className="studio-reset provider-dismiss";
-      button.disabled=!loaded||!csrf||busy;button.addEventListener("click",()=>open(row));td.append(button);if(kind==="commitments"&&row.status==="Pending"){const follow=document.createElement("button");follow.type="button";follow.className="studio-reset";follow.textContent="Create Follow-up";follow.disabled=!loaded||!csrf||busy;follow.addEventListener("click",()=>followup(row));td.append(follow);}tr.append(td);tbody.append(tr);
+      button.disabled=!loaded||!csrf||busy;button.addEventListener("click",()=>open(row));td.append(button);if(kind==="commitments"&&row.status==="Pending"){const follow=document.createElement("button");follow.type="button";follow.className="studio-reset";follow.textContent="Create Follow-up";follow.disabled=!loaded||!csrf||busy;follow.addEventListener("click",()=>followup(row));td.append(follow);}if(canSchedule&&row.status==="Pending"&&!row.callback_state){
+        const schedule=document.createElement("button");schedule.type="button";schedule.className="studio-reset";
+        schedule.textContent="Schedule AI Callback";schedule.disabled=!loaded||!csrf||busy;
+        schedule.addEventListener("click",()=>scheduleCallback(row));td.append(schedule);
+      }tr.append(td);tbody.append(tr);
     });
     if(!matches.length){const tr=document.createElement("tr"),td=document.createElement("td");td.colSpan=columns.length+1;td.textContent=loaded?"No matching records.":"Records unavailable.";tr.append(td);tbody.append(tr);}
     id("e2-list-status").textContent = loaded ? matches.length+" of "+rows.length+" records"+(truncated?" (latest 100 only)":"") : "Workflow unavailable. Verify schema, session and application workers.";
