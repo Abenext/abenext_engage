@@ -17,7 +17,7 @@ class LivePhonePolicyTests(unittest.TestCase):
         p["transcript"]=True
         self.assertEqual(validate(p),p)
     def test_limits_and_unknown_fields(self):
-        for k,v in (("daily_calls",True),("max_seconds",91),("retention_days",0),("allowed_numbers",["+12025550101"]*2),("live_enabled",True)):
+        for k,v in (("daily_calls",True),("max_seconds",301),("retention_days",0),("allowed_numbers",["+12025550101"]*2),("live_enabled",True)):
             p=defaults();p[k]=v
             with self.assertRaises(ValueError): validate(p)
 
@@ -36,7 +36,7 @@ class LivePhonePolicyTests(unittest.TestCase):
         self.assertFalse(permits(p,"incoming","+12025550102"))
 
     def test_requested_limits_saved_exactly(self):
-        p={**defaults(),"daily_calls":100,"retention_days":100}
+        p={**defaults(),"max_seconds":300,"daily_calls":100,"retention_days":100}
         self.assertEqual(validate(p),p)
         for field in ("daily_calls","retention_days"):
             with self.assertRaisesRegex(ValueError,field):validate({**p,field:101})
