@@ -113,6 +113,8 @@ def callback_approval(record,rule,contact,route,until,now):
              "number":contact["mobile_number"],"rule":rule,"route_digest":route["digest"],
              "until":until,"due":plan["scheduled_utc"],"commitment":record.get("commitment") or "",
              "commitment_revision":record.get("commitment_revision") or ""}
+    if record.get("call_review"):
+        payload.update(call_review=record["call_review"],review_revision=record.get("review_revision") or "")
     digest=hashlib.sha256(json.dumps(payload,sort_keys=True,separators=(",",":")).encode()).hexdigest()
     return {"digest":digest,"number":contact["mobile_number"],"subject":subject,
             "scheduled_utc":plan["scheduled_utc"],"scheduled_local":plan["scheduled_local"],
