@@ -11,6 +11,17 @@ class E2PolicyTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             validate_record("contacts", row)
 
+    def test_contact_mobile_number(self):
+        values={"contact_name":"Test Contact","reference":"TEST-002",
+                "timezone":"Asia/Karachi","status":"Active"}
+        self.assertEqual(validate_record("contacts",values)["mobile_number"],"")
+        self.assertEqual(validate_record("contacts",{**values,"mobile_number":"+923001234567"})["mobile_number"],"+923001234567")
+        for bad in ("03001234567","+92 3001234567","+0123456789","123","abc"):
+            with self.assertRaises(ValueError):
+                validate_record("contacts",{**values,"mobile_number":bad})
+        with self.assertRaises(ValueError):
+            validate_record("contacts",{**values,"timezone":"karachi"})
+
     def test_commitment(self):
         row = validate_record("commitments", {"contact":"abcdef0123","subject":"Test commitment",
                               "due_date":"2026-12-04","due_time":"15:00","timezone":"Asia/Karachi","status":"Pending"})
