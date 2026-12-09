@@ -32,6 +32,25 @@ class E4Tests(unittest.TestCase):
         self.assertEqual(response["match_status"],"Document excerpt")
         self.assertEqual(reply("missing topic","English",[source])["match_status"],"No match")
 
+    def test_live_context_only_reviewed_and_language_scoped(self):
+        from abenext_engage.e4_policy import live_context
+        import json
+        sources=[self.source(content="Approved answer"),
+                 self.source(status="Draft",content="Do not send draft"),
+                 self.source(status="Archived",content="Do not send archive"),
+                 self.source(language="Urdu",content="اردو"),
+                 self.source(language="English + Urdu",content="Both languages")]
+        context=live_context(sources,"English")
+        self.assertEqual({r["content"] for r in json.loads(context)},{"Approved answer","Both languages"})
+        self.assertEqual(context,live_context(list(reversed(sources)),"English"))
+        self.assertNotIn("abcdef0123",context)
+        self.assertEqual(live_context([],"Urdu"),"[]")
+
+    def test_live_context_overflow_fails_without_silent_omission(self):
+        from abenext_engage.e4_policy import live_context
+        with self.assertRaisesRegex(ValueError,"context capacity"):
+            live_context([self.source(source_type="Document Text",content="a"*12000)]*2,"English")
+
     def test_validation(self):
         record={k:v for k,v in self.source().items() if k not in ("name","modified")}
         self.assertEqual(validate_knowledge(record)["title"],"Test FAQ")
