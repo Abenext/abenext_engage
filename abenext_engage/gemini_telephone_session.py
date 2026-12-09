@@ -9,6 +9,11 @@ from abenext_engage.gemini_telephone_audio import TelephoneAudio
 
 MAX_EVENTS=12000
 MAX_QUEUE=150
+# Limit audio ahead of carrier playback to one second. Keep the hard bound
+# for synchronous protocol callers, and allow bounded provider bursts.
+PLAYOUT_WINDOW=50
+MAX_BATCH=250
+ACK_TIMEOUT=8
 MAX_TURNS=12
 MAX_SECONDS=90
 
@@ -89,15 +94,16 @@ class Bridge:
         self.received+=len(frames)
         return [{"realtimeInput":{"audio":{"mimeType":"audio/pcm;rate=16000","data":encode(frame)}}} for frame in frames]
 
-    def _frames(self,frames):
-        if len(self.pending)+len(frames)>MAX_QUEUE:
+    def _frames(self,frames,*,defer=False):
+        if (defer and len(frames)>MAX_BATCH) or (not defer and len(self.pending)+len(frames)>MAX_QUEUE):
             raise ValueError("Unacknowledged carrier audio limit")
         result=[]
         for frame in frames:
             self.serial+=1
             mark=str(self.serial)
-            self.pending.add(mark)
-            self.sent+=1
+            if not defer:
+                self.pending.add(mark)
+                self.sent+=1
             result.extend([{"event":"media","streamSid":self.stream,"media":{"payload":encode(frame)}},{"event":"mark","streamSid":self.stream,"mark":{"name":mark}}])
         return result
 
@@ -111,7 +117,7 @@ class Bridge:
                     self.transcript.append({"role":role,"text":text[:remaining]})
         self.fragments={"tester":"","agent":""}
 
-    def provider(self,event):
+    def provider(self,event,*,defer=False):
         self._event()
         if not isinstance(event,dict) or "error" in event or "goAway" in event or "toolCall" in event:
             raise ValueError("Provider session ended or unsupported event")
@@ -133,9 +139,10 @@ class Bridge:
             if blob is not None:
                 if blob.get("mimeType")!="audio/pcm;rate=24000":
                     raise ValueError("Unsupported provider audio")
-                result.extend(self._frames(self.audio.egress(decode(blob.get("data"),48000))))
+                result.extend(self._frames(self.audio.egress(decode(blob.get("data"),48000)),defer=defer))
+                if len(result)>MAX_BATCH*2:raise ValueError("Provider audio batch limit")
         if content.get("turnComplete"):
-            result.extend(self._frames(self.audio.finish_output()))
+            result.extend(self._frames(self.audio.finish_output(),defer=defer))
             self.flush_transcript()
             self.turns+=1
             if self.turns>MAX_TURNS:
@@ -172,10 +179,23 @@ async def relay(carrier,ai,bridge,configuration,seconds=MAX_SECONDS,greet=False,
                     await ai.send(json.dumps(event))
         async def downstream():
             while True:
-                for event in bridge.provider(json.loads(await ai.recv())):
-                    await carrier.send_json(event)
-                    if bridge.tracks is not None and event.get("event")=="media":
-                        bridge.tracks.append("agent_sent",event["media"]["payload"])
+                # Gemini can generate audio faster than telephone playout.
+                # Reserve each mark only when sending it, and let upstream
+                # continue receiving carrier acknowledgements while we wait.
+                events=bridge.provider(json.loads(await ai.recv()),defer=True)
+                for index,event in enumerate(events):
+                    if event.get("event")=="media":
+                        async with asyncio.timeout(ACK_TIMEOUT):
+                            while len(bridge.pending)>=PLAYOUT_WINDOW:
+                                await asyncio.sleep(.02)
+                        mark=events[index+1]["mark"]["name"]
+                        bridge.pending.add(mark)
+                        await carrier.send_json(event)
+                        bridge.sent+=1
+                        if bridge.tracks is not None:
+                            bridge.tracks.append("agent_sent",event["media"]["payload"])
+                    else:
+                        await carrier.send_json(event)
         tasks=[asyncio.create_task(upstream()),asyncio.create_task(downstream())]
         try:
             done,_=await asyncio.wait(tasks,return_when=asyncio.FIRST_COMPLETED)
