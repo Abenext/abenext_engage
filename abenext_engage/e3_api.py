@@ -9,7 +9,7 @@ from abenext_engage.e3_policy import RULE_FIELDS, validate_rule, preview, OUTCOM
 DT = "ABX Engage Automation Rule"
 FOLLOW = "ABX Engage Follow Up"
 FIELDS = ["name", *RULE_FIELDS, "modified"]
-FOLLOW_FIELDS = ["name", "contact", "commitment", "subject", "due_date", "due_time", "timezone", "status"]
+FOLLOW_FIELDS = ["name", "contact", "commitment", "call_review", "subject", "due_date", "due_time", "timezone", "status"]
 
 
 def require_schema():
@@ -38,6 +38,9 @@ def context_record(row):
     if data.get("commitment"):
         commitment = frappe.db.get_value("ABX Engage Commitment", data["commitment"], ["contact", "status"], as_dict=True)
         data["commitment_status"] = commitment.get("status") if commitment and commitment.get("contact") == data["contact"] else None
+    if data.get("call_review"):
+        review=frappe.db.get_value("ABX Engage Call Review",data["call_review"],["contact","status","outcome"],as_dict=True)
+        data["review_eligible"]=bool(review and review.contact==data["contact"] and review.status=="Reviewed" and review.outcome in ("Follow-up required","Commitment made"))
     return data
 
 
@@ -87,7 +90,7 @@ def queue_preview(rule=None):
             else:
                 from zoneinfo import ZoneInfo
                 due = due_utc(data)
-                blocked = data.get("contact_status") != "Active" or (data.get("commitment") and data.get("commitment_status") != "Pending")
+                blocked = data.get("contact_status") != "Active" or (data.get("commitment") and data.get("commitment_status") != "Pending") or (data.get("call_review") and not data.get("review_eligible"))
                 plan = {"state": "Blocked" if blocked else "Due" if due <= now else "Scheduled",
                         "reason": "Contact or commitment is not eligible" if blocked else "Choose a rule in the list to authorize or simulate",
                         "scheduled_utc": due.isoformat(),
