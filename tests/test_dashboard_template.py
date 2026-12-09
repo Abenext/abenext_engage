@@ -13,6 +13,17 @@ class DashboardTests(unittest.TestCase):
         return env.get_template("www/" + page + ".html").render(
             test_enabled=enabled, attempts=attempts or [], **context)
 
+    def test_callback_feedback_in_queue_row(self):
+        html=self.render("engage_queue")
+        self.assertIn("<th>Reason</th><th>Actions</th>",html)
+        self.assertIn("e3_workspace.js?v=0.1.122&amp;ui=3",html)
+        js=(ROOT/"abenext_engage/public/e3_workspace.js").read_text()
+        self.assertIn("plan.eligible===false",js)
+        self.assertIn("note(plan.reason",js)
+        self.assertIn("engage-callback-reason",js)
+        self.assertIn('EngageNotice.confirm(text,"Authorize scheduled callback")',js)
+        self.assertNotIn('EngageNotice.report("Callback not confirmed.',js)
+
     def test_shared_three_dot_record_actions(self):
         pages=("engage_providers","engage_agents","engage_history","engage_contacts",
                "engage_reviews","engage_commitments","engage_followups","engage_automation",
