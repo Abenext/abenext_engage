@@ -4,6 +4,7 @@ import base64
 import copy
 import json
 import re
+import time
 from urllib.parse import urlencode
 from abenext_engage.gemini_policy import MODELS, VOICES, validate_key
 from abenext_engage.gemini_telephone_audio import TelephoneAudio
@@ -73,6 +74,9 @@ class Bridge:
         self.received=0
         self.acknowledged=0
         self.stop_requested=False
+        self.playback_ack=asyncio.Event()
+        self.setup_latency_ms=None
+        self.first_audio_latency_ms=None
 
     def _event(self):
         self.events+=1
@@ -92,6 +96,7 @@ class Bridge:
             if isinstance(mark,str) and mark in self.pending:
                 self.pending.remove(mark)
                 self.acknowledged+=1
+                self.playback_ack.set()
             return []
         if kind!="media":
             return []
@@ -179,7 +184,11 @@ async def relay(carrier,ai,bridge,configuration,seconds=MAX_SECONDS,greet=False,
     bridge.max_events=MAX_EVENTS*multiplier
     bridge.max_turns=MAX_TURNS*multiplier
     async with asyncio.timeout(seconds):
+        setup_started=time.monotonic()
         await configure(ai,configuration)
+        if bridge.setup_latency_ms is None:
+            bridge.setup_latency_ms=round((time.monotonic()-setup_started)*1000)
+        response_started=time.monotonic()
         if greet is True:
             await ai.send(json.dumps({"realtimeInput":{"text":greeting_prompt or "Start the authorized fictional test now. Speak the saved greeting briefly, identify yourself as an AI test agent, then listen."}}))
         async def upstream():
@@ -214,11 +223,14 @@ async def relay(carrier,ai,bridge,configuration,seconds=MAX_SECONDS,greet=False,
                     if event.get("event")=="media":
                         async with asyncio.timeout(ACK_TIMEOUT):
                             while len(bridge.pending)>=PLAYOUT_WINDOW:
-                                await asyncio.sleep(.02)
+                                bridge.playback_ack.clear()
+                                await bridge.playback_ack.wait()
                         mark=events[index+1]["mark"]["name"]
                         bridge.pending.add(mark)
                         await carrier.send_json(event)
                         bridge.sent+=1
+                        if bridge.first_audio_latency_ms is None:
+                            bridge.first_audio_latency_ms=round((time.monotonic()-response_started)*1000)
                         if bridge.tracks is not None:
                             bridge.tracks.append("agent_sent",event["media"]["payload"])
                     else:
