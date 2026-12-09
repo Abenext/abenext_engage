@@ -194,6 +194,17 @@ class DashboardTests(unittest.TestCase):
             self.assertNotIn('id="agent-form"', html)
             self.assertEqual(html.count('aria-current="page"'), 1)
 
+    def test_contact_mobile_and_timezone_selectors(self):
+        html=self.render("engage_contacts")
+        self.assertIn('id="e2-mobile_number"',html)
+        self.assertIn('data-e2-column="mobile_number"',html)
+        for kind in ("contacts","commitments","followups"):
+            self.assertIn('<select id="e2-timezone"',self.render("engage_"+kind))
+        for kind in ("reviews","commitments","followups"):
+            html=self.render("engage_"+kind)
+            self.assertIn('name="mobile_number"',html)
+            self.assertIn('<select id="e2-contact-new-timezone"',html)
+
     def test_inline_contact_creation_on_linked_pages(self):
         for kind in ("reviews","commitments","followups"):
             html=self.render("engage_"+kind)
