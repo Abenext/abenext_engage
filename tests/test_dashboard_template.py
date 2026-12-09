@@ -13,6 +13,21 @@ class DashboardTests(unittest.TestCase):
         return env.get_template("www/" + page + ".html").render(
             test_enabled=enabled, attempts=attempts or [], **context)
 
+    def test_shared_three_dot_record_actions(self):
+        pages=("engage_providers","engage_agents","engage_history","engage_contacts",
+               "engage_reviews","engage_commitments","engage_followups","engage_automation",
+               "engage_queue","engage_execution","engage_knowledge","engage_conversations","engage_plans")
+        for page in pages:
+            html=self.render(page)
+            self.assertIn("engage_lists.js?v=0.1.122&amp;ui=15",html)
+            self.assertIn('class="provider-table"',html)
+        js=(ROOT/"abenext_engage/public/engage_lists.js").read_text()
+        css=(ROOT/"abenext_engage/public/engage.css").read_text()
+        for token in ("engage-row-menu-trigger","engage-original-row-action","rowEntries",
+                      "control.click()","disabledControl(control)","viewSummary"):
+            self.assertIn(token,js)
+        self.assertIn(".engage-row-menu{position:fixed",css)
+
     def test_shared_progress_on_workspace_pages(self):
         for page in ("engage","engage_agents","engage_providers","engage_studio","engage_ai_settings","engage_contacts","engage_billing"):
             self.assertIn("engage_progress.js?v=0.1.122", self.render(page))
