@@ -56,7 +56,31 @@ def list_records(kind):
     spec = spec_for(kind)
     rows = frappe.get_all(spec["doctype"], fields=record_fields(spec),
                           order_by="modified desc, name asc", limit_page_length=101)
-    return {"rows": [public_row(row, spec) for row in rows[:100]], "truncated": len(rows) > 100}
+    result=[public_row(row,spec) for row in rows[:100]]
+    if result and kind in ("commitments","followups") and frappe.db.exists("DocType","ABX Engage Execution"):
+        from abenext_engage.execution_policy import LIVE_MODE,live_job_id
+        if kind=="followups":
+            linked={row["name"]:[row["name"]] for row in result}
+        else:
+            linked={}
+            # Only the exact single pending follow-up is eligible for the direct action.
+            records=frappe.get_all("ABX Engage Follow Up",
+                filters={"commitment":["in",[row["name"] for row in result]],"status":"Pending"},
+                fields=["name","commitment"],limit_page_length=1001)
+            for item in records:
+                linked.setdefault(item.commitment,[]).append(item.name)
+            if len(records)>1000:
+                linked={}
+        names={key:live_job_id(ids[0]) for key,ids in linked.items() if len(ids)==1}
+        jobs=frappe.get_all("ABX Engage Execution",filters={"mode":LIVE_MODE,"name":["in",list(names.values())]},
+            fields=["name","state","reason"],limit_page_length=100) if names else []
+        by_id={job.name:job for job in jobs}
+        for row in result:
+            job=by_id.get(names.get(row["name"]))
+            if job:
+                row["callback_state"]=job.state
+                row["callback_reason"]=job.reason
+    return {"rows":result,"truncated":len(rows)>100}
 
 
 @frappe.whitelist(methods=["GET"])
