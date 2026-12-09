@@ -12,7 +12,6 @@ REPORTS = (
     ("agents", "ABX Engage Agent", "status", ("Draft",)),
     ("contacts", "ABX Engage Contact", "status", ("Active", "Inactive")),
     ("reviews", "ABX Engage Call Review", "outcome", ("Reached", "No answer", "Follow-up required", "Commitment made", "Declined", "Other")),
-    ("commitments", "ABX Engage Commitment", "status", ("Pending", "Fulfilled", "Cancelled")),
     ("followups", "ABX Engage Follow Up", "status", ("Pending", "Completed", "Cancelled")),
     ("rules", "ABX Engage Automation Rule", "status", ("Draft", "Paused")),
     ("knowledge", "ABX Engage Knowledge", "status", ("Draft", "Ready for Preview", "Archived")),
