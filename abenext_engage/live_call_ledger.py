@@ -359,13 +359,13 @@ class Ledger:
             transcript=json.loads(unseal(self.private,row["request"],"transcript",row["transcript"]))
             return row["request"],transcript,row["expires"]
 
-    def save_summary(self,request,summary,*,now=None):
+    def save_summary(self,request,summary,*,now=None,commitment_scope=False):
         now=time.time() if now is None else now
         if summary is not None and (not isinstance(summary,str) or not summary.strip() or len(summary)>1000):
             raise Denied("Invalid summary")
         from abenext_engage.live_artifact_crypto import seal
         from abenext_engage.live_commitment_policy import PREFIX
-        state="commitment_draft" if summary and summary.startswith(PREFIX) else "draft" if summary else "unconfirmed"
+        state="commitment_draft" if commitment_scope is True and summary and summary.startswith(PREFIX) else "draft" if summary else "unconfirmed"
         encrypted=seal(self.private,request,"summary",summary.encode() if summary else None)
         with self.transaction() as db:
             return db.execute("""UPDATE live_artifacts SET summary_state=?,summary=?
