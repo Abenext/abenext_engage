@@ -232,9 +232,23 @@ class DashboardTests(unittest.TestCase):
             self.assertNotIn('id="agent-form"', html)
             self.assertEqual(html.count('aria-current="page"'), 1)
 
+    def test_direct_callback_from_existing_lists(self):
+        for page in ("engage_commitments","engage_followups"):
+            self.assertIn("e2_workspace.js?v=0.1.122&amp;ui=11",self.render(page))
+        js=(ROOT/"abenext_engage/public/e2_workspace.js").read_text()
+        api=(ROOT/"abenext_engage/execution_api.py").read_text()
+        self.assertIn("Schedule AI Callback",js)
+        self.assertIn('callbackApi("direct_callback_options"',js)
+        self.assertIn('callbackApi("callback_preview"',js)
+        self.assertIn('EngageNotice.confirm(text,"Authorize scheduled callback")',js)
+        self.assertIn('callbackApi("authorize_callback"',js)
+        self.assertIn("def direct_callback_options(kind,name):",api)
+        self.assertIn('if len(linked)!=1:',api)
+        self.assertIn('if not callbacks_enabled():',api)
+
     def test_contact_number_policy_feedback(self):
         for page in ("engage_contacts","engage_commitments","engage_followups","engage_reviews"):
-            self.assertIn("e2_workspace.js?v=0.1.122&amp;ui=10",self.render(page))
+            self.assertIn("e2_workspace.js?v=0.1.122&amp;ui=11",self.render(page))
         js=(ROOT/"abenext_engage/public/e2_workspace.js").read_text()
         self.assertIn('mobilePolicy(id("e2-mobile_number"))',js)
         self.assertIn('mobilePolicy(id("e2-contact-new-mobile"))',js)
