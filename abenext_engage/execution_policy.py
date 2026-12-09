@@ -69,3 +69,62 @@ def outcome_transition(record,rule,job,now,outcome,rule_revision,follow_revision
                 "scheduled_utc":(now+dt.timedelta(minutes=rule["retry_minutes"])).astimezone(dt.timezone.utc).isoformat(timespec="microseconds"),
                 "reason":"Retry scheduled after confirmed fictional outcome"}
     return {"state":"Blocked","last_outcome":outcome,"reason":"Outcome or retry limit prohibits retry"}
+
+
+LIVE_MODE="Approved callback"
+
+def live_job_id(follow_up):
+    if not valid_id(follow_up):
+        raise ValueError("Invalid follow-up identity")
+    # One live job per follow-up, independent of rule selection.
+    return hashlib.sha256(("live:"+follow_up).encode()).hexdigest()[:32]
+
+def callback_request(job,attempt):
+    if not valid_id(job) or type(attempt) is not int or attempt<1:
+        raise ValueError("Invalid callback attempt")
+    return hashlib.sha256(("callback:"+job+":"+str(attempt)).encode()).hexdigest()[:32]
+
+def callback_subject(value):
+    from abenext_engage.e2_policy import text_value
+    return text_value(value,100,True)
+
+def callback_approval(record,rule,contact,route,until,now):
+    import json
+    from abenext_engage.live_phone_policy import permits
+    plan=preview(record,rule,now)
+    if rule["action_type"]!="Callback" or plan["state"] not in ("Due","Scheduled"):
+        raise PermissionError("Pending active callback required")
+    if route.get("authorized") is not True or route.get("authorization_mode")!="local-owner":
+        raise PermissionError("Standalone owner authorization required")
+    if route["settings"]["outgoing_mode"]!="approved" or not permits(route["settings"],"outgoing",contact.get("mobile_number")):
+        raise PermissionError("Contact mobile number must be approved")
+    if contact.get("status")!="Active" or record.get("contact")!=contact.get("name"):
+        raise PermissionError("Active exact contact required")
+    subject=callback_subject(record["subject"])
+    end=utc(until)
+    scheduled=utc(plan["scheduled_utc"])
+    if not now<end or max(now,scheduled)+dt.timedelta(seconds=route["settings"]["max_seconds"]+60)>end:
+        raise PermissionError("Call must fit within the existing owner approval window")
+    payload={"follow_up":record["name"],"follow_revision":record["modified"],
+             "subject":subject,"contact":contact["name"],"contact_revision":contact["modified"],
+             "number":contact["mobile_number"],"rule":rule,"route_digest":route["digest"],
+             "until":until,"due":plan["scheduled_utc"],"commitment":record.get("commitment") or "",
+             "commitment_revision":record.get("commitment_revision") or ""}
+    digest=hashlib.sha256(json.dumps(payload,sort_keys=True,separators=(",",":")).encode()).hexdigest()
+    return {"digest":digest,"number":contact["mobile_number"],"subject":subject,
+            "scheduled_utc":plan["scheduled_utc"],"scheduled_local":plan["scheduled_local"],
+            "until":until,"max_attempts":1+rule["max_retries"],"max_seconds":route["settings"]["max_seconds"],
+            "route_digest":route["digest"]}
+
+def callback_result(terminal,attempts,rule,now,until,max_seconds):
+    """Only independently confirmed busy/no-answer may produce another attempt."""
+    rule=validate_rule(rule)
+    if terminal=="completed":
+        return {"state":"Completed","last_outcome":"Completed","reason":"Carrier call completed; review follow-up outcome before closing task"}
+    if terminal in ("busy","no-answer"):
+        outcome="Busy" if terminal=="busy" else "No answer"
+        next_time=now+dt.timedelta(minutes=rule["retry_minutes"])
+        if 1<=attempts<=rule["max_retries"] and next_time+dt.timedelta(seconds=max_seconds+60)<=utc(until):
+            return {"state":"Retry scheduled","last_outcome":outcome,"scheduled_utc":next_time.isoformat(timespec="microseconds"),"reason":"Confirmed carrier outcome; retry within approval"}
+        return {"state":"Blocked","last_outcome":outcome,"reason":"Retry limit or approval window reached"}
+    return {"state":"Blocked","last_outcome":{"failed":"Failed","canceled":"Cancelled"}.get(terminal,"Uncertain"),"reason":"No automatic retry for this outcome"}
