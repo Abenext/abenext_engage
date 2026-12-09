@@ -91,6 +91,7 @@ def callback_subject(value):
 def callback_approval(record,rule,contact,route,until,now):
     import json
     from abenext_engage.live_phone_policy import permits
+    rule=validate_rule(rule)
     plan=preview(record,rule,now)
     if rule["action_type"]!="Callback" or plan["state"] not in ("Due","Scheduled"):
         raise PermissionError("Pending active callback required")
