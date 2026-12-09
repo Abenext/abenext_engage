@@ -97,6 +97,10 @@ def save(agent,settings,revision="",confirmation=None):
         frappe.throw("Protected configuration authorization required",frappe.PermissionError)
     try:
         values=validate(json.loads(settings) if isinstance(settings,str) else settings)
+    except (ValueError,TypeError) as exc:
+        reason=str(exc) if isinstance(exc,ValueError) and not isinstance(exc,json.JSONDecodeError) else "Invalid call policy format."
+        return {"saved":False,"live_enabled":False,"reason":reason}
+    try:
         from frappe.utils.password import encrypt
         import secrets
         with attempt_lock(private_dir()):
