@@ -15,7 +15,10 @@
     "reason",
     "rule_revision",
     "follow_revision",
-    "mode"
+    "mode",
+    "approval_digest",
+    "approval_until",
+    "approved_route_digest"
   ],
   "fields": [
     {
@@ -59,14 +62,14 @@
     },
     {
       "fieldname": "attempts",
-      "label": "Simulated Attempts",
+      "label": "Attempts",
       "fieldtype": "Int",
       "default": "0",
       "read_only": 1
     },
     {
       "fieldname": "last_outcome",
-      "label": "Last simulated outcome",
+      "label": "Last outcome",
       "fieldtype": "Select",
       "options": "Not attempted\nCompleted\nNo answer\nBusy\nFailed\nUncertain\nDeclined\nCancelled",
       "default": "Not attempted",
@@ -96,9 +99,27 @@
       "fieldname": "mode",
       "label": "Mode",
       "fieldtype": "Select",
-      "options": "Simulation only",
+      "options": "Simulation only\nApproved callback",
       "default": "Simulation only",
       "reqd": 1,
+      "read_only": 1
+    },
+    {
+      "fieldname": "approval_digest",
+      "label": "Exact callback approval",
+      "fieldtype": "Data",
+      "read_only": 1
+    },
+    {
+      "fieldname": "approval_until",
+      "label": "Approved until (UTC)",
+      "fieldtype": "Data",
+      "read_only": 1
+    },
+    {
+      "fieldname": "approved_route_digest",
+      "label": "Approved route digest",
+      "fieldtype": "Data",
       "read_only": 1
     }
   ],
