@@ -203,19 +203,55 @@ def exact_callback(follow_up,rule,until=None,*,for_update=False):
     until=until or approved_until
     if not approved_until or utc(until)>utc(approved_until):
         raise PermissionError("Existing owner approval window required")
-    route=authorized()["route"]
+    if not valid_number(contact.get("mobile_number")):
+        raise ValueError("Save a valid international mobile number in Contacts.")
+    if utc(until)<=now():
+        raise PermissionError("Owner approval expired. Renew live authorization.")
+    try:
+        route=authorized()["route"]
+    except (ValueError,PermissionError):
+        raise PermissionError("Live route authorization unavailable. Check Voice Studio and owner approval.") from None
     plan=callback_approval(record,config,contact,route,until,now())
     return record,config,rr,route,plan
 
+# Only explicitly recognized validation messages may reach the browser.
+CALLBACK_REASONS={
+    "Invalid callback links":"Invalid follow-up or rule. Refresh the list.",
+    "Callback source unavailable":"Follow-up or automation rule is missing.",
+    "Contact unavailable":"Contact is missing.",
+    "Commitment contact mismatch":"Linked commitment belongs to another contact.",
+    "Standalone owner authorization required":"Standalone owner authorization is not available.",
+    "Existing owner approval window required":"Renew the owner approval window.",
+    "Owner approval expired. Renew live authorization.":"Owner approval expired. Renew live authorization.",
+    "Live route authorization unavailable. Check Voice Studio and owner approval.":"Live route authorization unavailable. Check Voice Studio and owner approval.",
+    "Save a valid international mobile number in Contacts.":"Save a valid international mobile number in Contacts.",
+    "Contact mobile number must be approved":"Contact mobile does not match an approved outgoing number in Voice Studio.",
+    "Enable the saved automatic greeting for scheduled callbacks":"Enable Automatic Greeting in Voice Studio.",
+    "Pending active callback required":"Follow-up, contact, commitment or callback rule is not eligible.",
+    "Active exact contact required":"Select an active contact.",
+    "Call must fit within the existing owner approval window":"Choose a due time within the owner approval window, allowing time for the call.",
+    "Reschedule this expired callback before approving":"Due time has passed. Reschedule the follow-up.",
+    "A live execution already exists for this follow-up":"A callback already exists. Check Execution Monitor.",
+    "Live media service unavailable or version mismatch":"Live media service unavailable or version mismatch. Check Voice Studio.",
+}
 @frappe.whitelist(methods=["GET"])
 def callback_preview(follow_up,rule):
-    callback_gate()
-    record,config,rr,route,plan=exact_callback(follow_up,rule)
-    if utc(plan["scheduled_utc"])<now()-dt.timedelta(minutes=5):
-        raise ValueError("Reschedule this expired callback before approving")
-    if frappe.db.exists(DT,live_job_id(follow_up)):
-        raise ValueError("A live execution already exists for this follow-up")
-    return {**plan,"rule_revision":rr}
+    schema()
+    if not callbacks_enabled():
+        return {"eligible":False,"reason":"Live callbacks are disabled for this site."}
+    try:
+        if frappe.db.exists(DT,live_job_id(follow_up)):
+            raise ValueError("A live execution already exists for this follow-up")
+        record,config,rr,route,plan=exact_callback(follow_up,rule)
+        if utc(plan["scheduled_utc"])<now()-dt.timedelta(minutes=5):
+            raise ValueError("Reschedule this expired callback before approving")
+        from abenext_engage.live_operator_api import runtime_state
+        if runtime_state().get("live_enabled") is not True:
+            raise PermissionError("Live media service unavailable or version mismatch")
+        return {**plan,"eligible":True,"rule_revision":rr}
+    except (ValueError,PermissionError) as exc:
+        return {"eligible":False,"reason":CALLBACK_REASONS.get(str(exc),"Saved callback configuration is invalid. Check Voice Studio and the follow-up.")}
+
 
 @frappe.whitelist(methods=["POST"])
 def authorize_callback(follow_up,rule,approval_digest,rule_revision,contact_permission=False,charges_confirmed=False,confirmation=None):
