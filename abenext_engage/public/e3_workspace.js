@@ -19,7 +19,7 @@
     values.forEach(value=>{const td=document.createElement("td");td.textContent=value??"—";tr.append(td);});
     const td=document.createElement("td"),button=document.createElement("button");
     button.type="button";button.className="studio-reset provider-dismiss";button.textContent=action;button.disabled=disabled;
-    button.addEventListener("click",handler);td.append(button);tr.append(td);rowsEl.append(tr);
+    button.addEventListener("click",handler);td.append(button);tr.append(td);rowsEl.append(tr);return td;
   }
   function empty(columns,message) {
     const tr=document.createElement("tr"),td=document.createElement("td");td.colSpan=columns;td.textContent=message;tr.append(td);rowsEl.append(tr);
@@ -74,11 +74,17 @@
     loadRules().then(render).catch(()=>{loaded=false;render();});return;
   }
   const rule=id("e3-queue-rule"),filter=id("e3-state-filter"),dialog=id("e3-sim-dialog");
-  let previewRequest=0, simulationRequest=0, queueReady=false;
+  let previewRequest=0, simulationRequest=0, queueReady=false,liveCallbacks=false,callbackBusy=false;
   function renderQueue(){
     rowsEl.replaceChildren();
     const matches=rows.filter(r=>!filter.value||r.state===filter.value);
-    matches.forEach(r=>row([r.subject,r.contact_name,r.scheduled_local||r.reason,r.scheduled_utc,r.state],"Simulate",()=>openSim(r),!queueReady||r.state==="Blocked"));
+    matches.forEach(r=>{
+      const actions=row([r.subject,r.contact_name,r.scheduled_local||r.reason,r.scheduled_utc,r.state+(r.callback_state?" · "+r.callback_state:"")],"Simulate",()=>openSim(r),!queueReady||r.state==="Blocked"||callbackBusy);
+      if(liveCallbacks&&!r.callback_state&&r.state!=="Blocked"){
+        const b=document.createElement("button");b.type="button";b.className="studio-reset";b.textContent="Authorize Callback";
+        b.disabled=!queueReady||callbackBusy||!csrf;b.addEventListener("click",()=>authorize(r));actions.append(b);
+      }
+    });
     if(!matches.length)empty(6,rule.value?"No matching preview rows.":"Select a rule first.");
     if(queueReady)status.textContent=matches.length+" of "+rows.length+" preview rows · "+queueLabel;
   }
@@ -92,8 +98,38 @@
       const result=await api("queue_preview",{rule:selectedRule});
       if(request!==previewRequest)return;
       if(!Array.isArray(result?.rows))throw Error("Invalid response");
-      rows=result.rows;queueLabel="as of "+result.as_of_utc+(result.truncated?" · first 100 pending records":"");queueReady=true;renderQueue();
+      rows=result.rows;liveCallbacks=result.live_callbacks_enabled===true;queueLabel="as of "+result.as_of_utc+(result.truncated?" · first 100 pending records":"");queueReady=true;renderQueue();
     }catch(_){if(request===previewRequest){status.textContent="Queue preview unavailable.";}}
+  }
+  async function callbackApi(method,params,post=false){
+    let url="/api/method/abenext_engage.execution_api."+method;
+    const opts={credentials:"same-origin",cache:"no-store",headers:{"Accept":"application/json"}};
+    if(post){opts.method="POST";opts.headers["Content-Type"]="application/json";opts.headers["X-Frappe-CSRF-Token"]=csrf;opts.body=JSON.stringify(params);}
+    else url+="?"+new URLSearchParams(params);
+    const response=await fetch(url,opts),result=await response.json();
+    if(!response.ok||result.exc||result.exception||!result.message)throw Error("Callback unavailable");
+    return result.message;
+  }
+  async function authorize(record){
+    if(!queueReady||!liveCallbacks||callbackBusy||!csrf)return;
+    const links={follow_up:record.name,rule:rule.value};
+    callbackBusy=true;renderQueue();
+    try{
+      const plan=await callbackApi("callback_preview",links);
+      if(rule.value!==links.rule||!plan.digest||!plan.rule_revision)return;
+      const text="Authorize a scheduled AI callback to "+plan.number+" at "+plan.scheduled_local+
+        " for: "+plan.subject+". Up to "+plan.max_attempts+" paid attempt(s), each limited to "+plan.max_seconds+
+        " seconds. Dispatch may occur within five minutes of the due time, only before approval expires at "+plan.until+
+        ". By confirming, you verify that this recipient agreed to the callback, including permitted retries, and authorize provider charges and sharing the purpose with the AI after consent.";
+      if(!await window.EngageNotice.confirm(text,"Authorize scheduled callback"))return;
+      if(rule.value!==links.rule)return;
+      await callbackApi("authorize_callback",{...links,approval_digest:plan.digest,rule_revision:plan.rule_revision,
+          contact_permission:true,charges_confirmed:true,confirmation:"AUTHORIZE_SCHEDULED_CALLBACK"},true);
+      await refreshQueue();
+      window.EngageNotice.report("Callback scheduled. Monitor actual carrier results in Execution Monitor.","success");
+    }catch(_){
+      window.EngageNotice.report("Callback not confirmed. Check the approved mobile, automatic greeting, live owner window and Execution Monitor before retrying.","warning");
+    }finally{callbackBusy=false;renderQueue();}
   }
   function openSim(record){
     if(!queueReady)return;
