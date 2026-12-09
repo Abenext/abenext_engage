@@ -223,28 +223,37 @@ class DashboardTests(unittest.TestCase):
         self.assertIn('id="agent-connection" disabled', self.render("engage_agents"))
 
     def test_e2_pages_are_separate_and_no_live_actions(self):
-        for kind in ("contacts", "reviews", "commitments", "followups"):
+        for kind in ("contacts", "reviews", "followups"):
             html = self.render("engage_" + kind)
             self.assertIn('data-e2-kind="' + kind + '"', html)
             self.assertIn('id="e2-new" type="button" class="directory-open" disabled', html)
-            self.assertIn("No calls, messages or reminders are sent.", html)
+            self.assertIn("Saving a follow-up does not authorize a call." if kind=="followups" else "No calls, messages or reminders are sent.", html)
             self.assertNotIn('id="provider-dialog"', html)
             self.assertNotIn('id="agent-form"', html)
             self.assertEqual(html.count('aria-current="page"'), 1)
 
+    def test_unified_followup_form(self):
+        for page in ("engage_followups","engage_commitments"):
+            html=self.render(page)
+            self.assertIn('data-e2-kind="followups"',html)
+            self.assertIn('id="e2-call_review"',html)
+            self.assertIn('id="e2-commitment" data-e2-field="commitment" type="hidden"',html)
+            self.assertNotIn('href="/engage_commitments"',html)
+            self.assertNotIn('<h2>Commitments</h2>',html)
+
     def test_ai_commitment_review_in_existing_history(self):
         html=self.render("engage_history")
-        self.assertIn("live_history.js?v=0.1.122&amp;ui=2",html)
+        self.assertIn("live_history.js?v=0.1.122&amp;ui=3",html)
         js=(ROOT/"abenext_engage/public/live_history.js").read_text()
-        self.assertIn("Review AI Commitment",js)
+        self.assertIn("Review AI Follow-up",js)
         self.assertIn('commitmentApi("commitment_preview"',js)
-        self.assertIn('EngageNotice.confirm(text,"Create reviewed commitment and follow-up")',js)
+        self.assertIn('EngageNotice.confirm(text,"Create reviewed follow-up")',js)
         self.assertIn('commitmentApi("create_commitment"',js)
         self.assertIn("No call will be scheduled or sent.",js)
 
     def test_direct_callback_from_existing_lists(self):
         for page in ("engage_commitments","engage_followups"):
-            self.assertIn("e2_workspace.js?v=0.1.122&amp;ui=11",self.render(page))
+            self.assertIn("e2_workspace.js?v=0.1.122&amp;ui=13",self.render(page))
         js=(ROOT/"abenext_engage/public/e2_workspace.js").read_text()
         api=(ROOT/"abenext_engage/execution_api.py").read_text()
         self.assertIn("Schedule AI Callback",js)
@@ -258,7 +267,7 @@ class DashboardTests(unittest.TestCase):
 
     def test_contact_number_policy_feedback(self):
         for page in ("engage_contacts","engage_commitments","engage_followups","engage_reviews"):
-            self.assertIn("e2_workspace.js?v=0.1.122&amp;ui=11",self.render(page))
+            self.assertIn("e2_workspace.js?v=0.1.122&amp;ui=13",self.render(page))
         js=(ROOT/"abenext_engage/public/e2_workspace.js").read_text()
         self.assertIn('mobilePolicy(id("e2-mobile_number"))',js)
         self.assertIn('mobilePolicy(id("e2-contact-new-mobile"))',js)
