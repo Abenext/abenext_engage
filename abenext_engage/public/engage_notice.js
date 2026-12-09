@@ -27,8 +27,16 @@
   function confirm(text,title="Confirm action"){return new Promise(resolve=>{queue.push({text:String(text),kind:"warning",title,resolve});next();});}
   window.EngageNotice=Object.freeze({report,confirm});
   document.addEventListener("invalid",e=>{
-    const field=e.target;if(!field.form||invalidForm===field.form)return;
-    invalidForm=field.form;queueMicrotask(()=>{invalidForm=null;});
-    report("Please complete or correct the required field before continuing.","warning");
+    const field=e.target;if(!field.form)return;if(invalidForm===field.form){e.preventDefault();return;}
+    invalidForm=field.form;
+    const label=Array.from(field.labels||[]).map(l=>l.textContent.trim().replace(/\s*\*$/,"")).filter(Boolean).join(" / ")||field.getAttribute("aria-label")||field.name||"Required field";
+    const detail=field.validity?.valueMissing?"This field is required.":(field.validationMessage||"Enter a valid value.");
+    // Do not open another modal during the browser's validation pass.
+    // Show the actual field and reason once the invalid-event batch finishes.
+    e.preventDefault();
+    queueMicrotask(()=>{
+      invalidForm=null;
+      report(label+": "+detail,"warning");
+    });
   },true);
 })();
