@@ -39,6 +39,7 @@ def encode_review(answer,entries):
     if not isinstance(value,dict) or set(value)!={"summary","commitment"}:
         raise ValueError("Invalid AI review fields")
     summary=text_value(value["summary"],400,True)
+    if summary.startswith(PREFIX):raise ValueError("Reserved review format")
     if value["commitment"] is None:
         return summary
     try:
