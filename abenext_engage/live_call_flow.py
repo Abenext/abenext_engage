@@ -2,6 +2,7 @@
 import asyncio
 import re
 from xml.etree.ElementTree import Element,SubElement,tostring
+from urllib.parse import urlsplit
 from abenext_engage.live_media_service import ConsentReceipt,prepare_media,origin
 from abenext_engage.live_webhook_policy import signed_inbound
 from abenext_engage.inbound_policy import decode_form
@@ -35,9 +36,9 @@ def prompt(route,artifacts=False):
     audio=route.get("consent_audio")
     if audio is not None:
         from abenext_engage.live_urdu_consent import url_for
-        if artifacts or language!="Urdu" or base!="https://abenext.com" or any(options[k] for k in ("recording","transcript","automatic_summary")):
+        if artifacts or language!="Urdu" or any(options[k] for k in ("recording","transcript","automatic_summary")):
             raise ValueError("Fixed Urdu AI-only consent required")
-        SubElement(gather,"Play").text=url_for("abenext.com",audio)
+        SubElement(gather,"Play").text=url_for(urlsplit(base).hostname,audio)
         SubElement(root,"Hangup")
         return tostring(root,encoding="unicode")
     if language!="English":
