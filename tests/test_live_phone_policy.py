@@ -34,3 +34,9 @@ class LivePhonePolicyTests(unittest.TestCase):
         for k in ("incoming_mode","outgoing_mode","blocked_numbers"):p.pop(k)
         self.assertEqual(validate(p)["incoming_mode"],"approved")
         self.assertFalse(permits(p,"incoming","+12025550102"))
+
+    def test_requested_limits_saved_exactly(self):
+        p={**defaults(),"daily_calls":100,"retention_days":100}
+        self.assertEqual(validate(p),p)
+        for field in ("daily_calls","retention_days"):
+            with self.assertRaisesRegex(ValueError,field):validate({**p,field:101})
