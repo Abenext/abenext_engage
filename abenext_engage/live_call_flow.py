@@ -122,7 +122,7 @@ class CallFlow:
         await asyncio.to_thread(self.ledger.observe_carrier,row["request"],form["CallSid"],form["CallStatus"],duration)
         return await asyncio.to_thread(self.ledger.finish,row["request"],form["CallSid"],form["CallStatus"])
 
-    async def outgoing(self,request_id,number,confirmation,create_call=None,*,carrier=None):
+    async def outgoing(self,request_id,number,confirmation,create_call=None,*,carrier=None,purpose=None):
         """Requires authenticated operator and separately verified permission to contact recipient."""
         if confirmation!="AUTHORIZE_APPROVED_OUTGOING_CALL_AND_CHARGES":
             raise ValueError("Explicit operator authorization required")
@@ -131,7 +131,8 @@ class CallFlow:
             raise ValueError("Stable request identity required")
         body=prompt(r)
         request="out:"+request_id
-        result=await asyncio.to_thread(self.ledger.reserve,request,r["digest"],"outgoing",number,r["settings"])
+        extra={"purpose":purpose} if purpose is not None else {}
+        result=await asyncio.to_thread(self.ledger.reserve,request,r["digest"],"outgoing",number,r["settings"],**extra)
         if not result["new"]:
             return {"submitted":False,"duplicate":True}
         try:
