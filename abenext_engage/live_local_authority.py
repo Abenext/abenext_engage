@@ -7,7 +7,7 @@ one approved recipient, a short approval window and no retained artifacts.
 import datetime as dt
 import hmac
 import re
-from abenext_engage.live_phone_policy import validate
+from abenext_engage.live_phone_policy import validate,MAX_PROVIDER_SECONDS
 
 SITE = "abenext.com"
 MODE = "local-owner"
@@ -26,9 +26,9 @@ def scope(site, settings):
             or options["outgoing_mode"] != "approved"
             or len(options["allowed_numbers"]) != 1
             or options["allowed_numbers"][0] in options["blocked_numbers"]
-            or options["max_seconds"] > 300
+            or options["max_seconds"] > MAX_PROVIDER_SECONDS
             or any(options[k] for k in ("recording", "transcript", "automatic_summary"))):
-        raise PermissionError("Standalone scope requires one approved outgoing number, a saved daily call limit, up to 300 seconds per call, no retained artifacts or incoming calls")
+        raise PermissionError("Standalone scope requires one approved outgoing number, a saved daily call limit, provider-bounded duration per call, no retained artifacts or incoming calls")
     return options
 
 def authorize(site, settings, acceptance, approved_digest, approved_until, *, now=None):
