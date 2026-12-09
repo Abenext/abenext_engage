@@ -257,3 +257,16 @@ def validate_record(kind, values):
     if kind == "contacts" and not re.fullmatch(r"TEST-[A-Z0-9-]{1,40}", result["reference"]):
         raise ValueError("Use a fictional reference beginning TEST-")
     return result
+
+def automatic_followup_values(row,contact_status,review_status=None,review_outcome=None):
+    """Build an internal task only, never infer a promise or dispatch a call."""
+    if row.get("status")!="Pending" or contact_status!="Active":
+        return None
+    if row.get("call_review") and (review_status!="Reviewed" or review_outcome not in ("Follow-up required","Commitment made")):
+        return None
+    return validate_record("followups",{
+        "contact":row.get("contact"),"commitment":row.get("name"),
+        "subject":row.get("subject"),"due_date":row.get("due_date"),
+        "due_time":row.get("due_time"),"timezone":row.get("timezone"),
+        "notes":"Automatically created from saved commitment; internal follow-up only.",
+        "status":"Pending"})
