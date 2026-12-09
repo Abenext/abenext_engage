@@ -109,7 +109,65 @@ def save_record(kind, values, name=None, expected_modified=None):
     else:
         doc = frappe.get_doc({"doctype":spec["doctype"], **clean})
         doc.insert(ignore_permissions=True)
+    if kind=="commitments" and auto_followups_enabled():
+        _auto_followup(doc.name)
     return public_row(doc, spec)
+
+def auto_followups_enabled():
+    flag=frappe.conf.get("abenext_engage_auto_followups")
+    return (type(flag) is int and flag==1 and frappe.session.user=="Administrator"
+            and "abenext_engage" in frappe.get_installed_apps())
+
+def _auto_followup(name):
+    """Private same-transaction helper; source row lock serializes with manual creation."""
+    from abenext_engage.e2_policy import automatic_followup_values
+    if not auto_followups_enabled() or not valid_id(name):
+        return False
+    source=spec_for("commitments")
+    target=spec_for("followups")
+    row=frappe.db.get_value(source["doctype"],name,record_fields(source),as_dict=True,for_update=True)
+    if not row or row.status!="Pending":
+        return False
+    # A cancelled/completed task is a deliberate decision. Never recreate it automatically.
+    if frappe.db.exists(target["doctype"],{"commitment":name}):
+        return False
+    contact_status=frappe.db.get_value("ABX Engage Contact",row.contact,"status")
+    review=None
+    if row.call_review:
+        review=frappe.db.get_value("ABX Engage Call Review",row.call_review,
+                                   ["contact","status","outcome"],as_dict=True)
+        if not review or review.contact!=row.contact:
+            return False
+    values=automatic_followup_values(row,contact_status,review.status if review else None,
+                                    review.outcome if review else None)
+    if values is None:
+        return False
+    validate_links("followups",values)
+    frappe.get_doc({"doctype":target["doctype"],**values}).insert(ignore_permissions=True)
+    return True
+
+def auto_followups_tick():
+    """Backfill existing eligible commitments in bounded batches; no carrier actions."""
+    if not auto_followups_enabled():
+        return {"enabled":False,"created":0}
+    require_admin()
+    spec_for("commitments")
+    spec_for("followups")
+    # Filter already-linked and ineligible sources before applying the batch limit.
+    names=frappe.db.sql("""
+        SELECT c.name FROM `tabABX Engage Commitment` c
+        JOIN `tabABX Engage Contact` p ON p.name=c.contact AND p.status='Active'
+        LEFT JOIN `tabABX Engage Call Review` r ON r.name=c.call_review AND r.contact=c.contact
+        WHERE c.status='Pending'
+          AND (COALESCE(c.call_review,'')='' OR (r.status='Reviewed' AND r.outcome IN ('Follow-up required','Commitment made')))
+          AND NOT EXISTS (SELECT 1 FROM `tabABX Engage Follow Up` f WHERE f.commitment=c.name)
+        ORDER BY c.due_date,c.due_time,c.name LIMIT 50
+    """,pluck=True)
+    created=0
+    for name in names:
+        if _auto_followup(name):
+            created+=1
+    return {"enabled":True,"created":created,"external_dispatches":0}
 
 @frappe.whitelist(methods=["POST"])
 def followup_from_commitment(kind,name,expected_modified,confirmation=None):
