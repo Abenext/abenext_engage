@@ -4,7 +4,7 @@
   if(!root)return;
   const id=key=>document.getElementById(key),status=id("e5-status");
   const csrf=document.querySelector('meta[name="engage-csrf"]').content;
-  const labels={providers:"Provider drafts",agents:"Agent drafts",contacts:"Preview contacts",reviews:"Manual call reviews",commitments:"Commitments",followups:"Follow-ups",rules:"Automation rules",knowledge:"Knowledge sources",chat:"Saved preview chat exchanges"};
+  const labels={providers:"Provider drafts",agents:"Agent drafts",contacts:"Preview contacts",reviews:"Manual call reviews",followups:"Follow-ups",rules:"Automation rules",knowledge:"Knowledge sources",chat:"Saved preview chat exchanges"};
   async function api(method,params={},post=false){
     let url="/api/method/abenext_engage.e5_api."+method;
     const opts={credentials:"same-origin",cache:"no-store",headers:{"Accept":"application/json"}};
