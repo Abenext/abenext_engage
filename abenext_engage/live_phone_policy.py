@@ -1,8 +1,21 @@
 """Production configuration draft. Not an entitlement or dispatch authorization."""
+import datetime as dt
 import re
 from abenext_engage.agent_policy import valid_id
 
 MAX_PROVIDER_SECONDS=86400
+# Transport/storage representation bounds, not commercial plan limits.
+MAX_SAFE_INTEGER=(1<<53)-1
+MAX_POLICY_CIPHER_BYTES=4096
+
+
+def field_limits():
+    # Leave a day of headroom for the current UTC time of day when computing
+    # retention expiry. Daily limits must round-trip exactly through JSON/JS.
+    retention_max=(dt.date.max-dt.datetime.now(dt.timezone.utc).date()).days-1
+    return {"max_seconds":{"min":30,"max":MAX_PROVIDER_SECONDS},
+            "daily_calls":{"min":1,"max":MAX_SAFE_INTEGER},
+            "retention_days":{"min":1,"max":retention_max}}
 
 FLAGS=("incoming","outgoing","automatic_greeting","recording","transcript","automatic_summary")
 LEGACY_FIELDS=set(FLAGS)|{"max_seconds","daily_calls","retention_days","allowed_numbers"}
@@ -12,8 +25,10 @@ def valid_number(value):
     return isinstance(value,str) and re.fullmatch(r"\+[1-9][0-9]{7,14}",value) is not None
 
 def number_list(values):
-    if not isinstance(values,list) or len(values)>10 or any(not valid_number(n) for n in values) or len(set(values))!=len(values):
-        raise ValueError("Use up to ten distinct E.164 numbers")
+    # Each valid E.164 value occupies at least nine characters. The encrypted
+    # policy itself is checked against its existing protected-file size bound.
+    if not isinstance(values,list) or len(values)>MAX_POLICY_CIPHER_BYTES//9 or any(not valid_number(n) for n in values) or len(set(values))!=len(values):
+        raise ValueError("Use distinct E.164 numbers within the policy storage capacity")
     return sorted(values)
 
 def validate(values):
@@ -26,7 +41,8 @@ def validate(values):
         if type(values[flag]) is not bool:
             raise ValueError("Boolean options required")
         out[flag]=values[flag]
-    for field,lo,hi in (("max_seconds",30,MAX_PROVIDER_SECONDS),("daily_calls",1,100),("retention_days",1,100)):
+    for field,bounds in field_limits().items():
+        lo,hi=bounds["min"],bounds["max"]
         n=values[field]
         if type(n) is not int or not lo<=n<=hi:
             raise ValueError(f"{field} must be a whole number from {lo} to {hi}")
