@@ -123,3 +123,16 @@ class RelayTests(unittest.IsolatedAsyncioTestCase):
             with self.assertRaises(TimeoutError):
                 await relay(SilentCarrier(),BurstAI(),bridge,{"setup":{}},seconds=2)
         self.assertEqual(bridge.sent,PLAYOUT_WINDOW)
+
+    async def test_five_minute_relay_requires_local_extension(self):
+        for seconds,extended in ((300,False),(301,True)):
+            with self.assertRaisesRegex(ValueError,"Invalid deadline"):
+                await relay(FakeCarrier(),FakeAI(),Bridge(S),{"setup":{}},
+                            seconds=seconds,extended_local=extended)
+        from abenext_engage.gemini_telephone_session import MAX_EVENTS, MAX_TURNS
+        bridge=Bridge(S)
+        result=await relay(FakeCarrier(),FakeAI(),bridge,{"setup":{}},
+                           seconds=300,extended_local=True)
+        self.assertEqual(result["input_frames"],1)
+        self.assertEqual(bridge.max_events,MAX_EVENTS*4)
+        self.assertEqual(bridge.max_turns,MAX_TURNS*4)
