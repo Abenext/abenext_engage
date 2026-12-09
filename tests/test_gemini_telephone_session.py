@@ -207,3 +207,65 @@ class RelayTests(unittest.IsolatedAsyncioTestCase):
         with self.assertRaisesRegex(ValueError,"resumption unavailable"):
             await asyncio.wait_for(relay_resumable(Carrier(),open_ai,Bridge(S),
                                       {"setup":{}},seconds=600),2)
+
+    async def test_accelerated_five_minute_input_and_multiple_turns(self):
+        # 15,000 20-ms input frames represent 300 seconds of telephone audio.
+        # Synthetic transport test: no actual provider or wall-clock phone call.
+        bridge=Bridge(S)
+        class LongCarrier:
+            def __init__(self):
+                self.n=0
+                self.ready=asyncio.Event()
+            async def receive_json(self):
+                if self.n==15000:
+                    await self.ready.wait()
+                    return {"event":"stop","streamSid":S}
+                self.n+=1
+                if self.n%100==0:
+                    await asyncio.sleep(0)
+                return media()
+            async def send_json(self,event):
+                pass
+        carrier=LongCarrier()
+        class LongAI(FakeAI):
+            def __init__(self):
+                super().__init__()
+                self.n=0
+            async def send(self,event):
+                # Do not retain thousands of synthetic audio messages in this fixture.
+                if self.first: await super().send(event)
+            async def recv(self):
+                if self.first:
+                    return await super().recv()
+                if self.n<20:
+                    self.n+=1
+                    await asyncio.sleep(0)
+                    return '{"serverContent":{"turnComplete":true}}'
+                carrier.ready.set()
+                await asyncio.Future()
+        result=await asyncio.wait_for(relay(carrier,LongAI(),bridge,{"setup":{}},
+                           seconds=300,extended_local=True),30)
+        self.assertEqual(result["input_frames"],15000)
+        self.assertEqual(result["turns"],20)
+        self.assertIsNotNone(bridge.setup_latency_ms)
+
+    async def test_latency_metrics_populate_for_audio(self):
+        bridge=Bridge(S)
+        class VoiceAI(FakeAI):
+            async def recv(self):
+                if self.first:
+                    return await super().recv()
+                return json.dumps({"serverContent":{"modelTurn":{"parts":[{"inlineData":{
+                    "mimeType":"audio/pcm;rate=24000","data":encode(bytes(960))}}]}}})
+        class Carrier:
+            def __init__(self):
+                self.done=asyncio.Event()
+            async def send_json(self,event):
+                if event["event"]=="mark":self.done.set()
+            async def receive_json(self):
+                await self.done.wait()
+                return {"event":"stop","streamSid":S}
+        await relay(Carrier(),VoiceAI(),bridge,{"setup":{}},seconds=2)
+        self.assertGreater(bridge.sent,0)
+        self.assertGreaterEqual(bridge.setup_latency_ms,0)
+        self.assertGreaterEqual(bridge.first_audio_latency_ms,0)
