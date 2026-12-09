@@ -19,15 +19,15 @@ async function createTasks(row){
   const result=await commitmentApi("commitment_preview",{request_id:row.request,confirmation:"REVIEW_CONSENTED_AI_COMMITMENT"});
   if(!result.available){note(result.reason||"Draft unavailable.","warning");return;}
   const d=result.draft;if(!d||!result.approval_digest)throw Error("Invalid draft");
-  const text="Review AI-proposed commitment for "+result.contact+". Purpose: "+d.subject+
+  const text="Review AI-proposed follow-up for "+result.contact+". Purpose: "+d.subject+
    ". Date: "+d.due_date+" "+d.due_time+" ("+d.timezone+"). Caller evidence: "+d.caller_quote+
    ". Confirm only if the conversation evidence really establishes this agreement. The approved purpose and schedule will be saved as internal tasks. No call will be scheduled or sent.";
-  if(!await window.EngageNotice.confirm(text,"Create reviewed commitment and follow-up")){commitmentFeedback.delete(row.request);return;}
+  if(!await window.EngageNotice.confirm(text,"Create reviewed follow-up")){commitmentFeedback.delete(row.request);return;}
   note("Creating internal tasks…","working");submitted=true;
   const saved=await commitmentApi("create_commitment",{request_id:row.request,approval_digest:result.approval_digest,confirmation:"CREATE_REVIEWED_AI_COMMITMENT_AND_FOLLOWUP"});
   if(!saved.created&&!saved.already_created)throw Error("Task creation unconfirmed");
-  note("Commitment and follow-up created. No call authorized.","success");
- }catch(_){note(submitted?"Creation not confirmed. Check Commitments and Follow-ups before retrying.":"Draft review unavailable. Check retained evidence and consent settings.","warning");}
+  note("Follow-up created. No call authorized.","success");
+ }catch(_){note(submitted?"Creation not confirmed. Check Follow-ups before retrying.":"Draft review unavailable. Check retained evidence and consent settings.","warning");}
  finally{commitmentBusy=false;render();}
 }
 function cell(tr,text){const td=document.createElement("td");td.textContent=text??"—";tr.append(td);return td;}
@@ -46,7 +46,7 @@ function render(){
    if(!ok)continue;const b=document.createElement("button");b.type="button";b.className="engage-action-icon";b.title=label;b.setAttribute("aria-label",label);b.append(symbol(kind));b.disabled=!csrf;b.addEventListener("click",()=>view(row.request,kind));group.append(b);
   }
   if(row.summary_state==="commitment_draft"&&feedback?.kind!=="success"){
-   const b=document.createElement("button");b.type="button";b.className="studio-reset";b.textContent="Review AI Commitment";b.disabled=!csrf||commitmentBusy;b.addEventListener("click",()=>createTasks(row));group.append(b);
+   const b=document.createElement("button");b.type="button";b.className="studio-reset";b.textContent="Review AI Follow-up";b.disabled=!csrf||commitmentBusy;b.addEventListener("click",()=>createTasks(row));group.append(b);
   }
   if(!group.children.length)actions.textContent="—";else actions.append(group);rows.append(tr);
  }
