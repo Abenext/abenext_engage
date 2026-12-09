@@ -57,6 +57,11 @@ def list_records(kind):
     rows = frappe.get_all(spec["doctype"], fields=record_fields(spec),
                           order_by="modified desc, name asc", limit_page_length=101)
     result=[public_row(row,spec) for row in rows[:100]]
+    if kind=="followups":
+        # Display legacy review links without rewriting approved follow-up revisions.
+        for row in result:
+            if row.get("commitment") and not row.get("call_review"):
+                row["call_review"]=frappe.db.get_value("ABX Engage Commitment",row["commitment"],"call_review") or ""
     if result and kind in ("commitments","followups") and frappe.db.exists("DocType","ABX Engage Execution"):
         from abenext_engage.execution_policy import LIVE_MODE,live_job_id
         if kind=="followups":
@@ -243,3 +248,39 @@ def followup_from_commitment(kind,name,expected_modified,confirmation=None):
         doc=frappe.get_doc({"doctype":target["doctype"],**values}).insert(ignore_permissions=True)
         frappe.db.commit()
         return {"created":True,"name":doc.name,"external_dispatches":0}
+
+
+def merge_legacy_followups(apply=False):
+    """Explicit Administrator migration. Never delete sources or rewrite existing follow-ups."""
+    require_admin()
+    if type(apply) is not bool:
+        raise ValueError("apply must be a boolean")
+    source=spec_for("commitments")
+    target=spec_for("followups")
+    names=frappe.db.sql("""
+        SELECT c.name FROM `tabABX Engage Commitment` c
+        WHERE NOT EXISTS (SELECT 1 FROM `tabABX Engage Follow Up` f WHERE f.commitment=c.name)
+        ORDER BY c.name
+    """,pluck=True)
+    result={"apply":apply,"unlinked":len(names),"created":0,"skipped":0,"external_dispatches":0}
+    if not apply:
+        return result
+    for name in names:
+        try:
+            row=frappe.db.get_value(source["doctype"],name,record_fields(source),as_dict=True,for_update=True)
+            if not row or frappe.db.exists(target["doctype"],{"commitment":name}):
+                result["skipped"]+=1
+                continue
+            values=validate_record("followups",{"contact":row.contact,"commitment":name,
+                "call_review":row.call_review or "","subject":row.subject,"due_date":row.due_date,
+                "due_time":row.due_time,"timezone":row.timezone,
+                "notes":"Preserved from legacy commitment.",
+                "status":{"Pending":"Pending","Fulfilled":"Completed","Cancelled":"Cancelled"}[row.status]})
+            validate_links("followups",values)
+            frappe.get_doc({"doctype":target["doctype"],**values}).insert(ignore_permissions=True)
+            result["created"]+=1
+        except BaseException:
+            frappe.db.rollback()
+            raise
+    frappe.db.commit()
+    return result
