@@ -36,6 +36,7 @@ class StandaloneAuthorityTests(unittest.TestCase):
         s={**self.settings,"max_seconds":300}
         self.assertEqual(scope("abenext.com",s)["max_seconds"],300)
         self.assertEqual(self.check(settings=s),self.now.timestamp()+120)
+        self.assertEqual(scope("abenext.com",{**s,"max_seconds":86400})["max_seconds"],86400)
         with self.assertRaises(ValueError):
             self.check(settings={**s,"max_seconds":86401})
 
