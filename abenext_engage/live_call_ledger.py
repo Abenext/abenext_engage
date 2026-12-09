@@ -65,6 +65,7 @@ class Ledger:
                 terminal TEXT, created TEXT NOT NULL)""")
             db.execute("CREATE INDEX IF NOT EXISTS attempts_day ON attempts(day)")
             db.execute("CREATE TABLE IF NOT EXISTS carrier_dispatch (request TEXT PRIMARY KEY REFERENCES attempts(request))")
+            db.execute("CREATE TABLE IF NOT EXISTS live_callback_context (request TEXT PRIMARY KEY REFERENCES attempts(request), payload BLOB NOT NULL)")
             db.execute("CREATE TABLE IF NOT EXISTS live_route_archive (digest TEXT PRIMARY KEY, payload BLOB NOT NULL)")
             db.execute("CREATE TABLE IF NOT EXISTS live_end_requests (request TEXT PRIMARY KEY REFERENCES attempts(request))")
             db.execute("CREATE TABLE IF NOT EXISTS live_carrier_observation (request TEXT PRIMARY KEY REFERENCES attempts(request), status TEXT NOT NULL, duration_seconds INTEGER, observed_at TEXT NOT NULL)")
@@ -88,7 +89,7 @@ class Ledger:
         finally:
             db.close()
 
-    def reserve(self,request,digest,direction,number,settings,*,now=None):
+    def reserve(self,request,digest,direction,number,settings,*,now=None,purpose=None):
         now=now or dt.datetime.now(dt.timezone.utc)
         day=_day(now)
         options=validate(settings)
@@ -98,6 +99,10 @@ class Ledger:
             raise Denied("Invalid request identity")
         if not isinstance(digest,str) or not DIGEST.fullmatch(digest):
             raise Denied("Invalid authenticated request fingerprint")
+        if purpose is not None:
+            from abenext_engage.execution_policy import callback_subject
+            purpose=callback_subject(purpose)
+            if direction!="outgoing":raise Denied("Callback context requires outgoing call")
         with self.transaction() as db:
             row=db.execute("SELECT * FROM attempts WHERE request=?",(request,)).fetchone()
             if row:
@@ -115,7 +120,29 @@ class Ledger:
             db.execute("INSERT INTO attempts(request,digest,day,direction,state,sid,created) VALUES(?,?,?,?,?,?,?)",
                        (request,digest,day,direction,"reserved",sid,now.isoformat()))
             db.execute("INSERT INTO live_context(request,peer_hash,expires) VALUES(?,?,?)",(request,hashlib.sha256((digest+number).encode()).hexdigest(),now.timestamp()+180))
+            if purpose is not None:
+                from abenext_engage.live_artifact_crypto import seal
+                db.execute("INSERT INTO live_callback_context VALUES(?,?)",(request,seal(self.private,request,"callback_purpose",purpose.encode("utf-8"))))
             return {"new":True,"state":"reserved"}
+
+    def consume_callback_purpose(self,request):
+        """Only the one-use, consented media claim can read callback context."""
+        if not REQUEST.fullmatch(request):raise Denied("Invalid request")
+        with self.transaction() as db:
+            row=db.execute("""SELECT p.payload FROM live_callback_context p JOIN live_context c ON c.request=p.request
+                JOIN media_tickets t ON t.request=p.request WHERE p.request=? AND c.consent_stage>=1 AND t.claimed=1 AND c.media_closed=0""",(request,)).fetchone()
+            if not row:return None
+            from abenext_engage.live_artifact_crypto import unseal
+            purpose=unseal(self.private,request,"callback_purpose",row[0]).decode("utf-8")
+            db.execute("DELETE FROM live_callback_context WHERE request=?",(request,))
+            return purpose
+
+    def callback_observation(self,request):
+        """Read exact durable carrier outcome; never infer from a missing row."""
+        if not isinstance(request,str) or not REQUEST.fullmatch(request):raise Denied("Invalid request")
+        with self.transaction() as db:
+            row=db.execute("SELECT state,terminal FROM attempts WHERE request=?",(request,)).fetchone()
+            return dict(row) if row else None
 
     def archive_route(self,route):
         import json
@@ -238,6 +265,7 @@ class Ledger:
             if row["state"] not in ("submitted","uncertain"):
                 raise Denied("Carrier submission not confirmed")
             db.execute("UPDATE attempts SET state='terminal',terminal=? WHERE request=?",(status,request))
+            db.execute("DELETE FROM live_callback_context WHERE request=?",(request,))
             return True
 
     def issue_media(self,request,sid,digest,*,required_stage=1,now=None):
