@@ -72,3 +72,35 @@ class LiveLedgerTests(unittest.TestCase):
         self.ledger.finish(self.key(1),self.sid(1),"completed")
         self.assertEqual(self.ledger.callback_observation(self.key(1)),{"state":"terminal","terminal":"completed"})
         self.assertIsNone(self.ledger.callback_observation(self.key(2)))
+
+
+    def test_commitment_draft_requires_scope_and_unexpired_evidence(self):
+        import json
+        from abenext_engage.live_artifact_crypto import initialize
+        from abenext_engage.live_commitment_policy import encode_review
+        initialize(self.tmp.name)
+        self.config.update(transcript=True,automatic_summary=True)
+        quote="Yes, call on 2026-12-11 at 15:00 Asia/Karachi about printer setup."
+        entries=[{"role":"tester","text":quote}]
+        answer=encode_review(json.dumps({"summary":"Agreed callback","commitment":{
+            "subject":"Printer setup","due_date":"2026-12-11","due_time":"15:00",
+            "timezone":"Asia/Karachi","caller_quote":quote}}),entries)
+        now=self.now.timestamp()
+        for i,scope in ((1,False),(2,True)):
+            self.reserve(i)
+            self.ledger.bind(self.key(i),self.sid(i))
+            for stage in (1,2):
+                self.ledger.advance_consent(self.key(i),self.sid(i),"a"*64,stage,now=now)
+            token=self.ledger.issue_media(self.key(i),self.sid(i),"a"*64,required_stage=2,now=now)
+            self.ledger.claim_media(token,self.sid(i),"a"*64,now=now)
+            self.ledger.close_media(self.key(i),now+3600,entries,None,None,True,{})
+            self.ledger.finish(self.key(i),self.sid(i),"completed")
+            self.assertEqual(self.ledger.claim_summary("a"*64,now=now)[0],self.key(i))
+            self.assertTrue(self.ledger.save_summary(self.key(i),answer,now=now,commitment_scope=scope))
+            if not scope:
+                with self.assertRaises(Denied):self.ledger.commitment_evidence(self.key(i),now=now)
+            else:
+                data=self.ledger.commitment_evidence(self.key(i),now=now)
+                self.assertEqual(data["draft"]["commitment"]["subject"],"Printer setup")
+                self.assertNotIn(quote.encode(),self.ledger.path.read_bytes())
+                with self.assertRaises(Denied):self.ledger.commitment_evidence(self.key(i),now=now+3600)
