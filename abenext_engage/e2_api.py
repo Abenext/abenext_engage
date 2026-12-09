@@ -63,7 +63,8 @@ def list_records(kind):
 def link_options(kind):
     require_admin()
     spec = spec_for(kind)
-    result = {}
+    from zoneinfo import available_timezones
+    result = {"timezones":{"rows":[{"name":z,"label":z.replace("_"," ")} for z in sorted(available_timezones()|{"UTC"}) if not z.startswith(("posix/","right/"))],"truncated":False}}
     for key, field in spec["fields"].items():
         if field["kind"] != "Link":
             continue
@@ -82,8 +83,9 @@ def link_options(kind):
             continue
         label = {"ABX Engage Contact":"contact_name","ABX Engage Agent":"agent_name",
                  "ABX Engage Call Review":"review_title","ABX Engage Commitment":"subject"}[target]
-        rows = frappe.get_all(target, fields=["name",label], order_by="modified desc, name asc", limit_page_length=101)
-        result[key] = {"rows":[{"name":r.name,"label":r.get(label)} for r in rows[:100]],"truncated":len(rows)>100}
+        extra=["timezone"] if target=="ABX Engage Contact" else []
+        rows = frappe.get_all(target, fields=["name",label,*extra], order_by="modified desc, name asc", limit_page_length=101)
+        result[key] = {"rows":[{"name":r.name,"label":r.get(label),**{k:r.get(k) for k in extra}} for r in rows[:100]],"truncated":len(rows)>100}
     return result
 
 
@@ -94,6 +96,8 @@ def save_record(kind, values, name=None, expected_modified=None):
     try:
         if isinstance(values, str):
             values = json.loads(values)
+        if kind=="contacts" and name and valid_id(name) and isinstance(values,dict) and "mobile_number" not in values:
+            values={**values,"mobile_number":frappe.db.get_value(spec["doctype"],name,"mobile_number") or ""}
         clean = validate_record(kind, values)
         validate_links(kind, clean)
         if name and not valid_id(name):
