@@ -37,6 +37,13 @@
     id("e2-list-status").textContent = loaded ? matches.length+" of "+rows.length+" records"+(truncated?" (latest 100 only)":"") : "Workflow unavailable. Verify schema, session and application workers.";
     id("e2-new").disabled = !loaded || !csrf || busy;
   }
+  function fillTimezones(field,value=""){
+    if(!field)return;
+    field.replaceChildren(new Option("Select timezone",""));
+    (links.timezones?.rows||[]).forEach(z=>field.add(new Option(z.label,z.name)));
+    if(value&&!Array.from(field.options).some(o=>o.value===value))field.add(new Option(value,value));
+    field.value=value;
+  }
   function open(row=null) {
     if(!loaded||!csrf||busy)return;
     selected=row;form.reset();
@@ -49,8 +56,8 @@
         if(val&&!Array.from(field.options).some(o=>o.value===val))field.add(new Option("Existing linked record",val));
         field.disabled=false;
       }
-      if(row)field.value=val??"";
-      else if(key==="timezone"&&defaultTimezone)field.value=defaultTimezone;
+      if(key==="timezone")fillTimezones(field,row?(val||""):defaultTimezone);
+      else if(row)field.value=val??"";
     });
     contactPrevious=id("e2-contact")?.value||"";
     id("e2-form-title").textContent=row?"Edit record":"New record";
@@ -73,7 +80,7 @@
       contactSelect.value=contactPrevious;
       if(busy||!loaded||!csrf||!dialog.open)return;
       contactForm.reset();
-      id("e2-contact-new-timezone").value=id("e2-timezone")?.value||defaultTimezone||"";
+      fillTimezones(id("e2-contact-new-timezone"),id("e2-timezone")?.value||defaultTimezone||"");
       message.textContent="";
       save.disabled=false;
       contactDialog.showModal();
@@ -91,7 +98,7 @@
         const saved=await api("save_record",{kind:"contacts",values});
         if(!saved?.name||!saved.contact_name)throw Error("Contact save unconfirmed");
         const list=links.contact||(links.contact={rows:[],truncated:false});
-        if(!list.rows.some(r=>r.name===saved.name))list.rows.unshift({name:saved.name,label:saved.contact_name});
+        if(!list.rows.some(r=>r.name===saved.name))list.rows.unshift({name:saved.name,label:saved.contact_name,timezone:saved.timezone});
         if(!Array.from(contactSelect.options).some(o=>o.value===saved.name)){
           const create=Array.from(contactSelect.options).find(o=>o.value==="__new_contact__");
           contactSelect.add(new Option(saved.contact_name,saved.name),create||null);
@@ -117,7 +124,7 @@
   }
   async function refresh(){
     const [records,options]=await Promise.all([api("list_records"),api("link_options")]);
-    if(!Array.isArray(records?.rows)||!options||typeof options!=="object")throw Error("Invalid result");
+    if(!Array.isArray(records?.rows)||!options||typeof options!=="object"||!Array.isArray(options.timezones?.rows)||!options.timezones.rows.length)throw Error("Invalid result");
     rows=records.rows;links=options;truncated=Boolean(records.truncated);loaded=true;render();
   }
   if(kind==="reviews"&&id("review-ai-generate")){
