@@ -11,7 +11,7 @@ import urllib.request
 import wave
 from pathlib import Path
 
-TEXT="السلام علیکم۔ میں ابینیکسٹ کا اے آئی معاون ہوں۔ آپ کی آواز اے آئی فراہم کنندہ کے ذریعے پراسیس ہوگی۔ اگر آپ اے آئی سے بات کرنے پر رضامند ہیں تو اپنے فون پر ایک دبائیں۔ ورنہ کال بند کر دیں۔"
+TEXT="السلام علیکم! ابینیکسٹ کی جانب سے خوش آمدید۔ میں آپ کا اے آئی معاون ہوں۔ اس گفتگو کے لیے آپ کی آواز ہمارے اے آئی فراہم کنندہ کو بھیجی جائے گی۔ اگر آپ اس پر رضامند ہیں تو براہِ کرم اپنے فون پر ایک دبائیں۔ اگر آپ رضامند نہیں ہیں تو کوئی بٹن نہ دبائیں۔ شکریہ۔"
 MODEL="gemini-3.8-flash-tts"
 MAX=2_000_000
 NAME=re.compile(r"engage-urdu-consent-[0-9a-f]{64}\.wav")
@@ -56,7 +56,7 @@ def generate(confirmation=None):
         raise PermissionError("Explicit local audio generation approval required")
     gate()
     payload={"model":MODEL,"input":[{"type":"user_input","content":[{"type":"text","text":TEXT,
-        "annotations":[{"type":"speech_metadata","style":"Natural Pakistani Urdu, warm, clear, moderate pace"}]}]}],
+        "annotations":[{"type":"speech_metadata","style":"Speak the exact Urdu script verbatim in a natural Pakistani accent, with warm, polite delivery, clear pronunciation, moderate pace and short pauses. Do not add words or commentary."}]}]}],
         "response_format":{"type":"audio"},"generation_config":{"speech_config":[{"voice":"Charon"}]}}
     req=urllib.request.Request("https://generativelanguage.googleapis.com/v1beta/interactions",
         data=json.dumps(payload).encode(),headers={"x-goog-api-key":load(),"Content-Type":"application/json"},method="POST")
