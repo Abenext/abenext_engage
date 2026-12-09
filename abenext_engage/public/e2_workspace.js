@@ -45,16 +45,71 @@
       if(field.hasAttribute("data-e2-link")){
         field.replaceChildren(new Option("Select record",""));
         (links[key]?.rows||[]).forEach(r=>field.add(new Option(r.label,r.name)));
+        if(key==="contact"&&id("e2-contact-dialog"))field.add(new Option("+ Create New Contact","__new_contact__"));
         if(val&&!Array.from(field.options).some(o=>o.value===val))field.add(new Option("Existing linked record",val));
         field.disabled=false;
       }
       if(row)field.value=val??"";
       else if(key==="timezone"&&defaultTimezone)field.value=defaultTimezone;
     });
+    contactPrevious=id("e2-contact")?.value||"";
     id("e2-form-title").textContent=row?"Edit record":"New record";
     id("e2-message").textContent=Object.values(links).some(x=>x.truncated)?"Link lists show the latest 100 records.":"";
     id("e2-save").disabled=false;
     dialog.showModal();
+  }
+  let contactPrevious="";
+  const contactSelect=id("e2-contact"), contactDialog=id("e2-contact-dialog"), contactForm=id("e2-contact-form");
+  if(contactSelect&&contactDialog&&contactForm){
+    let contactBusy=false;
+    const save=id("e2-contact-save"),cancel=id("e2-contact-cancel"),close=id("e2-contact-close"),message=id("e2-contact-message");
+    const dismiss=()=>{if(!contactBusy)contactDialog.close();};
+    cancel.addEventListener("click",dismiss);
+    close.addEventListener("click",dismiss);
+    contactDialog.addEventListener("cancel",e=>{if(contactBusy)e.preventDefault();});
+    contactDialog.addEventListener("close",()=>{if(dialog.open)contactSelect.focus();});
+    contactSelect.addEventListener("change",()=>{
+      if(contactSelect.value!=="__new_contact__"){contactPrevious=contactSelect.value;return;}
+      contactSelect.value=contactPrevious;
+      if(busy||!loaded||!csrf||!dialog.open)return;
+      contactForm.reset();
+      id("e2-contact-new-timezone").value=id("e2-timezone")?.value||defaultTimezone||"";
+      message.textContent="";
+      save.disabled=false;
+      contactDialog.showModal();
+      id("e2-contact-new-name").focus();
+    });
+    contactForm.addEventListener("submit",async e=>{
+      e.preventDefault();
+      if(contactBusy||busy||!loaded||!csrf||!dialog.open||!contactForm.reportValidity())return;
+      contactBusy=true;busy=true;
+      save.disabled=true;cancel.disabled=true;close.disabled=true;
+      id("e2-save").disabled=true;save.setAttribute("aria-busy","true");
+      message.textContent="Saving Contact…";
+      try{
+        const values=Object.fromEntries(new FormData(contactForm));
+        const saved=await api("save_record",{kind:"contacts",values});
+        if(!saved?.name||!saved.contact_name)throw Error("Contact save unconfirmed");
+        const list=links.contact||(links.contact={rows:[],truncated:false});
+        if(!list.rows.some(r=>r.name===saved.name))list.rows.unshift({name:saved.name,label:saved.contact_name});
+        if(!Array.from(contactSelect.options).some(o=>o.value===saved.name)){
+          const create=Array.from(contactSelect.options).find(o=>o.value==="__new_contact__");
+          contactSelect.add(new Option(saved.contact_name,saved.name),create||null);
+        }
+        contactSelect.value=saved.name;contactPrevious=saved.name;
+        // Existing linked commitments/reviews belong to the previous contact.
+        for(const key of ["commitment","call_review"]){const f=id("e2-"+key);if(f)f.value="";}
+        id("e2-message").textContent="Contact saved and selected. Continue this record.";
+        contactDialog.close();
+      }catch(_){
+        // Do not immediately retry an uncertain write.
+        message.textContent="Contact save not confirmed. Cancel and check Contacts before creating another record.";
+      }finally{
+        contactBusy=false;busy=false;
+        cancel.disabled=false;close.disabled=false;save.removeAttribute("aria-busy");
+        id("e2-save").disabled=!loaded;
+      }
+    });
   }
   async function followup(row){
     if(busy||!loaded||!csrf||!await window.EngageNotice.confirm("Create an internal follow-up from this commitment? No call or message will be sent."))return;
