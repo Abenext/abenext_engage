@@ -32,6 +32,14 @@ def prompt(route,artifacts=False):
         text="This is an automated AI assistant. Your voice will be processed by our AI provider. Press one to agree to speak with AI, or hang up to decline."
         ur="یہ ایک خودکار اے آئی معاون ہے۔ آپ کی آواز اے آئی فراہم کنندہ کے ذریعے پراسیس ہوگی۔ رضامندی کے لیے ایک دبائیں، انکار کے لیے کال بند کریں۔"
     language=route.get("consent_language",route["language"])
+    audio=route.get("consent_audio")
+    if audio is not None:
+        from abenext_engage.live_urdu_consent import url_for
+        if artifacts or language!="Urdu" or base!="https://abenext.com" or any(options[k] for k in ("recording","transcript","automatic_summary")):
+            raise ValueError("Fixed Urdu AI-only consent required")
+        SubElement(gather,"Play").text=url_for("abenext.com",audio)
+        SubElement(root,"Hangup")
+        return tostring(root,encoding="unicode")
     if language!="English":
         voice=route.get("consent_tts_voice")
         if not isinstance(voice,str) or not voice or len(voice)>100:
