@@ -52,6 +52,21 @@ class MediaTests(unittest.TestCase):
         self.assertTrue(check_signature(Validator(),"https://voice.example.invalid","valid"))
         self.assertFalse(check_signature(Validator(),"https://voice.example.invalid","invalid"))
 
+    def test_documented_websocket_signature_variants(self):
+        origin="https://voice.example.invalid"
+        base=origin+"/engage-live/media"
+        class Validator:
+            def __init__(self,url):
+                self.url=url
+            def validate(self,url,form,signature):
+                return url==self.url and form=={} and signature=="valid"
+        for url in (base,base+"/",base.replace("https:","wss:"),base.replace("https:","wss:")+"/"):
+            self.assertTrue(check_signature(Validator(url),origin,"valid"))
+            self.assertFalse(check_signature(Validator(url),origin,"invalid"))
+        for url in ("https://evil.example.invalid/engage-live/media",base+"?x=1",base+"/other"):
+            self.assertFalse(check_signature(Validator(url),origin,"valid"))
+        self.assertFalse(check_signature(Validator(base),origin,None))
+
     def test_urdu_greeting_has_no_duplicate_english_carrier_announcement(self):
         self.settings["automatic_greeting"]=True
         self.ledger.advance_consent(self.request,self.sid,self.digest,1)
