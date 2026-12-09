@@ -53,3 +53,22 @@ class LiveLedgerTests(unittest.TestCase):
         self.reserve(1)
         with self.assertRaises(Denied):
             self.ledger.reserve(self.key(1),"a"*64,"outgoing","+12025550102",self.config,now=self.now)
+
+
+    def test_callback_purpose_is_encrypted_and_one_use_after_consent(self):
+        from abenext_engage.live_artifact_crypto import initialize
+        initialize(self.tmp.name)
+        self.ledger.reserve(self.key(1),"a"*64,"outgoing","+12025550101",self.config,
+                            now=self.now,purpose="Synthetic callback purpose")
+        self.assertIsNone(self.ledger.consume_callback_purpose(self.key(1)))
+        self.assertNotIn(b"Synthetic callback purpose",self.ledger.path.read_bytes())
+        self.ledger.bind(self.key(1),self.sid(1))
+        self.ledger.advance_consent(self.key(1),self.sid(1),"a"*64,1,now=self.now.timestamp())
+        token=self.ledger.issue_media(self.key(1),self.sid(1),"a"*64,now=self.now.timestamp())
+        self.assertIsNone(self.ledger.consume_callback_purpose(self.key(1)))
+        self.assertEqual(self.ledger.claim_media(token,self.sid(1),"a"*64,now=self.now.timestamp()),self.key(1))
+        self.assertEqual(self.ledger.consume_callback_purpose(self.key(1)),"Synthetic callback purpose")
+        self.assertIsNone(self.ledger.consume_callback_purpose(self.key(1)))
+        self.ledger.finish(self.key(1),self.sid(1),"completed")
+        self.assertEqual(self.ledger.callback_observation(self.key(1)),{"state":"terminal","terminal":"completed"})
+        self.assertIsNone(self.ledger.callback_observation(self.key(2)))
