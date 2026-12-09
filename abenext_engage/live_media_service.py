@@ -6,6 +6,7 @@ entry point. The consent and carrier reconciliation handlers are separate milest
 """
 import asyncio
 import hmac
+import logging
 import re
 from dataclasses import dataclass
 from urllib.parse import urlsplit
@@ -64,7 +65,12 @@ def prepare_media(ledger,request,sid,digest,receipt,settings,public_origin,*,art
 def check_signature(validator,public_origin,signature):
     if not isinstance(signature,str) or not 1<=len(signature)<=128:
         return False
-    return bool(validator.validate(origin(public_origin)+MEDIA,{},signature))
+    # Twilio documents a trailing-slash variant for Voice WSS signatures.
+    # Only accept exact, fixed-origin URL variants; never use caller headers.
+    base=origin(public_origin)+MEDIA
+    secure="wss://"+urlsplit(public_origin).netloc+MEDIA
+    return any(validator.validate(url,{},signature)
+               for url in (base,base+"/",secure,secure+"/"))
 
 def start_identity(message,account_sid):
     if not isinstance(message,dict) or message.get("event")!="start":
@@ -186,8 +192,10 @@ def create_app(ledger,load_authorized_route,validator_factory,connect_ai,summary
         bridge=None
         options=None
         relay_ok=False
+        stage="admission"
         try:
             if stop_check():raise PermissionError("Operator stop requested")
+            stage="authorized_route"
             route=await asyncio.wait_for(load_authorized_route(),5)
             if route.get("authorized") is not True or ws.url.query:
                 raise ValueError("Live route unavailable")
@@ -195,11 +203,14 @@ def create_app(ledger,load_authorized_route,validator_factory,connect_ai,summary
             if not (options["incoming"] or options["outgoing"]) or (options["automatic_summary"] and summary_provider is None):
                 raise ValueError("Live media options not accepted")
             config=live_setup(route)
+            stage="carrier_signature"
             validator=validator_factory(route)
             if not check_signature(validator,route["public_origin"],ws.headers.get("x-twilio-signature")):
                 raise ValueError("Invalid carrier signature")
+            stage="websocket_upgrade"
             await ws.accept()
             accepted=True
+            stage="carrier_start"
             async with asyncio.timeout(8):
                 start=None
                 for _ in range(3):
@@ -208,12 +219,15 @@ def create_app(ledger,load_authorized_route,validator_factory,connect_ai,summary
                         start=message
                         break
                 sid,stream,token=start_identity(start,route["account_sid"])
+            stage="route_recheck"
             current=await asyncio.wait_for(load_authorized_route(),5)
             if (current.get("authorized") is not True
                     or not hmac.compare_digest(current["digest"],route["digest"])):
                 raise ValueError("Route changed during handshake")
+            stage="media_ticket"
             request=await asyncio.to_thread(ledger.claim_media,token,sid,route["digest"])
             bridge=Bridge(stream,tracks=Tracks(options["recording"]),retain_transcript=options["transcript"])
+            stage="ai_relay"
             async def run_relay():
                 async with connect_ai(current) as ai:
                     await relay(ws,ai,bridge,config,seconds=options["max_seconds"],
@@ -223,8 +237,9 @@ def create_app(ledger,load_authorized_route,validator_factory,connect_ai,summary
                 await guarded_relay(run_relay,lambda: stop_check() or (call_stop_check is not None and call_stop_check(request)))
             relay_ok=True
             # Never treat a media stop as a terminal carrier status.
-        except Exception:
-            pass
+        except Exception as exc:
+            # No exception messages, tokens, caller identifiers or audio in logs.
+            logging.getLogger("uvicorn.error").warning("Engage media stage=%s exception=%s",stage,type(exc).__name__)
         finally:
             if request is not None:
                 # Until independently authenticated terminal carrier evidence
