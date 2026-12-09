@@ -71,6 +71,25 @@ def snapshot():
         if consent_audio:
             route["consent_audio"]=consent_audio
             route["digest"]=hashlib.sha256(canonical({"base_digest":digest,"consent_audio":consent_audio})).hexdigest()
+    # Offline preview records are not sent to a provider until the site owner
+    # explicitly enables this use. Only this site's reviewed entries qualify.
+    knowledge_hash=None
+    if flag("abenext_engage_live_knowledge_enabled"):
+        from abenext_engage.e4_policy import live_context,KNOWLEDGE_FIELDS
+        filters={"status":"Ready for Preview"}
+        if doc.language!="English + Urdu":
+            filters["language"]=["in",[doc.language,"English + Urdu"]]
+        rows=frappe.get_all("ABX Engage Knowledge",filters=filters,
+                            fields=list(KNOWLEDGE_FIELDS),order_by="name asc",
+                            limit_page_length=501)
+        if len(rows)>500:
+            raise ValueError("Live knowledge exceeds broker context capacity")
+        reference=live_context(rows,doc.language)
+        knowledge_hash=hashlib.sha256(reference.encode("utf-8")).hexdigest()
+        route["knowledge_context"]=reference
+        route["knowledge_digest"]=knowledge_hash
+        if mode==local.MODE:
+            route["digest"]=hashlib.sha256(canonical({"base_digest":route["digest"],"knowledge_digest":knowledge_hash})).hexdigest()
     from abenext_engage.live_media_service import live_setup
     live_setup(route)
     from abenext_engage.live_call_flow import prompt
@@ -83,6 +102,7 @@ def snapshot():
         if extended:approval["session_resumption"]=True
         if consent_audio:
             approval.update(consent_audio=consent_audio)
+    if knowledge_hash is not None:approval["knowledge_digest"]=knowledge_hash
     acceptance=hashlib.sha256(canonical(approval)).hexdigest()
     if binding(agent)!=(site,digest,settings) or load()!=saved:raise PermissionError("Saved route changed")
     return site,route,acceptance
@@ -100,6 +120,7 @@ def readiness():
                 local_scope=True
             except (ValueError,PermissionError):pass
         return {"authorization_mode":mode,"local_scope_ready":local_scope,"consent_language":r.get("consent_language",r["language"]),"consent_audio":r.get("consent_audio"),"site":site,"agent":r["agent"],"route_digest":r["digest"],"owner_acceptance_digest":acceptance,
+                "knowledge_enabled":flag("abenext_engage_live_knowledge_enabled"),"knowledge_digest":r.get("knowledge_digest"),
                 "runtime_flag":flag("abenext_engage_live_runtime_enabled"),
                 "owner_acceptance":frappe.conf.get("abenext_engage_live_owner_acceptance")==acceptance,
                 "central_grant_check":flag("abenext_engage_grant_check_enabled"),"stop_requested":stopped(private_dir()),
