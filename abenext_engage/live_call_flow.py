@@ -100,7 +100,7 @@ class CallFlow:
         if requested and not artifacts:
             return prompt(r,True)
         receipt=ConsentReceipt(form["CallSid"],r["digest"],True,options["recording"],options["transcript"],options["automatic_summary"])
-        return await asyncio.to_thread(prepare_media,self.ledger,row["request"],form["CallSid"],r["digest"],receipt,options,r["public_origin"],artifact_service=True)
+        return await asyncio.to_thread(prepare_media,self.ledger,row["request"],form["CallSid"],r["digest"],receipt,options,r["public_origin"],artifact_service=True,language=r["language"])
 
     async def terminal(self,raw,signature):
         r=await self.route()
