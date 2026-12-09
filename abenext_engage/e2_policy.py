@@ -17,6 +17,10 @@ SPECS = json.loads(r'''{
         "kind": "Data",
         "required": false
       },
+      "mobile_number": {
+        "kind": "Data",
+        "required": false
+      },
       "reference": {
         "kind": "Data",
         "required": true
@@ -254,6 +258,11 @@ def validate_record(kind, values):
             raise ValueError("Use an IANA timezone, e.g. Asia/Karachi")
     if "due_date" in result:
         result["due_date"], result["due_time"] = local_due(result["due_date"], result["due_time"], result["timezone"])
+    if kind == "contacts" and result["mobile_number"]:
+        # Keep the same international number format as the live call policy.
+        from abenext_engage.live_phone_policy import valid_number
+        if not valid_number(result["mobile_number"]):
+            raise ValueError("Enter an international mobile number, e.g. +923001234567")
     if kind == "contacts" and not re.fullmatch(r"TEST-[A-Z0-9-]{1,40}", result["reference"]):
         raise ValueError("Use a fictional reference beginning TEST-")
     return result
