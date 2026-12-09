@@ -452,3 +452,9 @@ body.engage-workspace .provider-table td.engage-action-cell{text-align:center;wi
 .engage-record-view dl{display:grid;grid-template-columns:minmax(110px,1fr) 2fr;gap:12px;margin:0}
 .engage-record-view dt{font-weight:650}.engage-record-view dd{margin:0;overflow-wrap:anywhere;white-space:pre-wrap}
 .engage-record-view .studio-reset{display:block;margin:16px 0 0 auto}
+
+/* Keep callback scheduling feedback in its own record row. */
+[data-e3-page=queue] .provider-table{min-width:960px}
+[data-e3-page=queue] .provider-table td.engage-callback-reason{min-width:210px;max-width:340px;white-space:normal;overflow-wrap:break-word}
+[data-e3-page=queue] .provider-table td.engage-callback-reason[data-kind=warning]{color:#a34b16}
+[data-e3-page=queue] .provider-table td.engage-callback-reason[data-kind=working]{color:#2458b5}
