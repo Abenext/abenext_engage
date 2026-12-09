@@ -232,7 +232,9 @@ def create_app(ledger,load_authorized_route,validator_factory,connect_ai,summary
                 async with connect_ai(current) as ai:
                     await relay(ws,ai,bridge,config,seconds=options["max_seconds"],
                                 greet=options["automatic_greeting"],
-                                greeting_prompt=greeting_prompt(current))
+                                greeting_prompt=greeting_prompt(current),
+                                extended_local=(current.get("authorization_mode")=="local-owner"
+                                                and not any(options[k] for k in ("recording","transcript","automatic_summary"))))
             async with asyncio.timeout(options["max_seconds"]):
                 await guarded_relay(run_relay,lambda: stop_check() or (call_stop_check is not None and call_stop_check(request)))
             relay_ok=True
