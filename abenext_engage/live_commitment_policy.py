@@ -82,6 +82,5 @@ def task_values(item,contact,ids,now):
             "review_title":"AI follow-up: "+item["subject"][:80],
             "outcome":"Commitment made","summary":"Operator reviewed the consented AI callback draft and confirmed the agreed purpose and schedule.",
             "status":"Reviewed"}),
-        "commitment":validate_record("commitments",{"contact":contact,"call_review":ids["review"],**schedule,"status":"Pending"}),
-        "followup":validate_record("followups",{"contact":contact,"commitment":ids["commitment"],**schedule,
-            "notes":"Created from reviewed consented AI commitment; no call authorized.","status":"Pending"})}
+        "followup":validate_record("followups",{"contact":contact,"commitment":"","call_review":ids["review"],**schedule,
+            "notes":"Created from reviewed consented AI conversation; no call authorized.","status":"Pending"})}
