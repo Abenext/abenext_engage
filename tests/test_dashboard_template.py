@@ -13,10 +13,22 @@ class DashboardTests(unittest.TestCase):
         return env.get_template("www/" + page + ".html").render(
             test_enabled=enabled, attempts=attempts or [], **context)
 
+    def test_list_filters_and_queue_initial_load(self):
+        shared=(ROOT/"abenext_engage/public/engage_lists.js").read_text()
+        queue=(ROOT/"abenext_engage/public/e3_workspace.js").read_text()
+        api=(ROOT/"abenext_engage/e3_api.py").read_text()
+        self.assertIn("toolbar.append(control)",shared)
+        self.assertIn('["e3-queue-rule","e3-state-filter"]',shared)
+        self.assertIn("attachControl(originalSearch)",shared)
+        self.assertIn("eligible.length===1",queue)
+        self.assertIn("selectedRule?{rule:selectedRule}:{}",queue)
+        self.assertIn("def queue_preview(rule=None):",api)
+        self.assertIn("bool(config and callbacks_enabled()",api)
+
     def test_callback_feedback_in_queue_row(self):
         html=self.render("engage_queue")
         self.assertIn("<th>Reason</th><th>Actions</th>",html)
-        self.assertIn("e3_workspace.js?v=0.1.122&amp;ui=3",html)
+        self.assertIn("e3_workspace.js?v=0.1.122&amp;ui=4",html)
         js=(ROOT/"abenext_engage/public/e3_workspace.js").read_text()
         self.assertIn("plan.eligible===false",js)
         self.assertIn("note(plan.reason",js)
@@ -30,7 +42,7 @@ class DashboardTests(unittest.TestCase):
                "engage_queue","engage_execution","engage_knowledge","engage_conversations","engage_plans")
         for page in pages:
             html=self.render(page)
-            self.assertIn("engage_lists.js?v=0.1.122&amp;ui=15",html)
+            self.assertIn("engage_lists.js?v=0.1.122&amp;ui=16",html)
             self.assertIn('class="provider-table"',html)
         js=(ROOT/"abenext_engage/public/engage_lists.js").read_text()
         css=(ROOT/"abenext_engage/public/engage.css").read_text()
