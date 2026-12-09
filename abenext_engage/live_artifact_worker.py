@@ -47,7 +47,12 @@ async def summary_tick(ledger,load_route,provider):
         current=await asyncio.wait_for(load_route(),5)
         if current.get("authorized") is not True or current["digest"]!=route["digest"]: raise ValueError("Route changed")
         answer=await asyncio.wait_for(provider(current,"\n".join(lines)),25)
-        result=draft(answer)
+        if route.get("commitment_drafts") is True:
+            from abenext_engage.live_commitment_policy import encode_review
+            if current.get("commitment_drafts") is not True:raise ValueError("Commitment consent scope changed")
+            result=encode_review(answer,entries)
+        else:
+            result=draft(answer)
     except Exception:
         pass
     await asyncio.to_thread(ledger.save_summary,request,result)
