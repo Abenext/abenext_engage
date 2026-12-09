@@ -652,7 +652,7 @@
 <div class="provider-dialog-footer engage-record-actions"><button id="e2-contact-save" type="submit" form="e2-contact-form" class="studio-save">Save Contact</button><button id="e2-contact-cancel" type="button" class="studio-reset provider-dismiss">Cancel</button></div>
 </dialog>
 {% endif %}
-</section><script src="/assets/abenext_engage/e2_workspace.js?v=0.1.122&amp;ui=12" defer></script>
+</section><script src="/assets/abenext_engage/e2_workspace.js?v=0.1.122&amp;ui=13" defer></script>
 {% elif workspace_page == "reviews" %}
 <section class="studio e2-workspace" id="e2-workspace" data-e2-kind="reviews">
 <div class="studio-heading"><div class="card-icon">{{ icon("list") }}</div><div><div class="section-kicker">WORKFLOW MANAGEMENT</div><h2>Call Reviews</h2><p>Manage fictional preview records. No calls, messages or reminders are sent.</p></div><span class="status-pill">Administrator preview</span></div>
@@ -681,7 +681,7 @@
 <div class="provider-dialog-footer engage-record-actions"><button id="e2-contact-save" type="submit" form="e2-contact-form" class="studio-save">Save Contact</button><button id="e2-contact-cancel" type="button" class="studio-reset provider-dismiss">Cancel</button></div>
 </dialog>
 {% endif %}
-</section><script src="/assets/abenext_engage/e2_workspace.js?v=0.1.122&amp;ui=12" defer></script>
+</section><script src="/assets/abenext_engage/e2_workspace.js?v=0.1.122&amp;ui=13" defer></script>
 {% elif workspace_page == "followups" %}
 <section class="studio e2-workspace" id="e2-workspace" data-e2-kind="followups">
 <div class="studio-heading"><div class="card-icon">{{ icon("list") }}</div><div><div class="section-kicker">WORKFLOW MANAGEMENT</div><h2>Follow-ups</h2><p>Manage agreed tasks and scheduled callbacks in one list. Saving a follow-up does not authorize a call.</p></div><span class="status-pill">Internal workflow</span></div>
@@ -690,6 +690,7 @@
 <div class="provider-table-wrap"><table class="provider-table"><thead><tr><th data-e2-column="contact">Contact</th><th data-e2-column="subject">Follow-up Subject</th><th data-e2-column="due_date">Due Date</th><th data-e2-column="due_time">Due Time</th><th data-e2-column="timezone">Timezone</th><th data-e2-column="status">Status</th><th>Action</th></tr></thead><tbody id="e2-list"></tbody></table></div>
 <dialog id="e2-dialog" class="provider-dialog" aria-labelledby="e2-form-title"><div class="provider-dialog-header"><h3 id="e2-form-title">New record</h3><form method="dialog"><button class="provider-close" type="submit" aria-label="Close">×</button></form></div><div class="provider-dialog-body"><form id="e2-form"><div class="studio-field"><label for="e2-contact">Contact *</label><select id="e2-contact" data-e2-field="contact" required data-e2-link disabled><option value="">Select record</option></select></div>
 <input id="e2-commitment" data-e2-field="commitment" type="hidden" value="">
+<div class="studio-field"><label for="e2-call_review">Call Review (optional)</label><select id="e2-call_review" data-e2-field="call_review" data-e2-link disabled><option value="">Select record</option></select></div>
 <div class="studio-field"><label for="e2-subject">Follow-up Subject *</label><input id="e2-subject" data-e2-field="subject" required type="text" maxlength="100"></div>
 <div class="studio-field"><label for="e2-due_date">Due Date *</label><input id="e2-due_date" data-e2-field="due_date" required type="date"></div>
 <div class="studio-field"><label for="e2-due_time">Due Time *</label><input id="e2-due_time" data-e2-field="due_time" required type="time" step="60" aria-describedby="e2-due-time-help"><p class="studio-help" id="e2-due-time-help">Select the hour and minute (and AM/PM if shown).</p></div>
@@ -712,7 +713,7 @@
 <div class="provider-dialog-footer engage-record-actions"><button id="e2-contact-save" type="submit" form="e2-contact-form" class="studio-save">Save Contact</button><button id="e2-contact-cancel" type="button" class="studio-reset provider-dismiss">Cancel</button></div>
 </dialog>
 {% endif %}
-</section><script src="/assets/abenext_engage/e2_workspace.js?v=0.1.122&amp;ui=12" defer></script>
+</section><script src="/assets/abenext_engage/e2_workspace.js?v=0.1.122&amp;ui=13" defer></script>
 {% elif workspace_page == "automation" %}
 <section class="studio e3-workspace" id="e3-workspace" data-e3-page="rules">
 <div class="studio-heading"><div class="card-icon">{{ icon("settings") }}</div><div><div class="section-kicker">AUTOMATION MANAGEMENT</div><h2>Automation Rules</h2><p>Configure callback and reminder plans. No external action is dispatched.</p></div><span class="status-pill">Simulation only</span></div>
