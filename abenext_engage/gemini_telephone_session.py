@@ -16,6 +16,7 @@ MAX_BATCH=250
 ACK_TIMEOUT=8
 MAX_TURNS=12
 MAX_SECONDS=90
+MAX_LOCAL_SECONDS=300
 
 def setup(model,voice,language,greeting="",instructions=""):
     for value,limit in ((greeting,500),(instructions,4000)):
@@ -61,6 +62,8 @@ class Bridge:
         self.turns=0
         self.interruptions=0
         self.events=0
+        self.max_events=MAX_EVENTS
+        self.max_turns=MAX_TURNS
         self.sent=0
         self.received=0
         self.acknowledged=0
@@ -68,7 +71,7 @@ class Bridge:
 
     def _event(self):
         self.events+=1
-        if self.events>MAX_EVENTS:
+        if self.events>self.max_events:
             raise ValueError("Session event limit")
 
     def carrier(self,event):
@@ -145,7 +148,7 @@ class Bridge:
             result.extend(self._frames(self.audio.finish_output(),defer=defer))
             self.flush_transcript()
             self.turns+=1
-            if self.turns>MAX_TURNS:
+            if self.turns>self.max_turns:
                 raise ValueError("Session turn limit")
         return result
 
@@ -160,12 +163,16 @@ async def configure(ai,configuration):
                 return
     raise ValueError("Provider setup not confirmed")
 
-async def relay(carrier,ai,bridge,configuration,seconds=MAX_SECONDS,greet=False,greeting_prompt=None):
+async def relay(carrier,ai,bridge,configuration,seconds=MAX_SECONDS,greet=False,greeting_prompt=None,*,extended_local=False):
     """Injected sockets; caller owns verified carrier handshake and cleanup.
     No retries, no persistent audio/transcripts, no carrier API actions.
     """
-    if type(seconds) is not int or not 1<=seconds<=MAX_SECONDS:
+    limit=MAX_LOCAL_SECONDS if extended_local is True else MAX_SECONDS
+    if type(seconds) is not int or not 1<=seconds<=limit:
         raise ValueError("Invalid deadline")
+    multiplier=max(1,(seconds+MAX_SECONDS-1)//MAX_SECONDS)
+    bridge.max_events=MAX_EVENTS*multiplier
+    bridge.max_turns=MAX_TURNS*multiplier
     async with asyncio.timeout(seconds):
         await configure(ai,configuration)
         if greet is True:
