@@ -79,10 +79,14 @@ def report(agent):
         key_ready=False
     state["checks"]["artifact_encryption_key_ready"]=key_ready
     state["stop_requested"]=stopped()
+    from abenext_engage.gemini_telephone_session import MAX_LOCAL_SECONDS
+    extended=bool(same and saved["settings"]["max_seconds"]>MAX_LOCAL_SECONDS)
+    if extended and not active:
+        state["activation"]["reason"]="Extended calls require approved provider-retention disclosure, exact owner authorization and provider-supported duration."
     return {"available":True,"route":public,"settings":saved["settings"] if same else defaults(),
             "revision":saved["revision"] if saved else "",
             "other_agent":bool(saved and not same),
-            "reason":"Authorized production service connected. Calls require consent and current route approval." if active else "Configuration only. Live calling remains locked until production service, acceptance and entitlement are approved.",
+            "reason":"Authorized production service connected. Calls require consent and current route approval." if active else ("Extended duration draft saved; separate long-session disclosure and owner authorization required." if extended else "Configuration only. Live calling remains locked until production service, acceptance and entitlement are approved."),
             **state}
 
 @frappe.whitelist(methods=["GET"])
