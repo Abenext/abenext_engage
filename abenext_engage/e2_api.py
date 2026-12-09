@@ -106,7 +106,7 @@ def link_options(kind):
         except Exception:
             pass
     for key, field in spec["fields"].items():
-        if field["kind"] != "Link":
+        if field["kind"] != "Link" or (kind=="followups" and key=="commitment"):
             continue
         target = field["options"]
         if not frappe.db.exists("DocType", target):
@@ -138,6 +138,13 @@ def save_record(kind, values, name=None, expected_modified=None):
             values = json.loads(values)
         if kind=="contacts" and name and valid_id(name) and isinstance(values,dict) and "mobile_number" not in values:
             values={**values,"mobile_number":frappe.db.get_value(spec["doctype"],name,"mobile_number") or ""}
+        if kind=="followups" and name and valid_id(name) and isinstance(values,dict):
+            # The unified editor no longer exposes the legacy commitment link.
+            # Keep existing references even when an older/newer client omits it.
+            legacy=frappe.db.get_value(spec["doctype"],name,"commitment") or ""
+            if "commitment" in values and (values["commitment"] or "")!=legacy:
+                raise ValueError("Existing commitment link cannot be changed")
+            values={**values,"commitment":legacy}
         clean = validate_record(kind, values)
         validate_links(kind, clean)
         if name and not valid_id(name):
