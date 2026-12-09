@@ -136,3 +136,74 @@ class RelayTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(result["input_frames"],1)
         self.assertEqual(bridge.max_events,MAX_EVENTS*4)
         self.assertEqual(bridge.max_turns,MAX_TURNS*4)
+
+    async def test_long_call_resumes_same_carrier_without_duplicate_greeting(self):
+        from contextlib import asynccontextmanager
+        from abenext_engage.gemini_telephone_session import relay_resumable
+
+        second_ready=asyncio.Event()
+        sessions=[]
+        class Session(FakeAI):
+            def __init__(self,first):
+                super().__init__()
+                self.first_session=first
+                self.messages=iter([
+                    {"sessionResumptionUpdate":{"resumable":True,"newHandle":"synthetic-handle"}},
+                    {"goAway":{"timeLeft":"20s"}}
+                ]) if first else iter([])
+            async def recv(self):
+                if self.first:
+                    result=await super().recv()
+                    if not self.first_session:
+                        second_ready.set()
+                    return result
+                event=next(self.messages,None)
+                if event is not None:
+                    return json.dumps(event)
+                await asyncio.Future()
+
+        @asynccontextmanager
+        async def open_ai():
+            session=Session(not sessions)
+            sessions.append(session)
+            yield session
+
+        class Carrier:
+            def __init__(self):
+                self.sent=[]
+            async def receive_json(self):
+                await second_ready.wait()
+                return {"event":"stop","streamSid":S}
+            async def send_json(self,event):
+                self.sent.append(event)
+        carrier=Carrier()
+        result=await asyncio.wait_for(relay_resumable(carrier,open_ai,Bridge(S),
+                   {"setup":{}},seconds=600,greet=True),2)
+        self.assertEqual(len(sessions),2)
+        self.assertEqual(sessions[0].sent[0]["setup"]["sessionResumption"],{})
+        self.assertEqual(sessions[1].sent[0]["setup"]["sessionResumption"],{"handle":"synthetic-handle"})
+        self.assertEqual(sessions[1].sent[0]["setup"]["contextWindowCompression"],{"slidingWindow":{}})
+        self.assertEqual(len(sessions[0].sent),2)
+        self.assertEqual(len(sessions[1].sent),1)
+        self.assertEqual(carrier.sent,[{"event":"clear","streamSid":S}])
+        self.assertEqual(result["turns"],0)
+
+    async def test_long_call_goaway_without_handle_fails_closed(self):
+        from contextlib import asynccontextmanager
+        from abenext_engage.gemini_telephone_session import relay_resumable
+        class Session(FakeAI):
+            async def recv(self):
+                if self.first:
+                    return await super().recv()
+                return json.dumps({"goAway":{}})
+        @asynccontextmanager
+        async def open_ai():
+            yield Session()
+        class Carrier:
+            async def receive_json(self):
+                await asyncio.Future()
+            async def send_json(self,event):
+                self.fail("Unexpected carrier output")
+        with self.assertRaisesRegex(ValueError,"resumption unavailable"):
+            await asyncio.wait_for(relay_resumable(Carrier(),open_ai,Bridge(S),
+                                      {"setup":{}},seconds=600),2)
