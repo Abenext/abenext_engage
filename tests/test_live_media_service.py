@@ -51,3 +51,24 @@ class MediaTests(unittest.TestCase):
                 return url=="https://voice.example.invalid/engage-live/media" and signature=="valid"
         self.assertTrue(check_signature(Validator(),"https://voice.example.invalid","valid"))
         self.assertFalse(check_signature(Validator(),"https://voice.example.invalid","invalid"))
+
+    def test_urdu_greeting_has_no_duplicate_english_carrier_announcement(self):
+        self.settings["automatic_greeting"]=True
+        self.ledger.advance_consent(self.request,self.sid,self.digest,1)
+        xml=prepare_media(self.ledger,self.request,self.sid,self.digest,self.receipt(),
+                          self.settings,"https://voice.example.invalid",language="Urdu")
+        tree=fromstring(xml)
+        self.assertIsNone(tree.find("Say"))
+        self.assertIsNotNone(tree.find("Connect/Stream/Parameter"))
+
+    def test_urdu_live_instructions_and_trigger(self):
+        from abenext_engage.live_media_service import live_setup,greeting_prompt
+        from abenext_engage.gemini_policy import MODELS,VOICES
+        route={"model":MODELS[0],"voice":VOICES[0],"language":"Urdu",
+               "greeting":"Hello, welcome","instructions":"Speak English",
+               "settings":self.settings}
+        config=live_setup(route)["setup"]
+        self.assertIn("پاکستانی اردو",config["systemInstruction"]["parts"][0]["text"])
+        self.assertIn("پاکستانی اردو",greeting_prompt(route))
+        self.assertNotIn("outputAudioTranscription",config)
+        self.assertNotIn("پاکستانی اردو",greeting_prompt({**route,"language":"English"}))
