@@ -417,7 +417,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="engage-csrf" content="{{ engage_csrf_token | default('', true) | e }}">
 <title>Abenext Engage | {{ workspace_title }}</title>
-<link rel="stylesheet" href="/assets/abenext_engage/engage.css?v=0.1.122&amp;ui=15">
+<link rel="stylesheet" href="/assets/abenext_engage/engage.css?v=0.1.122&amp;ui=16">
 <script src="/assets/abenext_engage/engage_notice.js?v=0.1.122&amp;ui=8" defer></script>
 <script src="/assets/abenext_engage/engage_progress.js?v=0.1.122"></script><script src="/assets/abenext_engage/engage_status.js?v=0.1.122" defer></script>
 </head>
@@ -759,16 +759,16 @@
 <div class="studio-field"><label for="e3-rule-status">Status</label><select id="e3-rule-status"><option>Draft</option><option>Paused</option></select></div>
 <p class="studio-help">Only a simulated No answer or Busy outcome can generate a retry plan. Uncertain, failed, declined, completed and cancelled outcomes never retry.</p><p id="e3-message" role="status" class="studio-help"></p><button id="e3-save" type="submit" class="studio-save provider-dismiss">Save Rule</button></form></div><div class="provider-dialog-footer"><form method="dialog"><button class="studio-reset provider-dismiss" type="submit">Close</button></form></div></dialog>
 <a class="manual-link" href="/engage_queue">Open follow-up queue {{ icon("arrow") }}</a></section>
-<script src="/assets/abenext_engage/e3_workspace.js?v=0.1.122&amp;ui=2" defer></script>
+<script src="/assets/abenext_engage/e3_workspace.js?v=0.1.122&amp;ui=3" defer></script>
 {% elif workspace_page == "queue" %}
 <section class="studio e3-workspace" id="e3-workspace" data-e3-page="queue">
 <div class="studio-heading"><div class="card-icon">{{ icon("clock") }}</div><div><div class="section-kicker">FOLLOW-UP SCHEDULING</div><h2>Follow-up Queue</h2><p>Preview due times. Approved live callbacks can be scheduled here when site authorization is enabled.</p></div><span class="status-pill">No dispatch</span></div>
 <div class="directory-filter"><div class="studio-field"><label for="e3-queue-rule">Automation rule</label><select id="e3-queue-rule" disabled><option value="">Loading rules…</option></select></div><div class="studio-field"><label for="e3-state-filter">Queue status</label><select id="e3-state-filter"><option value="">All</option><option>Due</option><option>Scheduled</option><option>Blocked</option></select></div></div>
 <div class="provider-list-toolbar"><p class="studio-help" id="e3-status" role="status">Choose a saved rule.</p><button type="button" id="e3-refresh" class="directory-open" disabled>Refresh Preview</button></div>
-<div class="provider-table-wrap"><table class="provider-table"><thead><tr><th>Follow-up</th><th>Contact</th><th>Local scheduled time</th><th>UTC</th><th>State</th><th>Action</th></tr></thead><tbody id="e3-rows"></tbody></table></div>
+<div class="provider-table-wrap"><table class="provider-table"><thead><tr><th>Follow-up</th><th>Contact</th><th>Local scheduled time</th><th>UTC</th><th>State</th><th>Reason</th><th>Actions</th></tr></thead><tbody id="e3-rows"></tbody></table></div>
 <p class="studio-help">Preview itself sends no calls, reminders or retries. Approved callbacks require separate recipient permission and charges confirmation; the existing scheduler processes eligible jobs.</p><a href="/engage_automation" class="manual-link">Manage rules</a>
 <dialog class="provider-dialog" id="e3-sim-dialog" aria-labelledby="e3-sim-title"><div class="provider-dialog-header"><h3 id="e3-sim-title">Retry Simulation</h3><form method="dialog"><button type="submit" class="provider-close" aria-label="Close">×</button></form></div><div class="provider-dialog-body"><p id="e3-sim-subject"></p><div class="studio-field"><label for="e3-outcome">Hypothetical outcome</label><select id="e3-outcome"><option>No answer</option><option>Busy</option><option>Failed</option><option>Uncertain</option><option>Declined</option><option>Completed</option><option>Cancelled</option></select></div><div class="studio-field"><label for="e3-used">Retries already used</label><input id="e3-used" type="number" min="0" max="5" step="1" value="0"></div><button id="e3-sim-run" type="button" class="directory-open">Calculate Retry Plan</button><p id="e3-sim-result" class="studio-help" role="status"></p></div><div class="provider-dialog-footer"><form method="dialog"><button type="submit" class="studio-reset provider-dismiss">Close</button></form></div></dialog></section>
-<script src="/assets/abenext_engage/e3_workspace.js?v=0.1.122&amp;ui=2" defer></script>
+<script src="/assets/abenext_engage/e3_workspace.js?v=0.1.122&amp;ui=3" defer></script>
 {% elif workspace_page == "knowledge" %}
 <section class="studio e4-workspace" id="e4-workspace" data-e4-page="knowledge">
 <div class="studio-heading"><div class="card-icon">{{ icon("file") }}</div><div><div class="section-kicker">KNOWLEDGE MANAGEMENT</div><h2>Knowledge Base</h2><p>Manage reviewed FAQs and document text for chat preview and approved live AI reference. Do not include secrets or private customer records. Live use requires site-owner approval.</p></div><span class="status-pill">Reviewed knowledge</span></div>
