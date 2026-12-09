@@ -8,6 +8,7 @@
   "field_order": [
     "contact",
     "commitment",
+    "call_review",
     "subject",
     "due_date",
     "due_time",
@@ -29,7 +30,15 @@
       "label": "Commitment (optional)",
       "fieldtype": "Link",
       "reqd": 0,
-      "options": "ABX Engage Commitment"
+      "options": "ABX Engage Commitment",
+      "hidden": 1
+    },
+    {
+      "fieldname": "call_review",
+      "label": "Call Review (optional)",
+      "fieldtype": "Link",
+      "reqd": 0,
+      "options": "ABX Engage Call Review"
     },
     {
       "fieldname": "subject",
