@@ -12,6 +12,7 @@ import wave
 from pathlib import Path
 
 TEXT="السلام علیکم! ابینیکسٹ کی جانب سے خوش آمدید۔ میں آپ کا اے آئی معاون ہوں۔ اس گفتگو کے لیے آپ کی آواز ہمارے اے آئی فراہم کنندہ کو بھیجی جائے گی۔ اگر آپ اس پر رضامند ہیں تو براہِ کرم اپنے فون پر ایک دبائیں۔ اگر آپ رضامند نہیں ہیں تو کوئی بٹن نہ دبائیں۔ شکریہ۔"
+EXTENDED_TEXT=TEXT.replace("اگر آپ اس پر رضامند ہیں", "طویل گفتگو جاری رکھنے کے لیے اے آئی فراہم کنندہ گفتگو کی حالت، بشمول آواز، چوبیس گھنٹے تک محفوظ کر سکتا ہے۔ اگر آپ اس پر رضامند ہیں")
 MODEL="gemini-3.8-flash-tts"
 MAX=2_000_000
 NAME=re.compile(r"engage-urdu-consent-[0-9a-f]{64}\.wav")
@@ -52,10 +53,11 @@ def generate(confirmation=None):
     from abenext_engage.gemini_setup import load,gate
     from abenext_engage.gemini_policy import NoRedirect
     require_admin()
-    if str(frappe.local.site)!="abenext.com" or confirmation!="GENERATE_PUBLIC_URDU_CONSENT_AUDIO":
+    if str(frappe.local.site)!="abenext.com" or confirmation not in ("GENERATE_PUBLIC_URDU_CONSENT_AUDIO","GENERATE_PUBLIC_URDU_EXTENDED_CONSENT_AUDIO"):
         raise PermissionError("Explicit local audio generation approval required")
     gate()
-    payload={"model":MODEL,"input":[{"type":"user_input","content":[{"type":"text","text":TEXT,
+    script=EXTENDED_TEXT if confirmation=="GENERATE_PUBLIC_URDU_EXTENDED_CONSENT_AUDIO" else TEXT
+    payload={"model":MODEL,"input":[{"type":"user_input","content":[{"type":"text","text":script,
         "annotations":[{"type":"speech_metadata","style":"Speak the exact Urdu script verbatim in a natural Pakistani accent, with warm, polite delivery, clear pronunciation, moderate pace and short pauses. Do not add words or commentary."}]}]}],
         "response_format":{"type":"audio"},"generation_config":{"speech_config":[{"voice":"Charon"}]}}
     req=urllib.request.Request("https://generativelanguage.googleapis.com/v1beta/interactions",
