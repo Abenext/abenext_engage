@@ -464,3 +464,8 @@ body.engage-workspace :is(.studio-field,.directory-filter,.engage-list-toolbar)[
 body.engage-workspace .engage-local-list-tools>input[type=search]{width:210px;max-width:100%;flex:0 1 210px}
 body.engage-workspace .engage-local-list-tools>select{width:auto;max-width:min(300px,100%);flex:0 1 auto}
 body.engage-workspace .engage-local-list-tools>button{min-height:34px;white-space:nowrap}
+
+.e2-workspace .engage-callback-reason{margin-top:5px;min-width:130px;max-width:280px;font-size:12px;line-height:1.45;white-space:normal;overflow-wrap:break-word;color:#526178}
+.e2-workspace .engage-callback-reason[data-kind=warning]{color:#a34b16}
+.e2-workspace .engage-callback-reason[data-kind=working]{color:#2458b5}
+.e2-workspace .engage-callback-reason[data-kind=success]{color:#147a42}
