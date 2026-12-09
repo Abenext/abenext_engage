@@ -52,10 +52,6 @@ ROUTES = [
     "data-e2-kind=\"reviews\""
   ],
   [
-    "engage_commitments",
-    "data-e2-kind=\"commitments\""
-  ],
-  [
     "engage_followups",
     "data-e2-kind=\"followups\""
   ],
