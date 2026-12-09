@@ -59,7 +59,7 @@ class Production:
         from gemini_review import run
         config={"model":route["summary_model"],"key":route["ai_key"]}
         payload={"model":route["summary_model"],"language":route["language"],"transcript":transcript}
-        result=await asyncio.to_thread(run,config,payload,live=True,commitment=route.get("commitment_drafts") is True)
+        result=await asyncio.to_thread(run,config,payload,live=True,**({"commitment":True} if route.get("commitment_drafts") is True else {}))
         if not result.get("verified"):raise ValueError("Summary not confirmed")
         return result["answer"]
     def app(self):
