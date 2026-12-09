@@ -469,3 +469,8 @@ body.engage-workspace .engage-local-list-tools>button{min-height:34px;white-spac
 .e2-workspace .engage-callback-reason[data-kind=warning]{color:#a34b16}
 .e2-workspace .engage-callback-reason[data-kind=working]{color:#2458b5}
 .e2-workspace .engage-callback-reason[data-kind=success]{color:#147a42}
+
+#live-call-history .engage-callback-reason{margin-top:5px;font-size:12px;line-height:1.45;white-space:normal;overflow-wrap:break-word}
+#live-call-history .engage-callback-reason[data-kind=warning]{color:#a34b16}
+#live-call-history .engage-callback-reason[data-kind=working]{color:#2458b5}
+#live-call-history .engage-callback-reason[data-kind=success]{color:#147a42}
