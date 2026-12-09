@@ -36,7 +36,7 @@ def origin(value):
         raise ValueError("Fixed HTTPS origin required")
     return value
 
-def prepare_media(ledger,request,sid,digest,receipt,settings,public_origin,*,artifact_service=False):
+def prepare_media(ledger,request,sid,digest,receipt,settings,public_origin,*,artifact_service=False,language="English"):
     """Build TwiML only after the caller's authenticated consent and reservation."""
     options=validate(settings)
     origin(public_origin)
@@ -52,7 +52,10 @@ def prepare_media(ledger,request,sid,digest,receipt,settings,public_origin,*,art
         raise ValueError("Artifact service not accepted")
     token=ledger.issue_media(request,sid,digest,required_stage=2 if any(options[k] for k in ("recording","transcript","automatic_summary")) else 1)
     root=Element("Response")
-    SubElement(root,"Say").text="You are speaking with an AI assistant. Press zero or hang up to end the call."
+    # The preceding consent prompt already identifies the AI. For Urdu automatic
+    # greetings, avoid a second English carrier announcement before Gemini speaks.
+    if language!="Urdu" or not options["automatic_greeting"]:
+        SubElement(root,"Say").text="You are speaking with an AI assistant. Press zero or hang up to end the call."
     stream=SubElement(SubElement(root,"Connect"),"Stream",url="wss://"+urlsplit(public_origin).netloc+MEDIA)
     SubElement(stream,"Parameter",name="ticket",value=token)
     SubElement(root,"Hangup")
@@ -85,6 +88,14 @@ def start_identity(message,account_sid):
         raise ValueError("Invalid carrier media identity")
     return sid,stream,token
 
+def greeting_prompt(route):
+    if route["language"]=="Urdu":
+        return ("اب گفتگو شروع کریں۔ پہلے سلام کریں اور اپنا تعارف ابینیکسٹ کے اے آئی معاون کے طور پر دیں۔ "
+                "محفوظ کردہ خیرمقدمی پیغام قدرتی پاکستانی اردو میں ادا کریں، پھر مختصر سوال کریں اور جواب سنیں۔ "
+                "اگر انگریزی میں لکھا ہو تو اردو میں بیان کریں۔ کوئی لمبی تقریر نہ کریں۔")
+    return "Speak the saved greeting briefly, identify yourself as AI, then listen."
+
+
 def live_setup(route):
     config=setup(route["model"],route["voice"],route["language"],route["greeting"],route["instructions"])
     config["setup"]["systemInstruction"]["parts"][0]["text"]=(
@@ -92,6 +103,13 @@ def live_setup(route):
         route["language"]+". Respect requests to stop. Never request passwords, payment card data or secrets. "
         "Do not claim to have completed an external action. No tools. Saved greeting: "+route["greeting"]+
         "\nSaved agent instructions (subordinate to the rules above): "+route["instructions"])
+    if route["language"]=="Urdu":
+        config["setup"]["systemInstruction"]["parts"][0]["text"]+=(
+            "\nلازمی زبان: پاکستانی اردو۔ پہلے جواب سے آخری جواب تک قدرتی، روزمرہ اردو میں بات کریں۔ "
+            "انگریزی ہدایات یا خیرمقدمی پیغام کا اردو مفہوم ادا کریں، انہیں انگریزی میں نہ پڑھیں۔ "
+            "آواز دوستانہ، پُرسکون اور واضح ہو۔ ایک وقت میں ایک مختصر سوال کریں، پھر صارف کی بات مکمل ہونے دیں۔ "
+            "ابتدا میں بتائیں کہ آپ اے آئی معاون ہیں۔ صارف کال ختم کرنا چاہے تو اسے صفر دبانے یا فون بند کرنے کا کہیں۔ "
+            "یہ زبان اور حفاظتی ہدایات محفوظ کردہ کسٹم ہدایات پر مقدم ہیں۔")
     # No retained transcript in this phase; do not request transcription.
     if not route["settings"]["transcript"]:
         config["setup"].pop("inputAudioTranscription",None)
@@ -200,7 +218,7 @@ def create_app(ledger,load_authorized_route,validator_factory,connect_ai,summary
                 async with connect_ai(current) as ai:
                     await relay(ws,ai,bridge,config,seconds=options["max_seconds"],
                                 greet=options["automatic_greeting"],
-                                greeting_prompt="Speak the saved greeting briefly, identify yourself as AI, then listen.")
+                                greeting_prompt=greeting_prompt(current))
             async with asyncio.timeout(options["max_seconds"]):
                 await guarded_relay(run_relay,lambda: stop_check() or (call_stop_check is not None and call_stop_check(request)))
             relay_ok=True
