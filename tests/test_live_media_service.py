@@ -87,3 +87,27 @@ class MediaTests(unittest.TestCase):
         self.assertIn("پاکستانی اردو",greeting_prompt(route))
         self.assertNotIn("outputAudioTranscription",config)
         self.assertNotIn("پاکستانی اردو",greeting_prompt({**route,"language":"English"}))
+
+    def test_live_problem_solving_and_client_context(self):
+        from abenext_engage.live_media_service import live_setup
+        from abenext_engage.gemini_policy import MODELS,VOICES
+        for language in ("English","Urdu","English + Urdu"):
+            route={"model":MODELS[0],"voice":VOICES[0],"language":language,
+                   "greeting":"Welcome to Example Services",
+                   "instructions":"Help callers troubleshoot their printer.",
+                   "settings":self.settings}
+            config=live_setup(route)["setup"]
+            prompt=config["systemInstruction"]["parts"][0]["text"]
+            for expected in ("Listen to the full question","Answer the actual question directly",
+                             "recommend practical next steps","relevant alternatives and tradeoffs",
+                             "Use relevant details already shared in this call",
+                             "no external tools or live data access","Never invent company facts",
+                             route["greeting"],route["instructions"]):
+                self.assertIn(expected,prompt)
+            self.assertNotIn("Abenext",prompt)
+            self.assertNotIn("outputAudioTranscription",config)
+            self.assertNotIn("inputAudioTranscription",config)
+            self.assertNotIn("tools",config)
+            if language=="Urdu":
+                self.assertIn("قابل عمل حل",prompt)
+                self.assertIn("پیچیدہ سوال کا مناسب تفصیلی جواب",prompt)
