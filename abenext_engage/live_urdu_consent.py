@@ -11,7 +11,7 @@ import urllib.request
 import wave
 from pathlib import Path
 
-TEXT="السلام علیکم! ابینیکسٹ کی جانب سے خوش آمدید۔ میں آپ کا اے آئی معاون ہوں۔ اس گفتگو کے لیے آپ کی آواز ہمارے اے آئی فراہم کنندہ کو بھیجی جائے گی۔ اگر آپ اس پر رضامند ہیں تو براہِ کرم اپنے فون پر ایک دبائیں۔ اگر آپ رضامند نہیں ہیں تو کوئی بٹن نہ دبائیں۔ شکریہ۔"
+TEXT="السلام علیکم! خوش آمدید۔ میں آپ کا اے آئی معاون ہوں۔ اس گفتگو کے لیے آپ کی آواز ہمارے اے آئی فراہم کنندہ کو بھیجی جائے گی۔ اگر آپ اس پر رضامند ہیں تو براہِ کرم اپنے فون پر ایک دبائیں۔ اگر آپ رضامند نہیں ہیں تو کوئی بٹن نہ دبائیں۔ شکریہ۔"
 EXTENDED_TEXT=TEXT.replace("اگر آپ اس پر رضامند ہیں", "طویل گفتگو جاری رکھنے کے لیے اے آئی فراہم کنندہ گفتگو کی حالت، بشمول آواز، چوبیس گھنٹے تک محفوظ کر سکتا ہے۔ اگر آپ اس پر رضامند ہیں")
 MODEL="gemini-3.8-flash-tts"
 MAX=2_000_000
@@ -28,13 +28,17 @@ def validate_audio(raw):
             raise ValueError("Invalid consent audio duration")
     return hashlib.sha256(raw).hexdigest()
 
+def validate_name(name):
+    if not isinstance(name,str) or not NAME.fullmatch(name):
+        raise ValueError("Exact consent audio file required")
+    return name
+
 def url_for(site,name):
-    if site!="abenext.com" or not isinstance(name,str) or not NAME.fullmatch(name):
-        raise ValueError("Exact standalone consent file required")
-    return "https://abenext.com/files/"+name
+    from abenext_engage.live_runtime_policy import site_name
+    return "https://"+site_name(site)+"/files/"+validate_name(name)
 
 def checked_file(directory,name):
-    url_for("abenext.com",name)
+    validate_name(name)
     path=Path(directory)/name
     fd=os.open(path,os.O_RDONLY|os.O_NOFOLLOW|os.O_NONBLOCK)
     with os.fdopen(fd,"rb") as f:
@@ -53,7 +57,9 @@ def generate(confirmation=None):
     from abenext_engage.gemini_setup import load,gate
     from abenext_engage.gemini_policy import NoRedirect
     require_admin()
-    if str(frappe.local.site)!="abenext.com" or confirmation not in ("GENERATE_PUBLIC_URDU_CONSENT_AUDIO","GENERATE_PUBLIC_URDU_EXTENDED_CONSENT_AUDIO"):
+    from abenext_engage.live_local_authority import SITE
+    site=str(frappe.local.site)
+    if site!=SITE or confirmation not in ("GENERATE_PUBLIC_URDU_CONSENT_AUDIO","GENERATE_PUBLIC_URDU_EXTENDED_CONSENT_AUDIO"):
         raise PermissionError("Explicit local audio generation approval required")
     gate()
     script=EXTENDED_TEXT if confirmation=="GENERATE_PUBLIC_URDU_EXTENDED_CONSENT_AUDIO" else TEXT
@@ -83,4 +89,4 @@ def generate(confirmation=None):
         except FileExistsError:pass
         checked_file(directory,name)
     finally:os.unlink(tmp)
-    return {"file":name,"url":url_for("abenext.com",name),"review_required":True,"live_enabled":False}
+    return {"file":name,"url":url_for(site,name),"review_required":True,"live_enabled":False}
