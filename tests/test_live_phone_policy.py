@@ -40,3 +40,15 @@ class LivePhonePolicyTests(unittest.TestCase):
         self.assertEqual(validate(p),p)
         for field in ("daily_calls","retention_days"):
             with self.assertRaisesRegex(ValueError,field):validate({**p,field:101})
+
+    def test_same_draft_preserves_approval_only_when_unchanged(self):
+        from abenext_engage.live_phone_policy import same_draft
+        p={**defaults(),"outgoing":True,"outgoing_mode":"approved",
+           "allowed_numbers":["+12025550101","+12025550102"],"daily_calls":100}
+        old={"agent":"agent","route":"fingerprint","settings":p,"revision":"r"}
+        self.assertTrue(same_draft(old,"agent","fingerprint",dict(p)))
+        self.assertTrue(same_draft(old,"agent","fingerprint",{**p,"allowed_numbers":list(reversed(p["allowed_numbers"]))}))
+        self.assertFalse(same_draft(old,"agent","fingerprint",{**p,"daily_calls":99}))
+        self.assertFalse(same_draft(old,"agent","other-route",p))
+        self.assertFalse(same_draft(old,"other-agent","fingerprint",p))
+        self.assertFalse(same_draft(None,"agent","fingerprint",p))
