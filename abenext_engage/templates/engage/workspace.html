@@ -630,11 +630,12 @@
 <div class="studio-heading"><div class="card-icon">{{ icon("list") }}</div><div><div class="section-kicker">WORKFLOW MANAGEMENT</div><h2>Contacts</h2><p>Manage fictional preview records. No calls, messages or reminders are sent.</p></div><span class="status-pill">Administrator preview</span></div>
 <div class="provider-list-toolbar"><div><h3>Saved records</h3><p class="studio-help" id="e2-list-status" role="status">Loading records…</p></div><button id="e2-new" type="button" class="directory-open" disabled>+ New</button></div>
 <div class="studio-field"><label for="e2-search">Search records</label><input id="e2-search" type="search" placeholder="Search saved records"></div>
-<div class="provider-table-wrap"><table class="provider-table"><thead><tr><th data-e2-column="contact_name">Contact Name</th><th data-e2-column="reference">Reference</th><th data-e2-column="timezone">Timezone</th><th data-e2-column="status">Status</th><th>Action</th></tr></thead><tbody id="e2-list"></tbody></table></div>
+<div class="provider-table-wrap"><table class="provider-table"><thead><tr><th data-e2-column="contact_name">Contact Name</th><th data-e2-column="mobile_number">Mobile Number</th><th data-e2-column="reference">Reference</th><th data-e2-column="timezone">Timezone</th><th data-e2-column="status">Status</th><th>Action</th></tr></thead><tbody id="e2-list"></tbody></table></div>
 <dialog id="e2-dialog" class="provider-dialog" aria-labelledby="e2-form-title"><div class="provider-dialog-header"><h3 id="e2-form-title">New record</h3><form method="dialog"><button class="provider-close" type="submit" aria-label="Close">×</button></form></div><div class="provider-dialog-body"><form id="e2-form"><div class="studio-field"><label for="e2-contact_name">Contact Name *</label><input id="e2-contact_name" data-e2-field="contact_name" required type="text" maxlength="100"></div>
 <div class="studio-field"><label for="e2-company_name">Company (fictional)</label><input id="e2-company_name" data-e2-field="company_name" type="text" maxlength="100"></div>
+<div class="studio-field"><label for="e2-mobile_number">Mobile Number</label><input id="e2-mobile_number" data-e2-field="mobile_number" type="tel" maxlength="16" placeholder="+923001234567" autocomplete="tel"><p class="studio-help">International number for future approved callbacks.</p></div>
 <div class="studio-field"><label for="e2-reference">Reference *</label><input id="e2-reference" data-e2-field="reference" required type="text" maxlength="100" placeholder="TEST-001"></div>
-<div class="studio-field"><label for="e2-timezone">Timezone *</label><input id="e2-timezone" data-e2-field="timezone" required type="text" maxlength="100" placeholder="Asia/Karachi"></div>
+<div class="studio-field"><label for="e2-timezone">Timezone *</label><select id="e2-timezone" data-e2-field="timezone" required><option value="">Select timezone</option></select></div>
 <div class="studio-field"><label for="e2-status">Status *</label><select id="e2-status" data-e2-field="status" required><option>Active</option><option>Inactive</option></select></div><p class="studio-help" id="e2-message" role="status"></p><div class="studio-buttons"><button type="submit" class="studio-save" id="e2-save" disabled>Save record</button></div></form></div><div class="provider-dialog-footer"><form method="dialog"><button type="submit" class="studio-reset provider-dismiss">Close</button></form></div></dialog>
 <p class="studio-help">Use synthetic data only. Actual customer calling and automation are not enabled. Date and time are local to the selected IANA timezone.</p>
 {% if workspace_page in ("reviews","commitments","followups") %}
@@ -643,15 +644,16 @@
 <div class="provider-dialog-body"><form id="e2-contact-form">
 <div class="studio-field"><label for="e2-contact-new-name">Contact Name *</label><input id="e2-contact-new-name" name="contact_name" required maxlength="100"></div>
 <div class="studio-field"><label for="e2-contact-new-company">Company (optional)</label><input id="e2-contact-new-company" name="company_name" maxlength="100"></div>
+<div class="studio-field"><label for="e2-contact-new-mobile">Mobile Number</label><input id="e2-contact-new-mobile" name="mobile_number" type="tel" maxlength="16" placeholder="+923001234567" autocomplete="tel"><p class="studio-help">International number for future approved callbacks.</p></div>
 <div class="studio-field"><label for="e2-contact-new-reference">Reference *</label><input id="e2-contact-new-reference" name="reference" required maxlength="45" pattern="TEST-[A-Z0-9\\-]{1,40}" placeholder="TEST-001"></div>
-<div class="studio-field"><label for="e2-contact-new-timezone">Timezone *</label><input id="e2-contact-new-timezone" name="timezone" required maxlength="100" placeholder="Asia/Karachi"></div>
+<div class="studio-field"><label for="e2-contact-new-timezone">Timezone *</label><select id="e2-contact-new-timezone" name="timezone" required><option value="">Select timezone</option></select></div>
 <div class="studio-field"><label for="e2-contact-new-status">Status *</label><select id="e2-contact-new-status" name="status" required><option>Active</option><option>Inactive</option></select></div>
 <p class="studio-help">Use synthetic contact records only. No calls or messages are sent.</p>
 <p class="studio-help" id="e2-contact-message" role="status"></p></form></div>
 <div class="provider-dialog-footer engage-record-actions"><button id="e2-contact-save" type="submit" form="e2-contact-form" class="studio-save">Save Contact</button><button id="e2-contact-cancel" type="button" class="studio-reset provider-dismiss">Cancel</button></div>
 </dialog>
 {% endif %}
-</section><script src="/assets/abenext_engage/e2_workspace.js?v=0.1.122&amp;ui=7" defer></script>
+</section><script src="/assets/abenext_engage/e2_workspace.js?v=0.1.122&amp;ui=8" defer></script>
 {% elif workspace_page == "reviews" %}
 <section class="studio e2-workspace" id="e2-workspace" data-e2-kind="reviews">
 <div class="studio-heading"><div class="card-icon">{{ icon("list") }}</div><div><div class="section-kicker">WORKFLOW MANAGEMENT</div><h2>Call Reviews</h2><p>Manage fictional preview records. No calls, messages or reminders are sent.</p></div><span class="status-pill">Administrator preview</span></div>
@@ -671,15 +673,16 @@
 <div class="provider-dialog-body"><form id="e2-contact-form">
 <div class="studio-field"><label for="e2-contact-new-name">Contact Name *</label><input id="e2-contact-new-name" name="contact_name" required maxlength="100"></div>
 <div class="studio-field"><label for="e2-contact-new-company">Company (optional)</label><input id="e2-contact-new-company" name="company_name" maxlength="100"></div>
+<div class="studio-field"><label for="e2-contact-new-mobile">Mobile Number</label><input id="e2-contact-new-mobile" name="mobile_number" type="tel" maxlength="16" placeholder="+923001234567" autocomplete="tel"><p class="studio-help">International number for future approved callbacks.</p></div>
 <div class="studio-field"><label for="e2-contact-new-reference">Reference *</label><input id="e2-contact-new-reference" name="reference" required maxlength="45" pattern="TEST-[A-Z0-9\\-]{1,40}" placeholder="TEST-001"></div>
-<div class="studio-field"><label for="e2-contact-new-timezone">Timezone *</label><input id="e2-contact-new-timezone" name="timezone" required maxlength="100" placeholder="Asia/Karachi"></div>
+<div class="studio-field"><label for="e2-contact-new-timezone">Timezone *</label><select id="e2-contact-new-timezone" name="timezone" required><option value="">Select timezone</option></select></div>
 <div class="studio-field"><label for="e2-contact-new-status">Status *</label><select id="e2-contact-new-status" name="status" required><option>Active</option><option>Inactive</option></select></div>
 <p class="studio-help">Use synthetic contact records only. No calls or messages are sent.</p>
 <p class="studio-help" id="e2-contact-message" role="status"></p></form></div>
 <div class="provider-dialog-footer engage-record-actions"><button id="e2-contact-save" type="submit" form="e2-contact-form" class="studio-save">Save Contact</button><button id="e2-contact-cancel" type="button" class="studio-reset provider-dismiss">Cancel</button></div>
 </dialog>
 {% endif %}
-</section><script src="/assets/abenext_engage/e2_workspace.js?v=0.1.122&amp;ui=7" defer></script>
+</section><script src="/assets/abenext_engage/e2_workspace.js?v=0.1.122&amp;ui=8" defer></script>
 {% elif workspace_page == "commitments" %}
 <section class="studio e2-workspace" id="e2-workspace" data-e2-kind="commitments">
 <div class="studio-heading"><div class="card-icon">{{ icon("list") }}</div><div><div class="section-kicker">WORKFLOW MANAGEMENT</div><h2>Commitments</h2><p>Manage fictional preview records. No calls, messages or reminders are sent.</p></div><span class="status-pill">Administrator preview</span></div>
@@ -691,7 +694,7 @@
 <div class="studio-field"><label for="e2-subject">Commitment *</label><input id="e2-subject" data-e2-field="subject" required type="text" maxlength="100"></div>
 <div class="studio-field"><label for="e2-due_date">Due Date *</label><input id="e2-due_date" data-e2-field="due_date" required type="date"></div>
 <div class="studio-field"><label for="e2-due_time">Due Time *</label><input id="e2-due_time" data-e2-field="due_time" required type="time" step="1"></div>
-<div class="studio-field"><label for="e2-timezone">Timezone *</label><input id="e2-timezone" data-e2-field="timezone" required type="text" maxlength="100" placeholder="Asia/Karachi"></div>
+<div class="studio-field"><label for="e2-timezone">Timezone *</label><select id="e2-timezone" data-e2-field="timezone" required><option value="">Select timezone</option></select></div>
 <div class="studio-field"><label for="e2-status">Status *</label><select id="e2-status" data-e2-field="status" required><option>Pending</option><option>Fulfilled</option><option>Cancelled</option></select></div><p class="studio-help" id="e2-message" role="status"></p><div class="studio-buttons"><button type="submit" class="studio-save" id="e2-save" disabled>Save record</button></div></form></div><div class="provider-dialog-footer"><form method="dialog"><button type="submit" class="studio-reset provider-dismiss">Close</button></form></div></dialog>
 <p class="studio-help">Use synthetic data only. Actual customer calling and automation are not enabled. Date and time are local to the selected IANA timezone.</p>
 {% if workspace_page in ("reviews","commitments","followups") %}
@@ -700,15 +703,16 @@
 <div class="provider-dialog-body"><form id="e2-contact-form">
 <div class="studio-field"><label for="e2-contact-new-name">Contact Name *</label><input id="e2-contact-new-name" name="contact_name" required maxlength="100"></div>
 <div class="studio-field"><label for="e2-contact-new-company">Company (optional)</label><input id="e2-contact-new-company" name="company_name" maxlength="100"></div>
+<div class="studio-field"><label for="e2-contact-new-mobile">Mobile Number</label><input id="e2-contact-new-mobile" name="mobile_number" type="tel" maxlength="16" placeholder="+923001234567" autocomplete="tel"><p class="studio-help">International number for future approved callbacks.</p></div>
 <div class="studio-field"><label for="e2-contact-new-reference">Reference *</label><input id="e2-contact-new-reference" name="reference" required maxlength="45" pattern="TEST-[A-Z0-9\\-]{1,40}" placeholder="TEST-001"></div>
-<div class="studio-field"><label for="e2-contact-new-timezone">Timezone *</label><input id="e2-contact-new-timezone" name="timezone" required maxlength="100" placeholder="Asia/Karachi"></div>
+<div class="studio-field"><label for="e2-contact-new-timezone">Timezone *</label><select id="e2-contact-new-timezone" name="timezone" required><option value="">Select timezone</option></select></div>
 <div class="studio-field"><label for="e2-contact-new-status">Status *</label><select id="e2-contact-new-status" name="status" required><option>Active</option><option>Inactive</option></select></div>
 <p class="studio-help">Use synthetic contact records only. No calls or messages are sent.</p>
 <p class="studio-help" id="e2-contact-message" role="status"></p></form></div>
 <div class="provider-dialog-footer engage-record-actions"><button id="e2-contact-save" type="submit" form="e2-contact-form" class="studio-save">Save Contact</button><button id="e2-contact-cancel" type="button" class="studio-reset provider-dismiss">Cancel</button></div>
 </dialog>
 {% endif %}
-</section><script src="/assets/abenext_engage/e2_workspace.js?v=0.1.122&amp;ui=7" defer></script>
+</section><script src="/assets/abenext_engage/e2_workspace.js?v=0.1.122&amp;ui=8" defer></script>
 {% elif workspace_page == "followups" %}
 <section class="studio e2-workspace" id="e2-workspace" data-e2-kind="followups">
 <div class="studio-heading"><div class="card-icon">{{ icon("list") }}</div><div><div class="section-kicker">WORKFLOW MANAGEMENT</div><h2>Follow-ups</h2><p>Manage internal follow-up tasks. When site automation is enabled, eligible saved commitments create follow-ups automatically. No calls, messages or reminders are sent.</p></div><span class="status-pill">Internal workflow</span></div>
@@ -720,7 +724,7 @@
 <div class="studio-field"><label for="e2-subject">Follow-up Subject *</label><input id="e2-subject" data-e2-field="subject" required type="text" maxlength="100"></div>
 <div class="studio-field"><label for="e2-due_date">Due Date *</label><input id="e2-due_date" data-e2-field="due_date" required type="date"></div>
 <div class="studio-field"><label for="e2-due_time">Due Time *</label><input id="e2-due_time" data-e2-field="due_time" required type="time" step="1"></div>
-<div class="studio-field"><label for="e2-timezone">Timezone *</label><input id="e2-timezone" data-e2-field="timezone" required type="text" maxlength="100" placeholder="Asia/Karachi"></div>
+<div class="studio-field"><label for="e2-timezone">Timezone *</label><select id="e2-timezone" data-e2-field="timezone" required><option value="">Select timezone</option></select></div>
 <div class="studio-field"><label for="e2-notes">Notes (fictional)</label><textarea id="e2-notes" data-e2-field="notes" rows="3" maxlength="1000"></textarea></div>
 <div class="studio-field"><label for="e2-status">Status *</label><select id="e2-status" data-e2-field="status" required><option>Pending</option><option>Completed</option><option>Cancelled</option></select></div><p class="studio-help" id="e2-message" role="status"></p><div class="studio-buttons"><button type="submit" class="studio-save" id="e2-save" disabled>Save record</button></div></form></div><div class="provider-dialog-footer"><form method="dialog"><button type="submit" class="studio-reset provider-dismiss">Close</button></form></div></dialog>
 <p class="studio-help">Use synthetic records only. Automatic internal task creation does not dispatch calls or reminders. Date and time are local to the selected IANA timezone.</p>
@@ -730,15 +734,16 @@
 <div class="provider-dialog-body"><form id="e2-contact-form">
 <div class="studio-field"><label for="e2-contact-new-name">Contact Name *</label><input id="e2-contact-new-name" name="contact_name" required maxlength="100"></div>
 <div class="studio-field"><label for="e2-contact-new-company">Company (optional)</label><input id="e2-contact-new-company" name="company_name" maxlength="100"></div>
+<div class="studio-field"><label for="e2-contact-new-mobile">Mobile Number</label><input id="e2-contact-new-mobile" name="mobile_number" type="tel" maxlength="16" placeholder="+923001234567" autocomplete="tel"><p class="studio-help">International number for future approved callbacks.</p></div>
 <div class="studio-field"><label for="e2-contact-new-reference">Reference *</label><input id="e2-contact-new-reference" name="reference" required maxlength="45" pattern="TEST-[A-Z0-9\\-]{1,40}" placeholder="TEST-001"></div>
-<div class="studio-field"><label for="e2-contact-new-timezone">Timezone *</label><input id="e2-contact-new-timezone" name="timezone" required maxlength="100" placeholder="Asia/Karachi"></div>
+<div class="studio-field"><label for="e2-contact-new-timezone">Timezone *</label><select id="e2-contact-new-timezone" name="timezone" required><option value="">Select timezone</option></select></div>
 <div class="studio-field"><label for="e2-contact-new-status">Status *</label><select id="e2-contact-new-status" name="status" required><option>Active</option><option>Inactive</option></select></div>
 <p class="studio-help">Use synthetic contact records only. No calls or messages are sent.</p>
 <p class="studio-help" id="e2-contact-message" role="status"></p></form></div>
 <div class="provider-dialog-footer engage-record-actions"><button id="e2-contact-save" type="submit" form="e2-contact-form" class="studio-save">Save Contact</button><button id="e2-contact-cancel" type="button" class="studio-reset provider-dismiss">Cancel</button></div>
 </dialog>
 {% endif %}
-</section><script src="/assets/abenext_engage/e2_workspace.js?v=0.1.122&amp;ui=7" defer></script>
+</section><script src="/assets/abenext_engage/e2_workspace.js?v=0.1.122&amp;ui=8" defer></script>
 {% elif workspace_page == "automation" %}
 <section class="studio e3-workspace" id="e3-workspace" data-e3-page="rules">
 <div class="studio-heading"><div class="card-icon">{{ icon("settings") }}</div><div><div class="section-kicker">AUTOMATION MANAGEMENT</div><h2>Automation Rules</h2><p>Configure callback and reminder plans. No external action is dispatched.</p></div><span class="status-pill">Simulation only</span></div>
