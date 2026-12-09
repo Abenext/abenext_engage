@@ -20,6 +20,7 @@ class AuthorizationTests(unittest.TestCase):
         with self.assertRaises(Exception):verify_grant({**grant,"artifacts":True},sig,pub,"example.invalid","a"*64,now=now)
         s=defaults();s.update(incoming=True,daily_calls=2,allowed_numbers=["+12025550101"])
         self.assertTrue(check_settings(grant,s))
+        with self.assertRaises(ValueError):check_settings(grant,{**s,"max_seconds":300})
         s["outgoing"]=True
         with self.assertRaises(ValueError):check_settings(grant,s)
 
