@@ -8,6 +8,7 @@
   "field_order": [
     "contact_name",
     "company_name",
+    "mobile_number",
     "reference",
     "timezone",
     "status"
@@ -25,6 +26,13 @@
       "label": "Company (fictional)",
       "fieldtype": "Data",
       "reqd": 0
+    },
+    {
+      "fieldname": "mobile_number",
+      "label": "Mobile Number (E.164)",
+      "fieldtype": "Data",
+      "reqd": 0,
+      "in_list_view": 1
     },
     {
       "fieldname": "reference",
