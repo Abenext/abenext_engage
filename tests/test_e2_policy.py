@@ -44,6 +44,13 @@ class E2PolicyTests(unittest.TestCase):
         self.assertIsNone(automatic_followup_values(reviewed,"Active","Reviewed","Declined"))
         self.assertIsNotNone(automatic_followup_values(reviewed,"Active","Reviewed","Commitment made"))
 
+    def test_unified_followup_review_link(self):
+        row=validate_record("followups",{"contact":"abcdef0123","call_review":"abcdef0124",
+            "subject":"Agreed callback","due_date":"2026-12-12","due_time":"15:00",
+            "timezone":"Asia/Karachi","status":"Pending"})
+        self.assertEqual(row["call_review"],"abcdef0124")
+        self.assertEqual(row["commitment"],"")
+
     def test_dst_ambiguity_and_nonexistent(self):
         for date in ("2026-03-08","2026-11-01"):
             with self.assertRaises(ValueError):
