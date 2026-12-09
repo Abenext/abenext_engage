@@ -188,6 +188,10 @@ def callback_source(follow_up,rule,*,for_update=False):
         if not linked or linked.contact!=row.contact:
             raise ValueError("Commitment contact mismatch")
         record.update(commitment_status=linked.status,commitment_revision=str(linked.modified))
+    if row.get("call_review"):
+        review=frappe.db.get_value("ABX Engage Call Review",row.call_review,["contact","status","outcome","modified"],as_dict=True,for_update=for_update)
+        record["review_eligible"]=bool(review and review.contact==row.contact and review.status=="Reviewed" and review.outcome in ("Follow-up required","Commitment made"))
+        record["review_revision"]=str(review.modified) if review else ""
     person=dict(contact);person["modified"]=str(contact.modified)
     return record,{k:cfg[k] for k in RULE_FIELDS},person,str(cfg.modified)
 
