@@ -150,6 +150,8 @@ def save_record(kind, values, name=None, expected_modified=None):
             if "commitment" in values and (values["commitment"] or "")!=legacy:
                 raise ValueError("Existing commitment link cannot be changed")
             values={**values,"commitment":legacy}
+            if "call_review" not in values:
+                values["call_review"]=frappe.db.get_value(spec["doctype"],name,"call_review") or ""
         clean = validate_record(kind, values)
         validate_links(kind, clean)
         if name and not valid_id(name):
