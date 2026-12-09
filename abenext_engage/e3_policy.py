@@ -53,6 +53,8 @@ def preview(record, rule, now, outcome="Not attempted", retries_used=0):
         return {"state": "Blocked", "reason": "Contact is inactive or unavailable", "scheduled_utc": None}
     if record.get("commitment") and record.get("commitment_status") != "Pending":
         return {"state": "Blocked", "reason": "Linked commitment is not pending", "scheduled_utc": None}
+    if record.get("call_review") and record.get("review_eligible") is not True:
+        return {"state":"Blocked","reason":"Linked call review must be reviewed with a follow-up outcome","scheduled_utc":None}
     if rule["status"] != "Draft":
         return {"state": "Blocked", "reason": "Rule is paused", "scheduled_utc": None}
     due = due_utc(record)
