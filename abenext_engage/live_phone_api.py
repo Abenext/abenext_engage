@@ -7,7 +7,7 @@ from abenext_engage.common_voice_api import selected
 from abenext_engage.provider_credentials import private_dir,read_cipher,store_cipher,check_provider
 from abenext_engage.e1_policy import attempt_lock
 from abenext_engage.gemini_setup import protected_post
-from abenext_engage.live_phone_policy import validate,defaults,validate_route,readiness
+from abenext_engage.live_phone_policy import validate,defaults,validate_route,readiness,same_draft
 
 def path():
     return private_dir()/"engage-live-phone-draft.enc"
@@ -113,13 +113,15 @@ def save(agent,settings,revision="",confirmation=None):
             # Never store provider secrets in this configuration.
             if public is None:
                 raise ValueError("Saved route required")
-            item={"agent":agent,"route":fingerprint,"settings":values,"revision":secrets.token_hex(16)}
-            cipher=encrypt(json.dumps(item,separators=(",",":")))
-            if len(cipher)>4096:
-                raise ValueError("Configuration size limit")
-            store_cipher(path(),cipher)
-            if load()!=item:
-                raise ValueError("Configuration read-back failed")
-        return {"saved":True,**report(agent)}
+            unchanged=same_draft(existing,agent,fingerprint,values)
+            if not unchanged:
+                item={"agent":agent,"route":fingerprint,"settings":values,"revision":secrets.token_hex(16)}
+                cipher=encrypt(json.dumps(item,separators=(",",":")))
+                if len(cipher)>4096:
+                    raise ValueError("Configuration size limit")
+                store_cipher(path(),cipher)
+                if load()!=item:
+                    raise ValueError("Configuration read-back failed")
+        return {"saved":True,"unchanged":unchanged,**report(agent)}
     except Exception:
         return {"saved":False,"live_enabled":False,"reason":"Draft not confirmed. Check approved numbers, limits, route, transcript setting and revision. Reload before retrying."}
