@@ -78,31 +78,31 @@
   const feedback=new Map();
   function renderQueue(){
     rowsEl.replaceChildren();
-    const matches=rows.filter(r=>!filter.value||r.state===filter.value);
+    const matches=rows.filter(r=>!filter.value||(r.callback_state||r.state)===filter.value);
     matches.forEach(r=>{
       const note=feedback.get(rule.value+":"+r.name);
-      const actions=row([r.subject,r.contact_name,r.scheduled_local||"—",r.scheduled_utc,r.callback_state||r.state,note?.text||r.callback_reason||(r.state==="Blocked"?r.reason:liveCallbacks?"Ready for eligibility check":"Preview only; live callback not enabled")],"Simulate",()=>openSim(r),!queueReady||r.state==="Blocked"||callbackBusy);
+      const actions=row([r.subject,r.contact_name,r.scheduled_local||"—",r.scheduled_utc,r.callback_state||r.state,note?.text||r.callback_reason||(r.state==="Blocked"?r.reason:!rule.value?r.reason:liveCallbacks?"Ready for eligibility check":"Preview only; live callback not enabled")],"Simulate",()=>openSim(r),!queueReady||!rule.value||r.state==="Blocked"||callbackBusy);
       const reason=actions.previousElementSibling;reason.classList.add("engage-callback-reason");reason.setAttribute("aria-live","polite");if(note)reason.dataset.kind=note.kind;
       if(liveCallbacks&&!r.callback_state&&r.state!=="Blocked"){
         const b=document.createElement("button");b.type="button";b.className="studio-reset";b.textContent="Authorize Callback";
         b.disabled=!queueReady||callbackBusy||!csrf;b.addEventListener("click",()=>authorize(r));actions.append(b);
       }
     });
-    if(!matches.length)empty(7,rule.value?"No matching preview rows.":"Select a rule first.");
+    if(!matches.length)empty(7,queueReady?"No matching pending follow-ups.":"Loading follow-ups…");
     if(queueReady)status.textContent=matches.length+" of "+rows.length+" preview rows · "+queueLabel;
   }
   async function refreshQueue(){
     const request=++previewRequest, selectedRule=rule.value;
     queueReady=false;rows=[];renderQueue();
-    id("e3-refresh").disabled=!selectedRule;
-    if(!selectedRule){status.textContent="Choose a saved rule.";return;}
-    status.textContent="Calculating preview…";
+    id("e3-refresh").disabled=true;
+    status.textContent="Loading follow-ups…";
     try{
-      const result=await api("queue_preview",{rule:selectedRule});
+      const result=await api("queue_preview",selectedRule?{rule:selectedRule}:{});
       if(request!==previewRequest)return;
       if(!Array.isArray(result?.rows))throw Error("Invalid response");
       rows=result.rows;liveCallbacks=result.live_callbacks_enabled===true;queueLabel="as of "+result.as_of_utc+(result.truncated?" · first 100 pending records":"");queueReady=true;renderQueue();
-    }catch(_){if(request===previewRequest){status.textContent="Queue preview unavailable.";}}
+    }catch(_){if(request===previewRequest){status.textContent="Queue preview unavailable.";rowsEl.replaceChildren();empty(7,"Follow-ups unavailable. Refresh the list.");}}
+    finally{if(request===previewRequest)id("e3-refresh").disabled=false;}
   }
   async function callbackApi(method,params,post=false){
     let url="/api/method/abenext_engage.execution_api."+method;
@@ -141,7 +141,7 @@
     }finally{callbackBusy=false;renderQueue();}
   }
   function openSim(record){
-    if(!queueReady)return;
+    if(!queueReady||!rule.value)return;
     selected={follow_up:record.name,rule:rule.value};id("e3-sim-subject").textContent=record.subject;
     id("e3-used").value="0";id("e3-outcome").value="No answer";id("e3-sim-result").textContent="No real action will be sent.";dialog.showModal();
   }
@@ -157,5 +157,5 @@
     }catch(_){if(request===simulationRequest)id("e3-sim-result").textContent="Simulation unavailable.";}
     finally{if(request===simulationRequest){id("e3-sim-run").disabled=false;id("e3-sim-run").removeAttribute("aria-busy");}}
   });
-  loadRules().then(()=>{rule.replaceChildren(new Option("Select rule",""));rules.forEach(r=>rule.add(new Option(r.rule_name+" — "+r.action_type,r.name)));rule.disabled=!rules.length;status.textContent=rules.length?"Choose a saved rule."+(truncated?" Latest 100 rules shown.":""):"Create an automation rule first.";renderQueue();}).catch(()=>{status.textContent="Rule list unavailable.";});
+  loadRules().then(()=>{rule.replaceChildren(new Option("All follow-ups / choose rule",""));rules.forEach(r=>rule.add(new Option(r.rule_name+" — "+r.action_type,r.name)));rule.disabled=!rules.length;const eligible=rules.filter(r=>r.status==="Draft");if(eligible.length===1&&!truncated)rule.value=eligible[0].name;return refreshQueue();}).catch(()=>{status.textContent="Rule list unavailable.";refreshQueue();});
 })();
