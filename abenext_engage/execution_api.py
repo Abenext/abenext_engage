@@ -177,7 +177,7 @@ def callback_source(follow_up,rule,*,for_update=False):
     if not row or not cfg:
         raise ValueError("Callback source unavailable")
     contact=frappe.db.get_value("ABX Engage Contact",row.contact,
-                    ["name","status","mobile_number","modified"],as_dict=True,for_update=for_update)
+                    ["name","status","mobile_number","modified","reference"],as_dict=True,for_update=for_update)
     if not contact:
         raise ValueError("Contact unavailable")
     record=dict(row)
@@ -192,7 +192,8 @@ def callback_source(follow_up,rule,*,for_update=False):
         review=frappe.db.get_value("ABX Engage Call Review",row.call_review,["contact","status","outcome","modified"],as_dict=True,for_update=for_update)
         record["review_eligible"]=bool(review and review.contact==row.contact and review.status=="Reviewed" and review.outcome in ("Follow-up required","Commitment made"))
         record["review_revision"]=str(review.modified) if review else ""
-    person=dict(contact);person["modified"]=str(contact.modified)
+    from abenext_engage.e2_api import resolved_contact
+    person=resolved_contact(contact,for_update=for_update);person["modified"]=str(person["modified"])
     return record,{k:cfg[k] for k in RULE_FIELDS},person,str(cfg.modified)
 
 def exact_callback(follow_up,rule,until=None,*,for_update=False):
