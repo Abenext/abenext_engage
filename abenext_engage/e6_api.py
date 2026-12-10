@@ -32,6 +32,9 @@ def save_settings(values):
     try:
         if isinstance(values,str):
             values=json.loads(values)
+        if isinstance(values,dict):
+            current=public_settings(frappe.get_single(DT))
+            values={**{k:current[k] for k in DEFAULTS if k.startswith("company_") or k=="support_email"},**values}
         clean=validate_settings(values)
     except (ValueError,TypeError) as exc:
         frappe.throw(str(exc))
