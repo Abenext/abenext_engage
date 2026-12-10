@@ -91,6 +91,8 @@ def snapshot():
         route["digest"]=hashlib.sha256(canonical({"base_digest":route["digest"],"knowledge_digest":knowledge_hash})).hexdigest()
     if flag("abenext_engage_live_callbacks_enabled"):
         route["callback_dispatch_allowed"]=True
+        if mode=="central":
+            route["digest"]=hashlib.sha256(canonical({"base_digest":route["digest"],"commercial_callback":True})).hexdigest()
     if flag("abenext_engage_live_commitment_drafts"):
         if mode==local.MODE or not (settings["transcript"] and settings["automatic_summary"]):
             raise PermissionError("Commitment drafts require separately authorized transcript and summary consent")
@@ -108,6 +110,7 @@ def snapshot():
         if extended:approval["session_resumption"]=True
         if consent_audio:
             approval.update(consent_audio=consent_audio)
+    if mode=="central" and route.get("callback_dispatch_allowed"):approval["commercial_callback"]=True
     if knowledge_hash is not None:approval["knowledge_digest"]=knowledge_hash
     if route.get("commitment_drafts"):approval["commitment_drafts"]=True
     acceptance=hashlib.sha256(canonical(approval)).hexdigest()
@@ -171,4 +174,5 @@ def authorized():
         raise PermissionError("Route changed during authorization")
     import datetime as dt
     expiry=dt.datetime.fromisoformat(grant["expires"]).timestamp()
-    return {"route":{**route,"authorized":True,"authorization_mode":"central"},"expires":expiry}
+    return {"route":{**route,"authorized":True,"authorization_mode":"central",
+                     "central_callback_entitled":route.get("callback_dispatch_allowed") is True and "outgoing" in grant["directions"]},"expires":expiry}
