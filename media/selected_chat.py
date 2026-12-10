@@ -17,6 +17,9 @@ def run(config,payload,instructions,opener=None):
     provider=config["provider"]
     if not isinstance(instructions,str) or len(instructions)>4000 or payload["model"]!=config["model"]:
         raise ValueError("Invalid selected agent context")
+    public_mode=payload.get("public_mode")
+    if public_mode is not None and (provider!="Google Gemini" or public_mode not in ("general","web") or "source" in payload or instructions):
+        raise ValueError("Public request cannot include private references")
     if provider=="OpenAI":
         # Saved instructions are reference context, not authority to override source grounding.
         return asyncio.run(check(config["key"],{**payload,"agent_preferences":instructions}))
@@ -28,7 +31,13 @@ def run(config,payload,instructions,opener=None):
         from abenext_engage.gemini_policy import validate_key
         from abenext_engage.gemini_review_policy import review_model
         model=review_model(config["model"])
+        if public_mode:
+            system="Answer the public question in the requested language. Distinguish uncertainty and do not invent company-specific or current facts. No private records or commitments."
+            if public_mode=="web":
+                system+=" Search public sources; do not invent citations."
+                data=json.dumps({"question":payload["question"],"language":payload["language"]},ensure_ascii=False)
         request={"systemInstruction":{"parts":[{"text":system}]},"contents":[{"role":"user","parts":[{"text":data}]}],"generationConfig":{"maxOutputTokens":1024}}
+        if public_mode=="web":request["tools"]=[{"google_search":{}}]
         reply=json.loads(post(opener,"https://generativelanguage.googleapis.com/v1beta/models/"+model+":generateContent",
                               {"x-goog-api-key":validate_key(config["key"])},json.dumps(request).encode(),"application/json",131072))
         candidates=reply.get("candidates",[])
@@ -38,6 +47,17 @@ def run(config,payload,instructions,opener=None):
         if not parts or any(not isinstance(p.get("text"),str) or p.get("thought") for p in parts):
             raise ValueError("Unexpected Gemini response")
         text="".join(p["text"] for p in parts)
+        if public_mode=="web":
+            from urllib.parse import urlsplit
+            links=[]
+            for chunk in (candidates[0].get("groundingMetadata") or {}).get("groundingChunks",[]):
+                uri=(chunk.get("web") or {}).get("uri","")
+                if isinstance(uri,str) and len(uri)<=500 and urlsplit(uri).scheme=="https" and urlsplit(uri).hostname and not any(c in uri for c in "<>\r\n") and uri not in links:
+                    links.append(uri)
+                if len(links)>=3:break
+            if not links:raise ValueError("Public search sources not confirmed")
+            suffix="\n\nProvider search references:\n"+"\n".join(links)
+            text=text[:max(0,2000-len(suffix))]+suffix
         raw=reply.get("usageMetadata") or {}
         usage=token_pair({"input_tokens":raw.get("promptTokenCount"),"output_tokens":raw.get("candidatesTokenCount"),"total_tokens":raw.get("totalTokenCount")})
     elif provider=="Anthropic Claude":
