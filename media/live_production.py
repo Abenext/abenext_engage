@@ -143,12 +143,12 @@ class Production:
             except Exception:pass
             await asyncio.sleep(3)
 
-def broker(private,site):
+def broker(private,site,*,standby=False):
     bench=private.parents[2]
     python=bench/"env/bin/python"
     script=Path(__file__).resolve().with_name("live_route_broker.py")
     async def read():
-        proc=await asyncio.create_subprocess_exec(str(python),str(script),"--sites",str(bench/"sites"),"--site",site,
+        proc=await asyncio.create_subprocess_exec(str(python),str(script),"--sites",str(bench/"sites"),"--site",site,*(["--local-standby"] if standby else []),
                   stdout=asyncio.subprocess.PIPE,stderr=asyncio.subprocess.DEVNULL)
         try:
             raw,_=await asyncio.wait_for(proc.communicate(),4.5)
@@ -162,7 +162,7 @@ def broker(private,site):
 
 async def serve(private,site,port,*,standby=False):
     import uvicorn
-    source=broker(private,site)
+    source=broker(private,site,**({"standby":True} if standby else {}))
     if standby:
         if site!="abenext.com":raise PermissionError("Standby is restricted to the owner site")
         async def local_source():
