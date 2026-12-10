@@ -37,3 +37,30 @@ class SendTests(unittest.TestCase):
         self.assertNotIn(p["token"],o.requests[0].full_url)
         with self.assertRaises(ValueError):request_for({**p,"channel":"instagram"},to)
         with self.assertRaises(ValueError):request_for(p,to,page_id="777")
+
+
+    def test_signed_whatsapp_reviewed_reply(self):
+        import hmac,hashlib
+        from abenext_engage.channel_rehearsal import fixture
+        from abenext_engage.channel_send import whatsapp_reply_plan
+        p={"channel":"whatsapp","account":"123","token":"dummy-access","secret":"dummy-webhook-secret"}
+        to="15550100123"
+        allowed={"whatsapp":{"account":"123","recipient":to}}
+        body=fixture("whatsapp","What is ERP?")
+        message=body["entry"][0]["changes"][0]["value"]["messages"][0]
+        message.update({"from":to,"timestamp":"100000"})
+        raw=json.dumps(body).encode()
+        sig="sha256="+hmac.new(p["secret"].encode(),raw,hashlib.sha256).hexdigest()
+        source={"name":"abcdef0123","title":"ERP","status":"Ready for Preview","source_type":"FAQ","language":"English","question":"What is ERP?","content":"Enterprise resource planning."}
+        plan=whatsapp_reply_plan(p,raw,sig,source,"English",allowed,now=100001)
+        self.assertEqual(plan["answer"],source["content"])
+        for signature,stamp in (("invalid",100001),(sig,100000+24*3600)):
+            with self.assertRaises(ValueError):
+                whatsapp_reply_plan(p,raw,signature,source,"English",allowed,now=stamp)
+        with self.assertRaises(ValueError):
+            whatsapp_reply_plan(p,raw,sig,{**source,"status":"Draft"},"English",allowed,now=100001)
+        o=Opener({"messaging_product":"whatsapp","contacts":[{"wa_id":to}],"messages":[{"id":"wamid.reply"}]})
+        self.assertTrue(send_once(p,to,o,reply_plan=plan)["accepted"])
+        data=json.loads(o.requests[0].data)
+        self.assertEqual(data["context"]["message_id"],"wamid.test")
+        self.assertEqual(data["text"]["body"],source["content"])
