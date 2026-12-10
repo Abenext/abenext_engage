@@ -3,7 +3,7 @@
 const id=k=>document.getElementById(k),form=id("ai-chat-form");
 if(!form)return;
 const csrf=document.querySelector('meta[name="engage-csrf"]')?.content,button=id("ai-chat-send"),session=id("ai-chat-session"),consent=id("ai-chat-consent"),agent=id("ai-chat-agent"),language=id("ai-chat-language");
-let ready=false,busy=false,isolatedReady=false,availableAgents=[],finished=false;
+let ready=false,busy=false,isolatedReady=false,availableAgents=[],availableSources=[],finished=false;
 function selected(){return availableAgents.find(a=>a.name===agent.value);}
 function sync(){button.disabled=!ready||busy||finished||!csrf||!consent.checked;agent.disabled=busy;language.disabled=busy||!!selected();}
 function newSession(){const bytes=crypto.getRandomValues(new Uint8Array(16));session.value="TEST-AI-"+Array.from(bytes,x=>x.toString(16).padStart(2,"0")).join("");finished=false;}
@@ -16,6 +16,9 @@ async function api(method,payload){
 }
 function choose(){
  const a=selected();if(a)language.value=a.language;
+ const source=id("ai-chat-source");source.replaceChildren(new Option("Select knowledge or public question",""));
+ if(a?.ai_provider==="Google Gemini"){source.add(new Option("General AI knowledge","__general__"));source.add(new Option("Public internet search","__web__"));}
+ availableSources.forEach(r=>source.add(new Option(r.title+" — "+r.language,r.name)));
  ready=!!a||(!agent.value&&isolatedReady);newSession();consent.checked=false;
  id("ai-chat-capability").textContent=a?a.agent_name+" · "+a.ai_provider+" · Site-authorized fictional text preview":isolatedReady?"One isolated AI request armed":"Operator authorization or key required";sync();
 }
@@ -26,9 +29,9 @@ api("capability").then(data=>{
  if(data.isolated)agent.add(new Option("Isolated operator test",""));
  availableAgents.forEach(a=>agent.add(new Option(a.agent_name+" — "+a.ai_provider,a.name)));
  if(!agent.options.length)return;
- const source=id("ai-chat-source");source.add(new Option("Select reviewed source",""));data.sources.forEach(r=>source.add(new Option(r.title+" — "+r.language,r.name)));
+ availableSources=Array.isArray(data.sources)?data.sources:[];
  form.hidden=false;choose();
- if(!data.sources.length){ready=false;id("ai-chat-capability").textContent="Review a knowledge source before testing.";}
+
 }).catch(()=>{id("ai-chat-capability").textContent="AI capability unavailable.";}).finally(sync);
 agent.addEventListener("change",choose);
 id("ai-chat-new").addEventListener("click",()=>{if(!busy){newSession();consent.checked=false;sync();}});
