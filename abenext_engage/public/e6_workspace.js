@@ -27,7 +27,7 @@
   }
   if(!id("e6-readiness"))return;
   async function refresh(){
-    id("e6-refresh").disabled=true;id("e6-refresh").setAttribute("aria-busy","true");status.textContent="Checking installed schema…";id("e6-rows").replaceChildren();
+    id("e6-refresh").disabled=true;id("e6-refresh").setAttribute("aria-busy","true");status.textContent="Checking installed schema and runtime…";id("e6-rows").replaceChildren();
     try{
       const data=await api("readiness");
       if(!Array.isArray(data?.schemas))throw Error("Invalid result");
@@ -43,8 +43,13 @@
       (data.phase_checks||[]).forEach(item=>{const tr=document.createElement("tr");[item.title,item.developed,item.remaining].forEach(value=>{const td=document.createElement("td");td.textContent=value;tr.append(td);});phaseRows.append(tr);});
       const matrix=id("e6-milestone-rows");matrix.replaceChildren();
       (data.milestones||[]).forEach(item=>{const tr=document.createElement("tr"),name=document.createElement("td"),test=document.createElement("td"),gate=document.createElement("td"),link=document.createElement("a");name.textContent=item.number+". "+item.title;link.href="/"+item.route;link.className="manual-link";link.textContent=item.test;test.append(link);gate.textContent=item.remaining;tr.append(name,test,gate);matrix.append(tr);});
-      status.textContent=passed+" of "+data.schemas.length+" schema checks passed · "+data.route_count+" declared routes · Runtime "+(data.runtime_present?"present (versions not checked)":"not confirmed")+" · v"+data.version;
-    }catch(_){status.textContent="Checks unavailable. No readiness result verified.";}
+      const runtime=data.runtime_health||{},media=data.media_health||{},auth=data.authorization||{},license=data.licensing||{};
+      status.textContent=passed+" of "+data.schemas.length+" schema checks passed · "+data.route_count+" declared routes · v"+data.version;
+      id("e6-runtime-state").textContent=runtime.ready===true?"Runtime ready · package and dependencies verified":runtime.version_match===false?"Runtime version mismatch":"Runtime not ready";
+      id("e6-media-state").textContent=media.service_reachable&&media.version_match?"Media online · "+media.mode:"Media unavailable or version mismatch";
+      id("e6-authorization-state").textContent=auth.stop_requested?"Stopped":auth.live_enabled?"Authorized · "+auth.mode:"Not authorized";
+      id("e6-license-state").textContent=auth.central_grant_active?"Central grant active":license.credentials_saved?"Credentials saved · grant not confirmed":license.trust_configured?"Enter license credentials in Voice Studio":"Central trust not configured";
+    }catch(_){status.textContent="Checks unavailable. No readiness result verified.";for(const k of ["runtime","media","authorization","license"])id("e6-"+k+"-state").textContent="Not verified";}
     finally{id("e6-refresh").disabled=false;id("e6-refresh").removeAttribute("aria-busy");}
   }
   id("e6-refresh").addEventListener("click",refresh);refresh();
