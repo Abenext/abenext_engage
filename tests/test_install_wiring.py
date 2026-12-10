@@ -33,7 +33,7 @@ class InstallWiringTests(unittest.TestCase):
         from unittest.mock import Mock, patch
         fake=ModuleType("frappe")
         fake.session=SimpleNamespace(user="Administrator")
-        fake.local=SimpleNamespace(request=None)
+        fake.local=SimpleNamespace(request=None,site="abenext.com")
         credentials=ModuleType("abenext_engage.provider_credentials")
         credentials.private_dir=Mock(return_value=Path("/private"))
         spec=importlib.util.spec_from_file_location("engage_install_hook_test",ROOT/"abenext_engage/install_setup.py")
@@ -57,3 +57,13 @@ class InstallWiringTests(unittest.TestCase):
 
     def test_no_web_key_bootstrap(self):
         self.assertNotIn("@frappe.whitelist",(ROOT/"abenext_engage/install_setup.py").read_text())
+
+    def test_media_plan_preparation_is_cli_only(self):
+        source=(ROOT/"abenext_engage/install_setup.py").read_text()
+        self.assertIn("def prepare_media(confirmation=None):",source)
+        self.assertIn('if str(frappe.local.site).lower()!="abenext.com":',source)
+        self.assertIn('existing_runtime_preserved',source)
+        plan=(ROOT/"release/live_service_plan.py").read_text()
+        self.assertIn("central_standby=True",plan)
+        self.assertIn("os.replace(tmp,path)",plan)
+        self.assertIn('"installed":False,"live_enabled":False',plan)

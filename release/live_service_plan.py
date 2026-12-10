@@ -1,5 +1,6 @@
 """Generate local supervisor and proxy plans, without installing or activating them."""
 import argparse
+import hashlib
 import json
 import os
 import pwd
@@ -9,6 +10,8 @@ import sys
 import socket
 import subprocess
 import time
+import tempfile
+import stat
 import urllib.request
 from pathlib import Path
 
@@ -77,6 +80,66 @@ def smoke_locked(bench,site,listen):
             try:proc.wait(timeout=10)
             except subprocess.TimeoutExpired:
                 proc.kill();proc.wait()
+
+
+def available_port(bench,site):
+    """Reserve a candidate against other site configurations and bound TCP ports.
+
+    Selection is a plan, not a socket reservation. The operator must verify it
+    again when installing the service, including other benches on this host.
+    """
+    bench=Path(bench).resolve(strict=True)
+    site=site_name(site)
+    used=set()
+    for root in (bench/"sites").iterdir():
+        config=root/"site_config.json"
+        if root.name==site or not config.is_file():continue
+        data=json.loads(config.read_text())
+        value=data.get("abenext_engage_live_media_port",18765)
+        if isinstance(value,str) and value.isdecimal():value=int(value)
+        used.add(port(value))
+    offset=int(hashlib.sha256(site.encode()).hexdigest()[:8],16)%10000
+    for i in range(10000):
+        candidate=20000+(offset+i)%10000
+        if candidate in used:continue
+        with socket.socket() as sock:
+            try:sock.bind(("127.0.0.1",candidate))
+            except OSError:continue
+            return candidate
+    raise RuntimeError("No free Engage media port found")
+
+
+def write_private(path,contents):
+    """Atomic, owner-only plan output. Never overwrite an unsafe file."""
+    path=Path(path)
+    if os.path.lexists(path):
+        s=path.lstat()
+        if not stat.S_ISREG(s.st_mode) or s.st_uid!=os.getuid() or s.st_mode&0o077:
+            raise RuntimeError("Unsafe existing deployment plan")
+    fd,tmp=tempfile.mkstemp(prefix=".engage-media-plan-",dir=path.parent)
+    try:
+        with os.fdopen(fd,"w",encoding="utf-8") as stream:
+            stream.write(contents);stream.flush();os.fsync(stream.fileno())
+        os.replace(tmp,path)
+    finally:
+        if os.path.lexists(tmp):os.unlink(tmp)
+
+
+def prepare(bench,site,listen):
+    """Prepare a dormant central-only deployment. No root changes or calls."""
+    site=site_name(site)
+    if site.lower()=="abenext.com":raise ValueError("Owner production site excluded")
+    bench=Path(bench).resolve(strict=True)
+    if os.getuid()==0:raise PermissionError("Run as the bench owner")
+    p=plan(bench,site,listen,central_standby=True)
+    private=bench/"sites"/site/"private"
+    for filename,contents in (("engage-media-supervisor.conf",p["supervisor"]),
+                              ("engage-media-nginx.locations",p["nginx_locations"])):
+        write_private(private/filename,contents)
+    summary={"site":site,"port":listen,"program":p["program"],"mode":"central-standby",
+             "prepared":True,"installed":False,"live_enabled":False}
+    write_private(private/"engage-media-plan.json",json.dumps(summary,sort_keys=True)+"\n")
+    return summary
 
 
 def main():

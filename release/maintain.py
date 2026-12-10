@@ -43,7 +43,7 @@ def main():
             raise ValueError("Frappe v15/v16 required")
         cmd("bench","--site",a.site,"backup","--with-files")
         cmd(python,"-m","pip","install","--no-deps","-e",app)
-        for method in ("ensure_ready","ensure_runtime"):
+        for method in ("ensure_ready","ensure_runtime","prepare_media"):
             cmd("bench","--site",a.site,"execute","abenext_engage.install_setup."+method,"--kwargs",'{"confirmation":"AUTHORIZED_ENGAGE_INSTALL_MAINTENANCE"}')
         if a.enable_client_preview:
             cmd("bench","--site",a.site,"execute","abenext_engage.install_setup.enable_client_preview","--kwargs",'{"confirmation":"AUTHORIZED_ENGAGE_CLIENT_PREVIEW"}')

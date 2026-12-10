@@ -52,7 +52,7 @@ def readiness():
         exists=bool(frappe.db.exists("DocType",doctype))
         restricted=not bool(frappe.get_meta(doctype).permissions) if exists else False
         checks.append({"doctype":doctype,"installed":exists,"empty_permissions":restricted})
-    from abenext_engage.install_setup import status as encryption_status, runtime_health, preview_status
+    from abenext_engage.install_setup import status as encryption_status, runtime_health, preview_status, media_plan_status
     from abenext_engage.live_runtime_api import local_health
     from abenext_engage.live_operator_api import runtime_state
     from abenext_engage.engage_license_api import config, load_auth
@@ -74,7 +74,7 @@ def readiness():
     return {"version":__version__,"asset_revision":asset_revision(),"installation":encryption_status(),"schemas":checks,"route_count":len(ROUTES),
             "commercial_enabled":False,"live_call_accepted":False,
             "customer_onboarding_enabled":False,"runtime_present":runtime["runtime_present"],
-            "runtime_health":runtime,"media_health":media,"preview_configured":preview_status(),
+            "runtime_health":runtime,"media_health":{**media,"deployment_plan_prepared":media_plan_status()},"preview_configured":preview_status(),
             "authorization":{"live_enabled":live,"dispatch_available":live and state.get("dispatch_available") is True,
                              "mode":state.get("authorization_mode") if live else None,
                              "central_grant_active":central,"stop_requested":state.get("stop_requested") is True},

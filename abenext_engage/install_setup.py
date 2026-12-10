@@ -82,6 +82,62 @@ def before_install():
     with attempt_lock(private):
         initialize(private)
     print("Abenext Engage: private runtime and artifact encryption ready; live dispatch remains disabled.")
+    # Best-effort preparation cannot break unrelated site installation.
+    if str(frappe.local.site).lower()!="abenext.com":
+        try:
+            _prepare_media()
+        except Exception as exc:
+            print("Abenext Engage: media plan requires administrator attention ("+type(exc).__name__+").")
+
+
+def _prepare_media():
+    """CLI only. Generate a per-site deployment plan; never start a process."""
+    import os
+    import fcntl
+    import importlib.util
+    from abenext_engage.provider_credentials import private_dir
+    from abenext_engage.live_runtime_policy import port
+    from abenext_engage.live_runtime_api import local_health
+    from abenext_engage.live_call_ledger import Ledger
+    from frappe.installer import update_site_config
+    if frappe.session.user!="Administrator" or getattr(frappe.local,"request",None):
+        raise PermissionError("Administrator CLI preparation required")
+    site=str(frappe.local.site)
+    if site.lower()=="abenext.com":return {"state":"owner_site_preserved"}
+    private=private_dir()
+    bench=private.parents[2]
+    script=Path(frappe.get_app_path("abenext_engage")).parent/"release/live_service_plan.py"
+    spec=importlib.util.spec_from_file_location("engage_media_plan",script)
+    module=importlib.util.module_from_spec(spec);spec.loader.exec_module(module)
+    lock=bench/"sites/.abenext-engage-media-plan.lock"
+    with os.fdopen(os.open(lock,os.O_CREAT|os.O_RDWR|os.O_NOFOLLOW,0o600),"a") as guard:
+        fcntl.flock(guard,fcntl.LOCK_EX)
+        if frappe.conf.get("abenext_engage_live_runtime_enabled") or local_health()["service_reachable"] or Ledger(private).active_calls():
+            return {"state":"existing_runtime_preserved"}
+        configured=frappe.conf.get("abenext_engage_live_media_port")
+        if isinstance(configured,str) and configured.isdecimal():configured=int(configured)
+        listen=module.available_port(bench,site) if configured is None else port(configured)
+        result=module.prepare(bench,site,listen)
+        if configured is None:
+            update_site_config("abenext_engage_live_media_port",listen)
+        return result
+
+
+def prepare_media(confirmation=None):
+    if confirmation!="AUTHORIZED_ENGAGE_INSTALL_MAINTENANCE" or "abenext_engage" not in frappe.get_installed_apps():
+        raise PermissionError("Explicit installed-site maintenance required")
+    return _prepare_media()
+
+
+def media_plan_status():
+    """Non-secret local summary, not a health or authorization claim."""
+    from abenext_engage.provider_credentials import private_dir
+    try:
+        path=private_dir()/"engage-media-plan.json"
+        if path.is_symlink() or path.stat().st_size>2048:return False
+        data=json.loads(path.read_text())
+        return data.get("prepared") is True and data.get("site")==str(frappe.local.site) and data.get("port")==int(frappe.conf.get("abenext_engage_live_media_port") or 0)
+    except (OSError,ValueError,TypeError,AttributeError):return False
 
 
 def ensure_ready(confirmation=None):
