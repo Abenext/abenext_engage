@@ -35,14 +35,16 @@ def main():
     mode=p.add_mutually_exclusive_group(required=True)
     mode.add_argument("--locked",action="store_true")
     mode.add_argument("--production",action="store_true")
+    p.add_argument("--standby",action="store_true",help="Explicit local-owner dormant listener; authorization still required")
     a=p.parse_args()
+    if a.standby and (not a.production or a.site!="abenext.com"):p.error("Standby is limited to the owner installation")
     site_name(a.site);port(a.port)
     if a.private.is_symlink() or not a.private.is_dir() or a.private.name!="private" or a.private.parent.name!=a.site:
         raise ValueError("Expected exact site private directory")
     if a.production:
         import asyncio
         from live_production import serve
-        asyncio.run(serve(a.private.resolve(),a.site,a.port))
+        asyncio.run(serve(a.private.resolve(),a.site,a.port,**({"standby":True} if a.standby else {})))
         return
     uvicorn.run(application(a.private,a.site),host="127.0.0.1",port=a.port,workers=1,
                 proxy_headers=False,access_log=False,log_level="warning",
