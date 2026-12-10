@@ -28,6 +28,15 @@ class ChatTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.make(source={**source,"status":"Archived"})
 
+    def test_public_modes_exclude_reviewed_source(self):
+        from abenext_engage.chat_test_policy import prepare_selected
+        result=prepare_selected(self.label,"English","What is ERP?",None,[],"gemini-2.5-flash",public_mode="web")
+        self.assertEqual(result["public_mode"],"web")
+        self.assertNotIn("source",result)
+        self.assertEqual(result["previous_turns"],[])
+        with self.assertRaises(ValueError):
+            prepare_selected(self.label,"English","What is ERP?",self.source,[],"gemini-2.5-flash",public_mode="web")
+
     def test_memory_bound(self):
         payload=self.make(history=[self.history])
         self.assertEqual(payload["previous_turns"][0]["answer"],"Blue seven")
