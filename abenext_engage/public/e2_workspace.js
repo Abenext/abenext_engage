@@ -300,7 +300,7 @@
       if(!saved?.name)throw Error("Save unconfirmed");
       try{await refresh();dialog.close();}
       catch(_){loaded=false;id("e2-message").textContent="Saved. Reload to refresh records.";}
-    }catch(_){loaded=false;id("e2-message").textContent="Save not confirmed. Reload and check before retrying.";}
+    }catch(error){loaded=false;id("e2-message").textContent=error?.message||"Save not confirmed. Reload and check before retrying."; }
     finally{id("e2-save").removeAttribute("aria-busy");busy=false;id("e2-save").disabled=!loaded;render();}
   });
   fetch("/api/method/abenext_engage.e6_api.get_settings",{credentials:"same-origin",cache:"no-store",headers:{"Accept":"application/json"}})
