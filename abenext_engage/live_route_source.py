@@ -88,8 +88,7 @@ def snapshot():
         knowledge_hash=hashlib.sha256(reference.encode("utf-8")).hexdigest()
         route["knowledge_context"]=reference
         route["knowledge_digest"]=knowledge_hash
-        if mode==local.MODE:
-            route["digest"]=hashlib.sha256(canonical({"base_digest":route["digest"],"knowledge_digest":knowledge_hash})).hexdigest()
+        route["digest"]=hashlib.sha256(canonical({"base_digest":route["digest"],"knowledge_digest":knowledge_hash})).hexdigest()
     if flag("abenext_engage_live_callbacks_enabled"):
         route["callback_dispatch_allowed"]=True
     if flag("abenext_engage_live_commitment_drafts"):
