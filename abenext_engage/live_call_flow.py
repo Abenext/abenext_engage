@@ -36,6 +36,11 @@ def prompt(route,artifacts=False):
     else:
         text="This is an automated AI assistant. Your voice will be processed by our AI provider. Press one to agree to speak with AI, or hang up to decline."
         ur="یہ ایک خودکار اے آئی معاون ہے۔ آپ کی آواز اے آئی فراہم کنندہ کے ذریعے پراسیس ہوگی۔ رضامندی کے لیے ایک دبائیں، انکار کے لیے کال بند کریں۔"
+    if route.get("public_search") is True:
+        if artifacts or route.get("consent_audio"):
+            raise ValueError("Public-search disclosure requires a separate AI-only route")
+        text="This is an automated AI assistant for public questions. Your voice is processed by our AI provider, and public search queries may be sent to Google Search. Do not share personal, confidential or account information. Press one to agree, or hang up to decline."
+        ur="یہ عوامی معلومات کے لیے خودکار اے آئی معاون ہے۔ آپ کی آواز اے آئی فراہم کنندہ پراسیس کرے گا، اور عوامی سوالات گوگل سرچ کو بھیجے جا سکتے ہیں۔ ذاتی یا خفیہ معلومات نہ بتائیں۔ رضامندی کے لیے ایک دبائیں، انکار کے لیے کال بند کریں۔"
     language=route.get("consent_language",route["language"])
     audio=route.get("consent_audio")
     if audio is not None:
