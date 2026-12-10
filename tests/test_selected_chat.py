@@ -32,6 +32,20 @@ class SelectedChatTests(unittest.TestCase):
         self.assertTrue(o.requests[0].full_url.startswith("https://generativelanguage.googleapis.com/"))
         self.assertNotIn("tools",json.loads(o.requests[0].data))
 
+    def test_public_search_only_sends_question(self):
+        config={"provider":"Google Gemini","model":"gemini-2.5-flash","key":"AIza"+"x"*35}
+        source="https://example.com/reference"
+        o=Opener({"candidates":[{"finishReason":"STOP","content":{"parts":[{"text":"Public answer"}]},
+                    "groundingMetadata":{"groundingChunks":[{"web":{"uri":source}}]}}]})
+        payload={"model":config["model"],"language":"English","question":"What is ERP?","public_mode":"web","previous_turns":[{"question":"PRIVATE"}]}
+        result=run(config,payload,"",o)
+        body=json.loads(o.requests[0].data)
+        self.assertEqual(body["tools"],[{"google_search":{}}])
+        self.assertNotIn("PRIVATE",json.dumps(body))
+        self.assertIn(source,result["answer"])
+        with self.assertRaises(ValueError):run(config,{**payload,"source":{"content":"PRIVATE"}},"",o)
+        with self.assertRaises(ValueError):run(config,payload,"PRIVATE",o)
+
     def test_gateway(self):
         endpoint="http://127.0.0.1:11434"
         config=profile_payload("Ollama",{"endpoint":endpoint,"key":"","model":"test:latest"},{"Ollama":endpoint})
