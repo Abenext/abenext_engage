@@ -161,8 +161,13 @@ def authorized():
     if not flag("abenext_engage_grant_check_enabled") or approved!=acceptance:
         raise PermissionError("Central grant checks and exact owner acceptance required")
     central,public=config()
-    grant=fetch_grant(central,public,load_auth(),site,route["digest"],route["settings"])
-    if snapshot()!=(site,route,acceptance) or config()!=(central,public) or stopped(private_dir()):
+    auth=load_auth()
+    grant=fetch_grant(central,public,auth,site,route["digest"],route["settings"])
+    if (snapshot()!=(site,route,acceptance) or config()!=(central,public) or load_auth()!=auth
+            or stopped(private_dir()) or not flag("abenext_engage_live_runtime_enabled")
+            or not flag("abenext_engage_grant_check_enabled")
+            or local.authority(frappe.conf.get("abenext_engage_live_authority"))!="central"
+            or frappe.conf.get("abenext_engage_live_owner_acceptance")!=acceptance):
         raise PermissionError("Route changed during authorization")
     import datetime as dt
     expiry=dt.datetime.fromisoformat(grant["expires"]).timestamp()
