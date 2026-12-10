@@ -129,6 +129,7 @@ def enable_client_preview(confirmation=None):
         raise RuntimeError("Valid site encryption required")
     # Enable only local configuration and consent-based previews; no automatic external requests.
     from frappe.installer import update_site_config
-    for flag in ("abenext_engage_twilio_setup","abenext_engage_gemini_setup","abenext_engage_site_voice_preview"):
+    for flag in ("abenext_engage_twilio_setup","abenext_engage_gemini_setup","abenext_engage_site_voice_preview",
+                 "abenext_engage_ai_profiles","abenext_engage_site_chat_preview","abenext_engage_parallel_chat_preview"):
         update_site_config(flag,1)
     return {"preview_configured":True,"live_calls_enabled":False}
