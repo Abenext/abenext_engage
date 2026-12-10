@@ -38,12 +38,12 @@
       id("e4-import-wrap").hidden=faq||Boolean(selected);id("e4-import").disabled=faq||Boolean(selected)||busy;
       id("e4-question-wrap").hidden=!faq;fields.question.disabled=!faq;fields.question.required=faq;
       fields.content.maxLength=faq?2000:12000;
-      id("e4-content-label").textContent=faq?"FAQ answer *":"Document text *";
+      id("e4-content-label").textContent=faq?"FAQ answer *":"Reviewed reference text *";
       id("e4-save").disabled=busy||!loaded||!csrf;
     }
     function render(){
       const query=id("e4-search").value.trim().toLowerCase(),type=id("e4-type-filter").value;
-      const matches=rows.filter(r=>(!type||r.source_type===type)&&[r.title,r.question,r.language,r.status].some(v=>String(v||"").toLowerCase().includes(query)));
+      const matches=rows.filter(r=>(!type||r.source_type===type)&&[r.title,r.question,r.language,r.status,r.source_type].some(v=>String(v||"").toLowerCase().includes(query)));
       id("e4-rows").replaceChildren();
       matches.forEach(r=>appendRow([r.title,r.source_type,r.language,r.status],"Edit",()=>open(r),!loaded||!csrf||busy));
       if(!matches.length)empty(5,loaded?"No matching knowledge sources.":"Knowledge unavailable.");
@@ -59,12 +59,12 @@
     fields.source_type.addEventListener("change",sync);
     id("e4-import").addEventListener("change",async()=>{
       const file=id("e4-import").files[0],message=id("e4-import-status");
-      if(!file||selected||busy||fields.source_type.value!=="Document Text")return;
+      if(!file||selected||busy||fields.source_type.value==="FAQ")return;
       if(!/\.txt$/i.test(file.name)||file.size>48000){message.textContent="Select a UTF-8 TXT file up to 48 KB.";return;}
       try{
         const value=new TextDecoder("utf-8",{fatal:true}).decode(await file.arrayBuffer()).trim();
         if(!value||value.length>12000||/[<>\u0000]/.test(value))throw Error("Invalid text");
-        if(!dialog.open||selected||busy||fields.source_type.value!=="Document Text")return;
+        if(!dialog.open||selected||busy||fields.source_type.value==="FAQ")return;
         fields.content.value=value;fields.status.value="Draft";message.textContent="Text loaded locally. Review before saving the draft.";
       }catch(_){message.textContent="File is not accepted plain text. Review or split it.";}
       finally{id("e4-import").value="";}
