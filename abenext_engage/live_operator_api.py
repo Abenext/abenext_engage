@@ -117,3 +117,54 @@ def end_call(request_id,confirmation=None):
     from abenext_engage.live_control import exchange
     try:return exchange(private_dir(),{"action":"end","request":request_id,"confirmation":confirmation},timeout=5)
     except Exception:return {"stop_requested":False,"carrier_termination_confirmed":False}
+
+
+@frappe.whitelist(methods=["GET"])
+def renewal_status(agent=None):
+    require_admin()
+    import datetime as dt
+    from abenext_engage import live_renewal as renewal
+    from abenext_engage.live_runtime_api import local_health
+    from abenext_engage.live_route_source import readiness
+    health=local_health()
+    state=runtime_state()
+    result={"available":False,"renewal_enabled":renewal.enabled(),"runtime_reachable":health["service_reachable"],
+            "runtime_version_match":health["version_match"],"live_enabled":state.get("live_enabled") is True,
+            "stop_requested":stopped(),"expires":None,"duration_minutes":renewal.MINUTES,
+            "active_calls":None,"reason":"Select the accepted saved agent."}
+    try:
+        from abenext_engage.live_call_ledger import Ledger
+        result["active_calls"]=len(Ledger(private_dir()).active_calls())
+        result["expires"]=renewal.effective_until()
+        end=renewal.expiry(result["expires"]) if result["expires"] else None
+        result["expired"]=not end or end<=dt.datetime.now(dt.timezone.utc)
+        if not agent:
+            return result
+        site,route,acceptance,options,old=renewal.review(agent)
+        result.update(acceptance=acceptance,expires=old,number=options["allowed_numbers"][0],
+                      daily_calls=options["daily_calls"],max_seconds=options["max_seconds"],
+                      consent_language=route.get("consent_language",route["language"]))
+        if not result["expired"]:
+            result["reason"]="Current authorization is still active. Renewal is available after expiry."
+        else:
+            result.update(available=True,reason="Review the same approved route and authorize one new 90-minute session.")
+    except PermissionError as exc:
+        allowed={"One-time owner setup required","Persistent stop request requires operator review","Saved route changed; new owner acceptance required","Owner runtime and consent acceptance required","Active or uncertain call requires reconciliation","Existing callback jobs require review before renewal","Install or start the matching standby media service first","Renewal does not match the accepted route"}
+        result["reason"]=str(exc) if str(exc) in allowed else "Renewal unavailable; verify exact owner-approved configuration."
+    except Exception:
+        result["reason"]="Renewal status unavailable; verify local configuration."
+    return result
+
+@frappe.whitelist(methods=["POST"])
+def renew_authorization(agent,acceptance,expected_until=None,confirmation=None):
+    require_admin()
+    if not protected_post() or confirmation!="RENEW_SAME_OWNER_ROUTE_90_MINUTES":
+        frappe.throw("Explicit owner renewal required",frappe.PermissionError)
+    from abenext_engage.live_renewal import renew
+    try:
+        end=renew(agent,acceptance,expected_until)
+        return {"renewed":True,"expires":end,"external_dispatches":0,
+                "reason":"Owner authorization renewed. Refresh service status before scheduling or calling."}
+    except Exception:
+        return {"renewed":False,"external_dispatches":0,
+                "reason":"Renewal not confirmed. Refresh status; do not retry blindly."}
