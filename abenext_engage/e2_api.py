@@ -43,8 +43,40 @@ def record_fields(spec):
     return ["name", *spec["fields"], "modified"]
 
 
+def connect_customer(reference,*,for_update=False):
+    """Same-site exact customer link; no cross-tenant data or name matching."""
+    import re
+    if not isinstance(reference,str) or not re.fullmatch(r"CONNECT-[a-f0-9]{64}",reference):
+        raise ValueError("Invalid Connect reference")
+    dt="Abenext Connect Customer"
+    if ("abenext_connect" not in frappe.get_installed_apps() or not frappe.db.exists("DocType",dt)
+            or not frappe.get_meta(dt).has_field("mobile_number")):
+        raise ValueError("Connect contact master unavailable")
+    row=frappe.db.get_value(dt,reference[8:],["name","enabled","mobile_number","modified","customer_name"],as_dict=True,for_update=for_update)
+    if not row or not row.enabled:
+        raise ValueError("Connect customer unavailable")
+    from abenext_engage.live_phone_policy import valid_number
+    if not valid_number(row.mobile_number):
+        raise ValueError("Save the customer mobile in Connect")
+    return row
+
+
+def resolved_contact(row,*,for_update=False):
+    if not row:
+        raise ValueError("Contact unavailable")
+    item=dict(row)
+    if str(item.get("reference") or "").startswith("CONNECT-"):
+        master=connect_customer(item["reference"],for_update=for_update)
+        item["mobile_number"]=master.mobile_number
+        item["modified"]=str(item.get("modified") or "")+"|"+str(master.modified)
+    return item
+
+
 def public_row(doc, spec):
     row = {key: doc.get(key) for key in record_fields(spec)}
+    if spec["doctype"]=="ABX Engage Contact" and str(row.get("reference") or "").startswith("CONNECT-"):
+        try:row["mobile_number"]=resolved_contact(row)["mobile_number"]
+        except ValueError:row["mobile_number"]=""
     if row.get("due_time") is not None:
         row["due_time"] = normalize_time(row["due_time"])
     return row
@@ -94,6 +126,13 @@ def link_options(kind):
     spec = spec_for(kind)
     from zoneinfo import available_timezones
     result = {"timezones":{"rows":[{"name":z,"label":z.replace("_"," ")} for z in sorted(available_timezones()|{"UTC"}) if not z.startswith(("posix/","right/"))],"truncated":False}}
+    if kind=="contacts":
+        result["connect_customers"]={"rows":[],"truncated":False}
+        dt="Abenext Connect Customer"
+        if "abenext_connect" in frappe.get_installed_apps() and frappe.db.exists("DocType",dt) and frappe.get_meta(dt).has_field("mobile_number"):
+            from abenext_engage.live_phone_policy import valid_number
+            rows=frappe.get_all(dt,filters={"enabled":1},fields=["name","customer_name","mobile_number"],order_by="customer_name asc,name asc",limit_page_length=101)
+            result["connect_customers"]={"rows":[{"name":"CONNECT-"+r.name,"label":r.customer_name,"number":r.mobile_number} for r in rows[:100] if valid_number(r.mobile_number)],"truncated":len(rows)>100}
     # Existing site-approved destinations are available in the contact editor.
     # This is a read-only projection, not a change to the phone policy or approval.
     if kind=="contacts" or "contact" in spec["fields"]:
@@ -153,6 +192,17 @@ def save_record(kind, values, name=None, expected_modified=None):
             if "call_review" not in values:
                 values["call_review"]=frappe.db.get_value(spec["doctype"],name,"call_review") or ""
         clean = validate_record(kind, values)
+        if kind=="contacts" and clean["reference"].startswith("CONNECT-"):
+            master=connect_customer(clean["reference"])
+            if name and frappe.db.get_value(spec["doctype"],name,"reference") not in (clean["reference"],):
+                raise ValueError("Create a new linked contact instead of changing contact identity")
+            if frappe.db.exists(spec["doctype"],{"reference":clean["reference"],"name":["!=",name or ""]}):
+                raise ValueError("Connect customer already linked")
+            clean["contact_name"]=str(master.customer_name)[:100]
+        if kind=="contacts" and name:
+            old=frappe.db.get_value(spec["doctype"],name,"reference")
+            if str(old or "").startswith("CONNECT-") and old!=clean["reference"]:
+                raise ValueError("Linked contact identity cannot change")
         validate_links(kind, clean)
         if name and not valid_id(name):
             raise ValueError("Invalid record ID")
