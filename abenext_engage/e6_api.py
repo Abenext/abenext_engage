@@ -49,12 +49,30 @@ def readiness():
         exists=bool(frappe.db.exists("DocType",doctype))
         restricted=not bool(frappe.get_meta(doctype).permissions) if exists else False
         checks.append({"doctype":doctype,"installed":exists,"empty_permissions":restricted})
-    from abenext_engage.install_setup import status as encryption_status
-    from abenext_engage.common_voice_api import runtime
+    from abenext_engage.install_setup import status as encryption_status, runtime_health
+    from abenext_engage.live_runtime_api import local_health
+    from abenext_engage.live_operator_api import runtime_state
+    from abenext_engage.engage_license_api import config, load_auth
+    runtime=runtime_health()
+    media=local_health()
+    state=runtime_state()
+    trust_configured=False
+    credentials_saved=False
     try:
-        runtime_present=runtime().is_file()
+        config()
+        trust_configured=True
+        load_auth()
+        credentials_saved=True
     except Exception:
-        runtime_present=False
+        pass
+    live=bool(media.get("version_match") and media.get("live_enabled") and state.get("live_enabled") is True)
+    central=live and state.get("authorization_mode")=="central"
     return {"version":__version__,"installation":encryption_status(),"schemas":checks,"route_count":len(ROUTES),
             "commercial_enabled":False,"live_call_accepted":False,
-            "customer_onboarding_enabled":False,"runtime_present":runtime_present,"phase_checks":phases(),"milestones":milestones(),"mode":"Administrator development preview"}
+            "customer_onboarding_enabled":False,"runtime_present":runtime["runtime_present"],
+            "runtime_health":runtime,"media_health":media,
+            "authorization":{"live_enabled":live,"dispatch_available":live and state.get("dispatch_available") is True,
+                             "mode":state.get("authorization_mode") if live else None,
+                             "central_grant_active":central,"stop_requested":state.get("stop_requested") is True},
+            "licensing":{"trust_configured":trust_configured,"credentials_saved":credentials_saved},
+            "phase_checks":phases(),"milestones":milestones(),"mode":"Administrator setup"}
