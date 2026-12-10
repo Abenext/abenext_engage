@@ -136,9 +136,22 @@ function init(){
  bindCredentialVisibility();
  alignRecordActions();
  for(const root of document.querySelectorAll(".engage-process"))bindAccordion(root);
- if(id("voice-studio")&&new URLSearchParams(location.search).get("diagnostics")==="1"){
-   for(const el of document.querySelectorAll("#voice-studio [data-studio-technical]"))el.hidden=false;
-   id("voice-studio").dataset.diagnostics="1";
+ if(id("voice-studio")){
+   const root=id("voice-workflow"),agent=id("studio-agent");
+   const syncAgent=()=>{const step=id("voice-step-agent"),selected=!!agent.value;step.dataset.state=selected?"done":"pending";id("voice-step-agent-state").textContent=selected?"Selected":"Select agent";};
+   agent.addEventListener("change",syncAgent);syncAgent();
+   for(const [stepId,buttonId,success] of [["voice-step-mic","mic-start","Recording ready"],["voice-step-preview","turn-stop","Response received"]]){
+     const step=id(stepId),button=id(buttonId),label=id(stepId+"-state");
+     const sync=()=>{const state=button.dataset.testState;step.dataset.state=state==="success"?"done":state==="working"?"running":state==="error"?"error":"pending";label.textContent=state==="success"?success:state==="working"?"Processing…":state==="error"?"Check result":"Not tested";};
+     new MutationObserver(sync).observe(button,{attributes:true,attributeFilter:["data-test-state"]});sync();
+   }
+   // The ordinary workflow never exposes the technical panels.
+   if(new URLSearchParams(location.search).get("diagnostics")==="1"){
+     const panel=id("studio-diagnostics"),details=id("studio-diagnostics-details");
+     panel.hidden=false;panel.style.removeProperty("display");
+     for(const el of panel.querySelectorAll("[data-studio-technical]"))el.hidden=false;
+     if(location.hash==="#live-license-panel"){details.open=true;id("live-step-3").open=true;requestAnimationFrame(()=>id("live-license-panel").scrollIntoView({block:"start"}));}
+   }
  }
 
  group("Messaging & AI connection",[["chat-channels","Configure and test supported messaging channels."],["ai-chat-test","Verify the selected AI chat connection."]]);

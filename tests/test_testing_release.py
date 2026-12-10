@@ -59,6 +59,11 @@ class TestingRelease(unittest.TestCase):
             self.assertIn('id="'+control+'" data-studio-technical hidden',template)
         for control in ("studio-agent","studio-local-mic","studio-turn","live-step-2","live-step-4"):
             self.assertIn('id="'+control+'"',template)
+        import re
+        workflow=template.split('id="voice-workflow"',1)[1].split('id="studio-diagnostics"',1)[0]
+        self.assertEqual(re.findall(r'data-voice-step="(\d+)"',workflow),["1","2","3","4","5"])
+        self.assertEqual(len(re.findall(r'<details[^>]*\sopen>',workflow)),1)
+        self.assertIn('id="studio-diagnostics" hidden style="display:none"',template)
         self.assertIn('/engage_studio?diagnostics=1#live-license-panel',template)
         gui=(root/"public/gui_check.js").read_text()
         self.assertIn('DOMContentLoaded",runChecks',gui)

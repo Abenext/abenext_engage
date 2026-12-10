@@ -512,3 +512,13 @@ body.engage-workspace .engage-local-list-tools>button{min-height:34px;white-spac
 /* Voice Studio: technical controls are hidden from the normal five-step workflow. */
 #voice-studio [data-studio-technical][hidden],#voice-studio #studio-system-notice[hidden]{display:none!important}
 #voice-studio #studio-system-notice:not([hidden]){padding:10px 14px;border:1px solid #ead8b7;border-radius:8px;background:#fff9ee;color:#805414;margin-bottom:16px}
+
+/* Native five-step Voice Studio workflow. Keep diagnostics outside the client accordion. */
+#voice-workflow{margin:16px 0;padding:18px}
+#voice-workflow>.engage-process-step>.engage-process-body>.workspace-summary{padding:0;margin:0;border:0;box-shadow:none;background:transparent}
+#voice-workflow .engage-process-marker{font-size:12px!important;animation:none!important}
+#voice-workflow .engage-process-step[data-state=running] .engage-process-marker{border-color:#c30b49;color:#b00d43}
+#voice-workflow>.engage-process-step:not([open])>.engage-process-body{display:none!important}
+#voice-workflow .engage-step-original-heading{display:none!important}
+#studio-diagnostics[hidden]{display:none!important}
+#studio-diagnostics-details:not([open])>:not(summary){display:none!important}
