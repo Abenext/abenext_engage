@@ -54,10 +54,13 @@ def main():
     p.add_argument("--sha256", required=True)
     p.add_argument("--commit", required=True)
     p.add_argument("--check", action="store_true")
+    p.add_argument("--stage-media-port", type=int, help="Verify transient locked listener and generate central standby plan")
     mode=p.add_mutually_exclusive_group()
     mode.add_argument("--confirm-isolated-test", action="store_true")
     mode.add_argument("--confirm-client-preview", action="store_true")
     a = p.parse_args()
+    if a.stage_media_port is not None and not 1024 <= a.stage_media_port <= 65535:
+        p.error("Media port must be unprivileged")
     bench = Path(a.bench).resolve(strict=True)
     archive = Path(sys.argv[0]).absolute()
     apps, sites = bench / "apps", bench / "sites"
@@ -172,6 +175,14 @@ def main():
             cmd(venv / "bin/python", "-m", "unittest", "discover", "-s", "tests", "-v", cwd=apps / APP)
             for test in ("test_common_voice_playback.js", "test_engage_status.js"):
                 cmd("node", apps / APP / "tests" / test, cwd=apps / APP)
+            if a.stage_media_port is not None:
+                script=apps / APP / "release/live_service_plan.py"
+                cmd(venv / "bin/python",script,"--bench",bench,"--site",a.site,"--port",a.stage_media_port,"--smoke-locked")
+                plan=json.loads(capture(venv / "bin/python",script,"--bench",bench,"--site",a.site,"--port",a.stage_media_port,"--central-standby"))
+                (recovery / "media-supervisor.conf").write_text(plan["supervisor"])
+                (recovery / "media-nginx.locations").write_text(plan["nginx_locations"])
+                cmd("bench","--site",a.site,"set-config","abenext_engage_live_media_port",a.stage_media_port,"--parse")
+                log("LOCKED MEDIA VERIFIED; standby Supervisor/Nginx plan saved for privileged review")
             for n, value in files.items():
                 if n.startswith(APP + "/") and sha((apps / n).read_bytes()) != sha(value):
                     raise RuntimeError("Installed source mismatch")
