@@ -11,6 +11,12 @@ class E2PolicyTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             validate_record("contacts", row)
 
+    def test_connect_contact_does_not_duplicate_mobile(self):
+        values={"contact_name":"Customer","reference":"CONNECT-"+"a"*64,"timezone":"Asia/Karachi","status":"Active"}
+        self.assertEqual(validate_record("contacts",values)["mobile_number"],"")
+        with self.assertRaises(ValueError):
+            validate_record("contacts",{**values,"mobile_number":"+923001234567"})
+
     def test_contact_mobile_number(self):
         values={"contact_name":"Test Contact","reference":"TEST-002",
                 "timezone":"Asia/Karachi","status":"Active"}
