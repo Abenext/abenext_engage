@@ -47,16 +47,31 @@ function numberVisibility(){id("live-phone-number-group").hidden=!(field("incomi
 for(const k of ["incoming_mode","outgoing_mode"])field(k).addEventListener("change",numberVisibility);
 function sync(){check.disabled=busy||!agent.value;save.disabled=busy||!loaded||!csrf;for(const el of controls.querySelectorAll("input,textarea,select"))el.disabled=busy;}
 function reset(){generation++;loaded=false;revision="";report=null;policyDirty=false;controls.hidden=true;results.replaceChildren();status.textContent="Check the selected agent for live configuration.";button(check,"","Check Live Setup");button(save,"","Save Live Configuration Draft");sync();}
-function render(d){report=d;policyDirty=false;loaded=false;controls.hidden=true;results.replaceChildren();status.textContent=d?.reason||"Setup unavailable.";if(!d?.available){paint();return;}
-for(const [key,value] of Object.entries(d.checks||{})){const p=document.createElement("p");p.dataset.ready=String(value);p.textContent=(value?"Ready: ":"Pending: ")+key.replaceAll("_"," ");results.append(p);}
+function renderChecks(d){results.replaceChildren();
+for(const [key,value] of Object.entries(d.checks||{})){const p=document.createElement("p");const na=(d.live_enabled===true&&((key==="approved_engage_entitlement"&&d.authorization_mode==="local-owner")||(key==="standalone_owner_authorization"&&d.authorization_mode==="central")));if(!na)p.dataset.ready=String(value);p.textContent=(na?"Not applicable: ":value?"Ready: ":"Pending: ")+key.replaceAll("_"," ");results.append(p);}
 if(d.media_health){const p=document.createElement("p");p.dataset.ready=String(d.media_health.service_reachable&&d.media_health.version_match);p.textContent="Media Service: "+d.media_health.reason+(d.media_health.service_version?" · v"+d.media_health.service_version:"");results.prepend(p);}
 if(d.activation){const p=document.createElement("p");p.dataset.ready=String(d.activation.available===true);p.textContent="Activation: "+d.activation.reason;results.append(p);}
 if(d.route){const p=document.createElement("p");p.textContent=[d.route.provider,d.route.ai_provider,d.route.number,d.route.model,d.route.voice,d.route.language].join(" · ");results.prepend(p);}
+}
+function render(d){report=d;policyDirty=false;loaded=false;controls.hidden=true;results.replaceChildren();status.textContent=d?.reason||"Setup unavailable.";if(!d?.available){paint();return;}
+renderChecks(d);
 if(!d.route||d.other_agent){if(d.other_agent)status.textContent="A configuration already belongs to another agent. Operator review required.";paint();return;}
 revision=d.revision;for(const k of flags)field(k).checked=d.settings[k]===true;for(const k of limits){const input=field(k),bounds=d.field_limits?.[k];if(bounds){input.min=String(bounds.min);input.max=String(bounds.max);}else{input.removeAttribute("min");input.removeAttribute("max");}input.value=d.settings[k];}field("numbers").value=d.settings.allowed_numbers.join("\n");field("blocked").value=d.settings.blocked_numbers.join("\n");for(const k of ["incoming_mode","outgoing_mode"])field(k).value=d.settings[k];showContact(d);numberVisibility();loaded=true;controls.hidden=false;paint();window.dispatchEvent(new Event("engage-live-config-updated"));
 }
 async function api(method,payload){const options={credentials:"same-origin",cache:"no-store",redirect:"error",signal:AbortSignal.timeout(20000)};let url="/api/method/abenext_engage.live_phone_api."+method;if(method==="save"){options.method="POST";options.headers={"Content-Type":"application/json","X-Frappe-CSRF-Token":csrf};options.body=JSON.stringify(payload);}else url+="?"+new URLSearchParams(payload);const r=await fetch(url,options);if(!r.ok)throw Error();return (await r.json()).message;}
 agent.addEventListener("change",reset);
+window.addEventListener("engage-live-authorization-refreshed",async()=>{
+ if(busy||!loaded||policyDirty||!agent.value)return;
+ const g=generation,a=agent.value,rev=revision;
+ try{
+   const d=await api("status",{agent:a});
+   if(g!==generation||a!==agent.value||busy||policyDirty||rev!==revision)return;
+   if(!d?.available||d.revision!==rev||d.other_agent){reset();return;}
+   report=d;status.textContent=d.reason;renderChecks(d);paint();
+ }catch(_){
+   if(g===generation&&!policyDirty&&report){report={...report,live_enabled:false,dispatch_available:false};results.textContent="Runtime readiness refresh not confirmed.";paint();}
+ }
+});
 check.addEventListener("click",async()=>{if(check.disabled)return;const g=generation;busy=true;loaded=false;sync();button(check,"working","Checking Live Setup…");status.textContent="Checking local configuration…";try{const d=await api("status",{agent:agent.value});if(g!==generation)return;render(d);if(d?.route&&!d.other_agent){if(id("live-step-2"))id("live-step-2").open=true;}else if(id("live-step-3"))id("live-step-3").open=true;button(check,d?.route?"success":"warning",d?.route?"Saved Route Checked · Recheck":"Route Not Ready · Recheck");}catch(_){if(g===generation){reset();button(check,"error","Check Failed · Recheck");status.textContent="Live configuration check unavailable.";}}finally{busy=false;sync();}});
 save.addEventListener("click",async()=>{if(save.disabled)return;const g=generation;const settings={};for(const k of flags)settings[k]=field(k).checked;for(const k of limits){const input=field(k),n=Number(input.value);if(!input.value.trim()||!Number.isSafeInteger(n)||!input.checkValidity()){input.reportValidity();status.textContent="Enter a valid whole number for "+k.replaceAll("_"," ")+ ".";return;}settings[k]=n;}settings.allowed_numbers=field("numbers").value.split(/\r?\n/).map(x=>x.trim()).filter(Boolean);settings.blocked_numbers=field("blocked").value.split(/\r?\n/).map(x=>x.trim()).filter(Boolean);for(const k of ["incoming_mode","outgoing_mode"])settings[k]=field(k).value;busy=true;sync();button(save,"working","Saving Configuration…");try{const d=await api("save",{agent:agent.value,settings,revision,approved_contact:masterMode?contact.value:"",confirmation:"SAVE_LIVE_CONFIGURATION_DRAFT"});if(g!==generation)return;if(d?.saved===true){render(d);if(id("live-step-3"))id("live-step-3").open=true;button(save,"success","Configuration Draft Saved");}else{loaded=false;status.textContent=d?.reason||"Draft not confirmed. Recheck setup.";button(save,"error","Save Not Confirmed");}}catch(_){if(g===generation){loaded=false;status.textContent="Save not confirmed. Recheck before retrying.";button(save,"error","Save Not Confirmed");}}finally{busy=false;sync();}});
 reset();
