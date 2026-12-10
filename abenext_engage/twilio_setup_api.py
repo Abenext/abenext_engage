@@ -28,7 +28,7 @@ def load(name):
 
 def summary(data):
     return {"configured":True,"account_sid":masked(data["sid"]),"auth_token":"Stored",
-            "calling_number":masked(data["calling_number"]),"live_calls_enabled":False}
+            "calling_number":data["calling_number"],"live_calls_enabled":False}
 
 @frappe.whitelist(methods=["GET"])
 def capability():
@@ -47,6 +47,19 @@ def status(name):
         return {"configured":False,"live_calls_enabled":False}
     except Exception:
         return {"configured":False,"unavailable":True,"reason":"Stored credentials could not be read or decrypted.","live_calls_enabled":False}
+
+@frappe.whitelist(methods=["POST"])
+def reveal_account_sid(name):
+    """Reveal only the account identifier, never its authentication token."""
+    gate()
+    from abenext_engage.gemini_setup import protected_post
+    if not protected_post():
+        frappe.throw("Protected administrator request required",frappe.PermissionError)
+    check_provider(name)
+    try:
+        return {"account_sid":load(name)["sid"]}
+    except Exception:
+        return {"account_sid":None}
 
 @frappe.whitelist(methods=["POST"])
 def configure(name,account_sid,auth_token,calling_number,confirmation=None):

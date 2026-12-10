@@ -13,3 +13,15 @@ class TwilioSetupTests(unittest.TestCase):
         for number in ("123","https://example.invalid","+0012345678"):
             with self.assertRaises(ValueError):
                 validate("AC"+"a"*32,"b"*32,number)
+
+    def test_saved_identifier_display_does_not_reveal_token(self):
+        from pathlib import Path
+        root=Path(__file__).resolve().parents[1]/"abenext_engage"
+        api=(root/"twilio_setup_api.py").read_text()
+        self.assertIn('"calling_number":data["calling_number"]',api)
+        reveal=api.split("def reveal_account_sid(name):",1)[1].split("@frappe.whitelist",1)[0]
+        self.assertIn("gate()",reveal)
+        self.assertIn("protected_post()",reveal)
+        self.assertIn('return {"account_sid":load(name)["sid"]}',reveal)
+        self.assertNotIn('["token"]',reveal)
+        self.assertIn("sidField.placeholder=d.account_sid",(root/"public/twilio_account.js").read_text())

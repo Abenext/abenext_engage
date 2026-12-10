@@ -7,6 +7,8 @@
     verify=id("twilio-verify"),clear=id("twilio-clear");
   let row=null,enabled=false,configured=false,busy=false,generation=0;
   let feedbackTimer;
+  let maskedSid="",revealSequence=0;
+  const sidField=id("twilio-sid");
   function feedback(message,kind="info",reveal=false){
     window.clearTimeout(feedbackTimer);
     result.dataset.kind=kind;
@@ -37,13 +39,23 @@
     status.classList.remove("engage-verified");
     panel.dataset.processState=data.unavailable?"error":"pending";
     summary.textContent=data.unavailable?"Saved status unavailable":configured?"Account SID: "+data.account_sid+" · Auth Token: Stored · Calling Number: "+data.calling_number:"Account SID: Pending · Auth Token: Pending · Calling Number: Pending";
-    id("twilio-sid").placeholder=configured?data.account_sid:"Enter Account SID";
+    maskedSid=configured?data.account_sid:"Enter Account SID";
+    sidField.placeholder=maskedSid;
     id("twilio-token").placeholder=configured?"Stored — enter only to replace":"Enter Auth Token";
     id("twilio-number").placeholder=configured?data.calling_number:"+14155550123";
     status.textContent=data.unavailable?(data.reason||"Credential storage unavailable; review server configuration."):configured?"Credentials stored · Account access unverified":"Credentials not configured";
   }
+  sidField.addEventListener("engage-credential-visibility",async e=>{
+    const seq=++revealSequence,g=generation;
+    sidField.placeholder=maskedSid||"Enter Account SID";
+    if(!e.detail?.visible||!configured||!row||!enabled||!csrf||sidField.value)return;
+    try{
+      const d=await api("reveal_account_sid",{name:row.name},true);
+      if(seq===revealSequence&&g===generation&&sidField.type==="text"&&!sidField.value&&/^AC[0-9a-fA-F]{32}$/.test(d?.account_sid||""))sidField.placeholder=d.account_sid;
+    }catch(_){if(seq===revealSequence&&g===generation)feedback("Saved Account SID could not be displayed. Refresh the workspace.","warning",true);}
+  });
   dialog.addEventListener("engage-provider-open",async e=>{
-    const g=++generation,detail=e.detail||{};row=detail.row||null;enabled=false;configured=false;panel.dataset.processState="pending";
+    const g=++generation,detail=e.detail||{};maskedSid="";revealSequence++;row=detail.row||null;enabled=false;configured=false;panel.dataset.processState="pending";
     if(!detail.preserveInputs)form.reset();
     summary.textContent="";feedback("");
     panel.hidden=!(detail.provider==="Twilio"&&detail.connectionType==="Voice API");
@@ -64,7 +76,7 @@
     finally{if(g===generation)sync();}
   });
   dialog.addEventListener("cancel",e=>{if(busy)e.preventDefault();});
-  dialog.addEventListener("close",()=>{generation++;form.reset();enabled=false;configured=false;panel.hidden=true;row=null;sync();});
+  dialog.addEventListener("close",()=>{generation++;revealSequence++;maskedSid="";sidField.placeholder="Enter Account SID";form.reset();enabled=false;configured=false;panel.hidden=true;row=null;sync();});
   form.addEventListener("change",()=>{panel.dataset.processState="pending";sync();});
   form.addEventListener("input",()=>{panel.dataset.processState="pending";});
   dialog.addEventListener("submit",e=>{if(busy&&e.target.getAttribute("method")==="dialog")e.preventDefault();});
