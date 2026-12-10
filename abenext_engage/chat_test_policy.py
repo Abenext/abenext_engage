@@ -1,6 +1,6 @@
 """Bounded source and same-session memory for explicitly authorized AI tests."""
 import re
-from abenext_engage.e4_policy import validate_knowledge, validate_query
+from abenext_engage.e4_policy import validate_knowledge, validate_query, reviewed_source
 from abenext_engage.e2_policy import text_value
 from abenext_engage.ai_policy import MODELS
 
@@ -23,7 +23,7 @@ def prepare_selected(session_label,language,question,source,history,model):
     if not isinstance(model,str) or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_./:-]{0,119}",model):
         raise ValueError("Unsupported model identifier")
     clean=validate_knowledge({k:source.get(k) for k in ("title","source_type","language","question","content","status")})
-    if clean["status"]!="Ready for Preview" or (language!="English + Urdu" and clean["language"] not in (language,"English + Urdu")):
+    if not reviewed_source(clean,language):
         raise ValueError("Review source or select matching language")
     if len(history)>=MAX_TURNS:
         raise ValueError("Start a new test conversation")
