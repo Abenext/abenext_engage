@@ -268,10 +268,15 @@ def validate_record(kind, values):
         from abenext_engage.live_phone_policy import valid_number
         if not valid_number(result["mobile_number"]):
             raise ValueError("Enter an international mobile number, e.g. +923001234567")
-    if kind == "contacts" and not re.fullmatch(r"(?:TEST-[A-Z0-9-]{1,40}|CONNECT-[a-f0-9]{64})", result["reference"]):
-        raise ValueError("Select an exact Connect customer or use a TEST reference")
-    if kind == "contacts" and result["reference"].startswith("CONNECT-") and result["mobile_number"]:
-        raise ValueError("Connect owns the mobile number; do not store a duplicate")
+    if kind == "contacts":
+        reference = result["reference"]
+        if reference.startswith("CONNECT-"):
+            if not re.fullmatch(r"CONNECT-[a-f0-9]{64}", reference):
+                raise ValueError("Invalid Connect customer reference")
+            if result["mobile_number"]:
+                raise ValueError("Connect owns the mobile number; do not store a duplicate")
+        elif not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._/-]{0,99}", reference):
+            raise ValueError("Reference may contain letters, numbers, dot, underscore, slash or hyphen")
     return result
 
 def automatic_followup_values(row,contact_status,review_status=None,review_outcome=None):
