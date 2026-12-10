@@ -28,8 +28,14 @@
   if(!id("e6-readiness"))return;
   const preview=id("e6-preview-setup");
   let previewReady=false;
+  function health(key,state,label,next){
+    id("e6-"+key+"-card").dataset.state=state;
+    id("e6-"+key+"-state").textContent=label;
+    id("e6-"+key+"-next").textContent=next;
+  }
   async function refresh(){
     if(preview)preview.disabled=true;
+    for(const k of ["runtime","media","authorization","license"])health(k,"checking","Checking…","Checking current server status.");
     id("e6-refresh").disabled=true;id("e6-refresh").setAttribute("aria-busy","true");status.textContent="Checking installed schema and runtime…";id("e6-rows").replaceChildren();
     try{
       const data=await api("readiness");
@@ -50,11 +56,11 @@
       if(preview){preview.textContent=previewReady?"Provider Setup Enabled":"Enable Provider & AI Setup";preview.disabled=previewReady||!csrf||data.installation?.encryption_key_format_valid!==true;}
       const runtime=data.runtime_health||{},media=data.media_health||{},auth=data.authorization||{},license=data.licensing||{};
       status.textContent=passed+" of "+data.schemas.length+" schema checks passed · "+data.route_count+" declared routes · v"+data.version;
-      id("e6-runtime-state").textContent=runtime.ready===true?"Runtime ready · package and dependencies verified":runtime.version_match===false?"Runtime version mismatch":"Runtime not ready";
-      id("e6-media-state").textContent=media.service_reachable&&media.version_match?"Media online · "+media.mode:"Media unavailable or version mismatch";
-      id("e6-authorization-state").textContent=auth.stop_requested?"Stopped":auth.live_enabled?"Authorized · "+auth.mode:"Not authorized";
-      id("e6-license-state").textContent=auth.central_grant_active?"Central grant active":license.credentials_saved?"Credentials saved · grant not confirmed":license.trust_configured?"Enter license credentials in Voice Studio":"Central trust not configured";
-    }catch(_){status.textContent="Checks unavailable. No readiness result verified.";for(const k of ["runtime","media","authorization","license"])id("e6-"+k+"-state").textContent="Not verified";}
+      health("runtime",runtime.ready===true?"ready":"attention",runtime.ready===true?"Ready":runtime.version_match===false?"Version mismatch":"Setup required",runtime.ready===true?"No action required. Packages verified.":"Server administrator: check private runtime and dependencies.");
+      health("media",media.service_reachable&&media.version_match?"ready":"attention",media.service_reachable?(media.version_match?"Connected":"Version mismatch"):"Not connected",media.service_reachable&&media.version_match?"Service reachable. Calling requires separate authorization.":media.service_reachable?"Server administrator: restart the matching media service.":"Server administrator: configure the media service.");
+      health("authorization",auth.stop_requested?"attention":auth.live_enabled?"ready":"locked",auth.stop_requested?"Stopped":auth.live_enabled?"Authorized":"Locked",auth.live_enabled&&!auth.stop_requested?(auth.dispatch_available?"Dispatch available.":"Dispatch not available."):"Review license and call permissions in Voice Studio.");
+      health("license",auth.central_grant_active?"ready":"attention",auth.central_grant_active?"Verified":license.credentials_saved?"Verification pending":license.trust_configured?"Credentials required":"Not configured",auth.central_grant_active?"Central grant active.":license.credentials_saved?"Verify the saved route in Voice Studio.":license.trust_configured?"Enter license credentials in Voice Studio.":"Administrator: configure trusted central server.");
+    }catch(_){status.textContent="Checks unavailable. No readiness result verified.";for(const k of ["runtime","media","authorization","license"])health(k,"unknown","Not verified","Refresh checks before continuing.");}
     finally{id("e6-refresh").disabled=false;id("e6-refresh").removeAttribute("aria-busy");}
   }
   preview?.addEventListener("click",async()=>{
