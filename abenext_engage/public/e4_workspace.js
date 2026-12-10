@@ -60,14 +60,19 @@
     id("e4-import").addEventListener("change",async()=>{
       const file=id("e4-import").files[0],message=id("e4-import-status");
       if(!file||selected||busy||fields.source_type.value==="FAQ")return;
-      if(!/\.txt$/i.test(file.name)||file.size>48000){message.textContent="Select a UTF-8 TXT file up to 48 KB.";return;}
+      if(!/\.(txt|pdf|docx|xlsx)$/i.test(file.name)||file.size>2097152){message.textContent="Select TXT, PDF, DOCX or XLSX up to 2 MiB.";return;}
+      const kind=fields.source_type.value;
+      busy=true;sync();message.textContent="Extracting document text…";
       try{
-        const value=new TextDecoder("utf-8",{fatal:true}).decode(await file.arrayBuffer()).trim();
-        if(!value||value.length>12000||/[<>\u0000]/.test(value))throw Error("Invalid text");
-        if(!dialog.open||selected||busy||fields.source_type.value==="FAQ")return;
-        fields.content.value=value;fields.status.value="Draft";message.textContent="Text loaded locally. Review before saving the draft.";
-      }catch(_){message.textContent="File is not accepted plain text. Review or split it.";}
-      finally{id("e4-import").value="";}
+        const bytes=new Uint8Array(await file.arrayBuffer());
+        let binary="";for(let i=0;i<bytes.length;i+=8192)binary+=String.fromCharCode(...bytes.subarray(i,i+8192));
+        const response=await fetch("/api/method/abenext_engage.document_import.preview_extract",{method:"POST",credentials:"same-origin",cache:"no-store",redirect:"error",headers:{"Content-Type":"application/json","X-Frappe-CSRF-Token":csrf},body:JSON.stringify({filename:file.name,encoded:btoa(binary),confirmation:"EXTRACT_KNOWLEDGE_DRAFT"}),signal:AbortSignal.timeout(20000)});
+        const result=(await response.json()).message;
+        if(!response.ok||result?.extracted!==true)throw Error(result?.reason||"Extraction not confirmed.");
+        if(!dialog.open||selected||fields.source_type.value!==kind)return;
+        fields.content.value=result.content;fields.status.value="Draft";message.textContent="Text extracted. Review and save the draft; nothing sent to AI.";
+      }catch(error){message.textContent="Document extraction not confirmed. Check file size, text and runtime.";}
+      finally{busy=false;sync();id("e4-import").value="";}
     });
     id("e4-new").addEventListener("click",()=>open());
     id("e4-search").addEventListener("input",render);id("e4-type-filter").addEventListener("change",render);
