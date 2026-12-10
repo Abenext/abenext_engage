@@ -253,6 +253,18 @@ class DashboardTests(unittest.TestCase):
             self.assertNotIn('id="agent-form"', html)
             self.assertEqual(html.count('aria-current="page"'), 1)
 
+    def test_outgoing_and_callback_share_contact_master(self):
+        html=self.render("engage_studio")
+        self.assertIn('placeholder="Select a contact" maxlength="16" readonly',html)
+        js=(ROOT/"abenext_engage/public/live_operator.js").read_text()
+        self.assertIn("await loadContacts()",js)
+        self.assertIn("contact_id:chosen.contact_id",js)
+        api=(ROOT/"abenext_engage/live_operator_api.py").read_text()
+        self.assertIn('get_list("ABX Engage Contact"',api)
+        self.assertEqual(api.count("selected_contact_number(contact_id)!=number"),2)
+        callback=(ROOT/"abenext_engage/execution_api.py").read_text()
+        self.assertIn('get_value("ABX Engage Contact",row.contact',callback)
+
     def test_live_contact_master_picker(self):
         html=self.render("engage_studio")
         self.assertIn('id="live-phone-contact"',html)
