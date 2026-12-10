@@ -17,18 +17,18 @@ async function api(method,payload){
 function choose(){
  const a=selected();if(a)language.value=a.language;
  ready=!!a||(!agent.value&&isolatedReady);newSession();consent.checked=false;
- id("ai-chat-capability").textContent=a?a.agent_name+" · "+a.ai_provider+" · Site-authorized fictional text preview":isolatedReady?"One isolated AI request armed":"Operator authorization or key required";sync();
+ id("ai-chat-capability").textContent=a?a.agent_name+" · "+a.ai_provider+" · Site-authorized AI response":isolatedReady?"One isolated AI request armed":"Operator authorization or key required";sync();
 }
 api("capability").then(data=>{
  if(!data.enabled){id("ai-chat-capability").textContent="AI generation locked on this site";return;}
  isolatedReady=data.ready===true;availableAgents=Array.isArray(data.agents)?data.agents:[];
  agent.replaceChildren();
- if(data.isolated)agent.add(new Option("Isolated operator test",""));
+ if(data.isolated)agent.add(new Option("Authorized AI connection",""));
  availableAgents.forEach(a=>agent.add(new Option(a.agent_name+" — "+a.ai_provider,a.name)));
  if(!agent.options.length)return;
  const source=id("ai-chat-source");source.add(new Option("Select reviewed source",""));data.sources.forEach(r=>source.add(new Option(r.title+" — "+r.language,r.name)));
  form.hidden=false;choose();
- if(!data.sources.length){ready=false;id("ai-chat-capability").textContent="Review a knowledge source before testing.";}
+ if(!data.sources.length){ready=false;id("ai-chat-capability").textContent="Review a knowledge source before continuing.";}
 }).catch(()=>{id("ai-chat-capability").textContent="AI capability unavailable.";}).finally(sync);
 agent.addEventListener("change",choose);
 id("ai-chat-new").addEventListener("click",()=>{if(!busy){newSession();consent.checked=false;sync();}});
