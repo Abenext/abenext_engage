@@ -51,6 +51,22 @@ class TestingRelease(unittest.TestCase):
             p.write_text("changed content")
             self.assertNotEqual(first,asset_revision(temp))
 
+    def test_voice_studio_simplified_workflow(self):
+        from pathlib import Path
+        root=Path(__file__).resolve().parents[1]/"abenext_engage"
+        template=(root/"templates/engage/workspace.html").read_text()
+        for control in ("studio-common-test","studio-gui-check","studio-speech-lab","live-step-1","live-step-3"):
+            self.assertIn('id="'+control+'" data-studio-technical hidden',template)
+        for control in ("studio-agent","studio-local-mic","studio-turn","live-step-2","live-step-4"):
+            self.assertIn('id="'+control+'"',template)
+        self.assertIn('/engage_studio?diagnostics=1#live-license-panel',template)
+        gui=(root/"public/gui_check.js").read_text()
+        self.assertIn('DOMContentLoaded",runChecks',gui)
+        self.assertIn('!interacted',gui)
+        phone=(root/"public/live_phone.js").read_text()
+        self.assertIn('if(agent.value&&!busy)check.click()',phone)
+        self.assertIn('confirmation:"SAVE_LIVE_CONFIGURATION_DRAFT"',phone)
+
     def test_inventory(self):
         rows=milestones()
         self.assertEqual([r["number"] for r in rows],list(range(1,13)))
