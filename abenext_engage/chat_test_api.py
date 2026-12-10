@@ -124,7 +124,7 @@ def ask(session_label,language,question,source_id,confirmation=None):
     return {"verified":True,"exchange":row(doc,CF+EXTRA),"grounding_verified":False}
 
 
-SELECTED_PROVIDERS=("OpenAI","Anthropic Claude","Ollama","Custom AI Provider")
+SELECTED_PROVIDERS=("Google Gemini","OpenAI","Anthropic Claude","Ollama","Custom AI Provider")
 
 def site_chat_enabled():
     from abenext_engage.common_voice_api import site_enabled
@@ -139,6 +139,12 @@ def selected_profile(agent):
     provider=settings["ai_provider"]
     if provider not in SELECTED_PROVIDERS:
         raise ValueError("Selected provider text adapter unavailable")
+    if provider=="Google Gemini":
+        from abenext_engage.gemini_setup import gate as gemini_gate,load as gemini_key
+        from abenext_engage.gemini_review_policy import review_model,MODELS
+        gemini_gate()
+        model=review_model(frappe.conf.get("abenext_engage_gemini_review_model") or MODELS[0])
+        return doc,{"provider":provider,"model":model,"key":gemini_key()}
     profile_gate()
     profile=load(provider)
     return doc,profile_payload(provider,profile,frappe.conf.get("abenext_engage_local_ai_gateways") or {})
