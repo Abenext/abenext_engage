@@ -16,5 +16,14 @@ class InstallWiringTests(unittest.TestCase):
         self.assertIn('test_common_voice_playback.js',source)
         self.assertIn('test_engage_status.js',source)
 
+    def test_staged_media_is_optional_and_locked(self):
+        source=(ROOT/"release/install.py").read_text()
+        self.assertIn("--stage-media-port",source)
+        self.assertIn("--smoke-locked",source)
+        self.assertIn("media-supervisor.conf",source)
+        plan=(ROOT/"release/live_service_plan.py").read_text()
+        self.assertIn("p=plan(bench,site,listen)",plan)
+        self.assertIn("proc.terminate()",plan)
+
     def test_no_web_key_bootstrap(self):
         self.assertNotIn("@frappe.whitelist",(ROOT/"abenext_engage/install_setup.py").read_text())
