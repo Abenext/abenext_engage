@@ -14,6 +14,13 @@ class E6Tests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 validate_settings({**DEFAULTS,**change})
 
+    def test_company_profile(self):
+        values={**DEFAULTS,"company_name":"Example Co","company_website":"https://example.com","company_country":"Pakistan","support_email":"help@example.com"}
+        self.assertEqual(validate_settings(values),values)
+        for change in ({"company_website":"file:///etc/passwd"},{"company_website":"https://user:pass@example.com"},{"support_email":"invalid"}):
+            with self.assertRaises(ValueError):
+                validate_settings({**values,**change})
+
     def test_schema_inventory_and_permissions(self):
         schemas=[json.loads(p.read_text()) for p in (ROOT/"abx_engage"/"doctype").glob("*/*.json")]
         self.assertEqual(set(DOCTYPES),{s["name"] for s in schemas})
