@@ -25,7 +25,7 @@
       "fieldname": "source_type",
       "label": "Source Type",
       "fieldtype": "Select",
-      "options": "FAQ\nDocument Text",
+      "options": "FAQ\nDocument Text\nCompany Profile\nProducts & Services\nSoftware Documentation\nWebsite Reference\nBusiness Policies\nTechnical Support",
       "reqd": 1,
       "in_list_view": 1
     },
