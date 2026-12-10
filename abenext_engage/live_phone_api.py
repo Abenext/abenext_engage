@@ -76,7 +76,7 @@ def report(agent):
     state["checks"]["locked_media_service_reachable"]=health["service_reachable"]
     state["checks"]["media_service_version_matches"]=health["version_match"]
     state["media_health"]=health
-    state["activation"]={"available":False,"reason":"Central licensing v1 does not define Engage entitlement. Signed grant issuer, route acceptance and owner approval required."}
+    state["activation"]={"available":False,"reason":"Current signed grant, exact route approval and production runtime required."}
     from abenext_engage.live_operator_api import stopped,runtime_state
     runtime=runtime_state()
     active=match and health.get("live_enabled") is True and runtime.get("live_enabled") is True and runtime.get("agent")==agent and runtime.get("revision")==(saved["revision"] if saved else None)
