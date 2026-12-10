@@ -193,7 +193,8 @@ def save_record(kind, values, name=None, expected_modified=None):
                 values["call_review"]=frappe.db.get_value(spec["doctype"],name,"call_review") or ""
         clean = validate_record(kind, values)
         if kind=="contacts" and clean["reference"].startswith("CONNECT-"):
-            master=connect_customer(clean["reference"])
+            # Lock the exact Connect identity until the contact transaction finishes.
+            master=connect_customer(clean["reference"],for_update=True)
             if name and frappe.db.get_value(spec["doctype"],name,"reference") not in (clean["reference"],):
                 raise ValueError("Create a new linked contact instead of changing contact identity")
             if frappe.db.exists(spec["doctype"],{"reference":clean["reference"],"name":["!=",name or ""]}):
