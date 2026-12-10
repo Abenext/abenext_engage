@@ -69,6 +69,7 @@ def status(agent):
                               "max_seconds":route["settings"]["max_seconds"],"recording":route["settings"]["recording"],
                               "transcript":route["settings"]["transcript"],"summary":route["settings"]["automatic_summary"],
                               "retention_days":route["settings"]["retention_days"],
+                              "public_search":route.get("public_search") is True,
                               "consent_tts_voice":route["consent_tts_voice"]})
     except Exception:pass
     return result
