@@ -10,6 +10,7 @@ def main():
     p=argparse.ArgumentParser()
     p.add_argument("--sites",required=True,type=Path)
     p.add_argument("--site",required=True)
+    p.add_argument("--local-standby",action="store_true")
     a=p.parse_args()
     if sys.stdout.isatty():raise RuntimeError("Internal pipe required")
     from abenext_engage.live_runtime_policy import site_name
@@ -23,6 +24,9 @@ def main():
         try:
             frappe.connect()
             frappe.set_user("Administrator")
+            if a.local_standby:
+                from abenext_engage.live_renewal import enabled
+                if not enabled():raise PermissionError("Explicit local standby opt-in required")
             from abenext_engage.live_route_source import authorized
             result=authorized()
         finally:frappe.destroy()
