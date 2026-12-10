@@ -144,7 +144,8 @@ def authorized():
     site,route,acceptance=snapshot()
     approved=frappe.conf.get("abenext_engage_live_owner_acceptance")
     if mode==local.MODE:
-        until=frappe.conf.get("abenext_engage_live_local_until")
+        from abenext_engage.live_renewal import effective_until
+        until=effective_until(acceptance)
         consent_flag=("abenext_engage_live_local_urdu_consent_confirmed" if route.get("consent_audio") else "abenext_engage_live_local_english_consent_confirmed")
         if not flag(consent_flag):
             raise PermissionError("Owner must approve the consent audio and confirm recipient understanding")
@@ -153,7 +154,7 @@ def authorized():
                 or not flag("abenext_engage_live_runtime_enabled")
                 or local.authority(frappe.conf.get("abenext_engage_live_authority"))!=mode
                 or frappe.conf.get("abenext_engage_live_owner_acceptance")!=approved
-                or frappe.conf.get("abenext_engage_live_local_until")!=until
+                or effective_until(acceptance)!=until
                 or not flag(consent_flag)):
             raise PermissionError("Local approval or route changed")
         return {"route":{**route,"authorized":True,"authorization_mode":mode},"expires":expiry}
