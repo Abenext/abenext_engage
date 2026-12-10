@@ -95,7 +95,44 @@ function alignRecordActions(){
    if(oldParent?.classList.contains("studio-buttons")&&!oldParent.children.length)oldParent.hidden=true;
  }
 }
+// One local-only visibility control for every credential input in the workspace.
+// Never fetch saved credentials, copy values into markup, or change validation.
+function bindCredentialVisibility(){
+ const controls=[];
+ for(const field of document.querySelectorAll('input[type="password"]')){
+   if(field.dataset.engageVisibility)continue;
+   const wrap=make("span","engage-secret-field"),button=make("button","engage-secret-toggle");
+   button.type="button";
+   const label=field.labels?.[0]?.textContent.trim()||"credential";
+   field.before(wrap);wrap.append(field,button);
+   field.dataset.engageVisibility="1";
+   if(field.id)button.setAttribute("aria-controls",field.id);
+   function render(show){
+     field.type=show?"text":"password";
+     button.setAttribute("aria-pressed",String(show));
+     button.setAttribute("aria-label",(show?"Hide ":"Show ")+label);
+     button.title=(show?"Hide ":"Show ")+label;
+     button.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/>'+(show?'<path d="m3 3 18 18"/>':'')+'</svg>';
+   }
+   function hide(){if(field.type!=="password")render(false);}
+   function sync(){
+     const disabled=field.matches(":disabled");
+     if(disabled||!field.value)hide();
+     if(button.disabled!==disabled)button.disabled=disabled;
+   }
+   render(false);sync();
+   button.addEventListener("click",()=>{if(!field.matches(":disabled"))render(field.type==="password");});
+   field.addEventListener("input",()=>{if(!field.value)hide();});
+   wrap.addEventListener("focusout",e=>{if(!wrap.contains(e.relatedTarget))hide();});
+   field.form?.addEventListener("submit",hide,true);
+   field.form?.addEventListener("reset",hide,true);
+   new MutationObserver(sync).observe(field,{attributes:true,attributeFilter:["disabled"]});
+   controls.push(hide);
+ }
+ document.addEventListener("visibilitychange",()=>{if(document.hidden)controls.forEach(hide=>hide());});
+}
 function init(){
+ bindCredentialVisibility();
  alignRecordActions();
  for(const root of document.querySelectorAll(".engage-process"))bindAccordion(root);
  group("Voice testing & preview",[["studio-local-mic","Check microphone and speaker locally."],["studio-common-test","Verify saved agent voice playback."],["studio-turn","Test a consent-based AI conversation."],["studio-gui-check","Check local installation and browser controls."],["studio-speech-lab","Review speech and audio testing tools."]]);

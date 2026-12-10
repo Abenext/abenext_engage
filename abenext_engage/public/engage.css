@@ -491,3 +491,12 @@ body.engage-workspace .engage-local-list-tools>button{min-height:34px;white-spac
 #e6-readiness .e6-health-next{margin-top:auto;padding-top:11px;border-top:1px solid #edf0f5;font-size:12px;line-height:1.5;color:#34435a;overflow-wrap:anywhere}
 @media(max-width:1180px){#e6-readiness .e6-readiness-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:640px){#e6-readiness .e6-readiness-grid{grid-template-columns:minmax(0,1fr)}}
+
+/* Shared local credential visibility; preserve the input's existing dimensions and state. */
+.engage-workspace .engage-secret-field{position:relative;display:block;width:100%;min-width:0}
+.engage-workspace .engage-secret-field>input:not([type=checkbox]):not([type=radio]){box-sizing:border-box;width:100%;padding-right:45px!important}
+.engage-workspace .engage-secret-toggle{position:absolute;z-index:1;right:4px;top:50%;transform:translateY(-50%);display:grid;place-items:center;width:34px;height:32px;padding:0;border:0;border-radius:6px;background:transparent;color:#64748b;cursor:pointer}
+.engage-workspace .engage-secret-toggle svg{width:19px;height:19px;pointer-events:none}
+.engage-workspace .engage-secret-toggle:hover:not(:disabled),.engage-workspace .engage-secret-toggle[aria-pressed=true]{background:#fce8f0;color:#c9094b}
+.engage-workspace .engage-secret-toggle:focus-visible{outline:2px solid #c9094b;outline-offset:1px}
+.engage-workspace .engage-secret-toggle:disabled{opacity:.4;cursor:not-allowed}
