@@ -143,6 +143,22 @@ def live_setup(route):
             "اگر معلومات دستیاب نہ ہوں تو صاف بتائیں اور درست معلومات حاصل کرنے کا طریقہ سمجھائیں۔ "
             "ابتدا میں بتائیں کہ آپ اے آئی معاون ہیں۔ صارف کال ختم کرنا چاہے تو اسے صفر دبانے یا فون بند کرنے کا کہیں۔ "
             "یہ زبان اور حفاظتی ہدایات محفوظ کردہ کسٹم ہدایات پر مقدم ہیں۔")
+    if route.get("public_search") is True:
+        # Deliberately separate public-question calls from private site context.
+        if (route["model"] not in ("gemini-3.8-live","gemini-3.1-flash-live-preview")
+                or route.get("knowledge_context") is not None or route.get("session_resumption")
+                or route.get("commitment_drafts") or route.get("consent_audio")
+                or route["instructions"] or route["greeting"]
+                or any(route["settings"][k] for k in ("recording","transcript","automatic_summary"))):
+            raise ValueError("Public-search calls require a separate public-only route")
+        config["setup"]["tools"]=[{"googleSearch":{}}]
+        config["setup"]["systemInstruction"]["parts"][0]["text"]=(
+            "You are an AI assistant for public questions only. Use "+route["language"]+
+            ". Identify yourself as AI, listen, and answer concisely. Use Google Search for current public facts. "
+            "Do not search for personal information, phone numbers, secrets, private customer or company records. "
+            "Ask the caller not to share private information. Do not include private details in search queries. "
+            "Do not claim that an answer was verified if grounding is unavailable. Never take external actions. "
+            "Stop speaking when interrupted. Respect requests to end the call.")
     if route.get("knowledge_context") is not None:
         from abenext_engage.e4_policy import LIVE_CONTEXT_BYTES
         import hashlib
