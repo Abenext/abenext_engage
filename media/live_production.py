@@ -160,11 +160,20 @@ def broker(private,site):
                 await proc.wait()
     return read
 
-async def serve(private,site,port):
+async def serve(private,site,port,*,standby=False):
     import uvicorn
-    runtime=Production(private,site,broker(private,site))
-    # An unapproved deployment never starts an active server or socket.
-    await runtime.current()
+    source=broker(private,site)
+    if standby:
+        if site!="abenext.com":raise PermissionError("Standby is restricted to the owner site")
+        async def local_source():
+            result=await source()
+            if result["route"].get("authorization_mode")!="local-owner":raise PermissionError("Standalone authorization required")
+            return result
+        runtime=Production(private,site,local_source)
+    else:
+        runtime=Production(private,site,source)
+        # Default production startup still requires current authorization.
+        await runtime.current()
     path=directory(private,True)/"control.sock"
     if os.path.lexists(path):raise RuntimeError("Existing control socket requires reviewed cleanup")
     old=os.umask(0o077)
