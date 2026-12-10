@@ -26,7 +26,10 @@
     });return;
   }
   if(!id("e6-readiness"))return;
+  const preview=id("e6-preview-setup");
+  let previewReady=false;
   async function refresh(){
+    if(preview)preview.disabled=true;
     id("e6-refresh").disabled=true;id("e6-refresh").setAttribute("aria-busy","true");status.textContent="Checking installed schema and runtime…";id("e6-rows").replaceChildren();
     try{
       const data=await api("readiness");
@@ -43,6 +46,8 @@
       (data.phase_checks||[]).forEach(item=>{const tr=document.createElement("tr");[item.title,item.developed,item.remaining].forEach(value=>{const td=document.createElement("td");td.textContent=value;tr.append(td);});phaseRows.append(tr);});
       const matrix=id("e6-milestone-rows");matrix.replaceChildren();
       (data.milestones||[]).forEach(item=>{const tr=document.createElement("tr"),name=document.createElement("td"),test=document.createElement("td"),gate=document.createElement("td"),link=document.createElement("a");name.textContent=item.number+". "+item.title;link.href="/"+item.route;link.className="manual-link";link.textContent=item.test;test.append(link);gate.textContent=item.remaining;tr.append(name,test,gate);matrix.append(tr);});
+      previewReady=data.preview_configured===true;
+      if(preview){preview.textContent=previewReady?"Provider Setup Enabled":"Enable Provider & AI Setup";preview.disabled=previewReady||!csrf||data.installation?.encryption_key_format_valid!==true;}
       const runtime=data.runtime_health||{},media=data.media_health||{},auth=data.authorization||{},license=data.licensing||{};
       status.textContent=passed+" of "+data.schemas.length+" schema checks passed · "+data.route_count+" declared routes · v"+data.version;
       id("e6-runtime-state").textContent=runtime.ready===true?"Runtime ready · package and dependencies verified":runtime.version_match===false?"Runtime version mismatch":"Runtime not ready";
@@ -52,5 +57,15 @@
     }catch(_){status.textContent="Checks unavailable. No readiness result verified.";for(const k of ["runtime","media","authorization","license"])id("e6-"+k+"-state").textContent="Not verified";}
     finally{id("e6-refresh").disabled=false;id("e6-refresh").removeAttribute("aria-busy");}
   }
+  preview?.addEventListener("click",async()=>{
+    if(preview.disabled||previewReady||!csrf)return;
+    if(!await window.EngageNotice.confirm("Enable encrypted provider settings and consent-based AI previews? This does not start calls or activate a license."))return;
+    preview.disabled=true;status.textContent="Saving setup permissions…";
+    try{
+      const result=await api("configure_preview",{confirmation:"AUTHORIZED_ENGAGE_CLIENT_PREVIEW"});
+      if(result?.preview_configured!==true)throw Error("Setup not confirmed");
+      await refresh();
+    }catch(_){status.textContent="Setup not confirmed. Refresh before retrying.";}
+  });
   id("e6-refresh").addEventListener("click",refresh);refresh();
 })();
