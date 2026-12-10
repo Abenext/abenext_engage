@@ -87,10 +87,12 @@ def verify(agent,confirmation=None):
         from abenext_engage.live_runtime_api import local_health
         from abenext_engage.live_artifact_crypto import load_key
         with attempt_lock(private_dir()):
-            site,digest,settings=binding(agent)
+            from abenext_engage.live_route_source import snapshot
+            site,route,acceptance=snapshot()
+            if route["agent"]!=agent:raise ValueError("Saved route changed")
             central,public=config()
-            grant=fetch_grant(central,public,load_auth(),site,digest,settings)
-            if binding(agent)!=(site,digest,settings):raise ValueError("Route changed")
+            grant=fetch_grant(central,public,load_auth(),site,route["digest"],route["settings"])
+            if snapshot()!=(site,route,acceptance):raise ValueError("Route changed")
             health=local_health()
             load_key(private_dir())
             checks={"signed_grant":True,"route_matches":True,"limits_match":True,
