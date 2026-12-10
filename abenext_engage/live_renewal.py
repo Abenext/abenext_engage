@@ -3,7 +3,7 @@ import datetime as dt
 import hmac
 import json
 import frappe
-from abenext_engage.live_local_authority import MODE,SITE,authorize,scope
+from abenext_engage.live_local_authority import MODE,SITE,authorize,scope,expiry,renewal_until
 from abenext_engage.provider_credentials import private_dir,read_cipher,store_cipher
 from abenext_engage.live_admission import stopped
 
@@ -13,14 +13,6 @@ FLAG="abenext_engage_live_ui_renewal"
 def enabled():
     value=frappe.conf.get(FLAG)
     return str(frappe.local.site)==SITE and frappe.conf.get("abenext_engage_live_authority")==MODE and type(value) is int and value==1
-
-def expiry(value):
-    if not isinstance(value,str) or len(value)>40:
-        raise ValueError("Invalid authorization expiry")
-    end=dt.datetime.fromisoformat(value)
-    if end.tzinfo is None or end.utcoffset()!=dt.timedelta(0):
-        raise ValueError("UTC expiry required")
-    return end
 
 def effective_until(acceptance=None):
     """The opt-in renewal file supersedes the legacy expiry, never silently falls back on corruption."""
@@ -37,13 +29,6 @@ def effective_until(acceptance=None):
         raise PermissionError("Renewal does not match the accepted route")
     expiry(data["until"])
     return data["until"]
-
-def renewal_until(old,now):
-    if now.tzinfo is None or now.utcoffset()!=dt.timedelta(0):
-        raise ValueError("UTC clock required")
-    if old and expiry(old)>now:
-        raise PermissionError("Current authorization is still active")
-    return (now+dt.timedelta(minutes=MINUTES)).isoformat()
 
 def review(agent):
     from abenext_engage.live_route_source import snapshot,flag
