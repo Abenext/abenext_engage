@@ -254,6 +254,15 @@ class DashboardTests(unittest.TestCase):
             self.assertNotIn('id="agent-form"', html)
             self.assertEqual(html.count('aria-current="page"'), 1)
 
+    def test_central_route_approval_controls(self):
+        html=self.render("engage_studio")
+        for control in ("live-license-approve","live-license-consent","live-license-charge"):
+            self.assertIn('id="'+control+'" disabled',html)
+        api=(ROOT/"abenext_engage/engage_license_api.py").read_text()
+        self.assertIn("APPROVE_SIGNED_CENTRAL_ROUTE",api)
+        self.assertIn("if route[\"agent\"]!=agent or route[\"digest\"]!=route_digest:",api)
+        self.assertIn("grant=fetch_grant",api)
+
     def test_outgoing_and_callback_share_contact_master(self):
         html=self.render("engage_studio")
         self.assertIn('placeholder="Select a contact" maxlength="16" readonly',html)
