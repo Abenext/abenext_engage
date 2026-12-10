@@ -48,11 +48,12 @@ def contact_candidates():
     if not local_contact_mode() or not frappe.db.exists("DocType","ABX Engage Contact"):
         return []
     rows=frappe.get_all("ABX Engage Contact",filters={"status":"Active"},
-        fields=["name","contact_name","mobile_number","status"],order_by="modified desc, name asc",limit_page_length=100)
+        fields=["name","contact_name","mobile_number","status","reference"],order_by="modified desc, name asc",limit_page_length=100)
     result=[]
     for row in rows:
         try:
-            number=master_contact_number(row)
+            from abenext_engage.e2_api import resolved_contact
+            number=master_contact_number(resolved_contact(row))
             result.append({"name":row.name,"label":row.contact_name,"number":number})
         except ValueError:pass
     return result
@@ -147,8 +148,9 @@ def save(agent,settings,revision="",confirmation=None,approved_contact=None):
                 if approved_contact:
                     from abenext_engage.agent_policy import valid_id
                     if not valid_id(approved_contact):raise ValueError("Invalid master contact")
-                    row=frappe.db.get_value("ABX Engage Contact",approved_contact,["status","mobile_number"],as_dict=True)
-                    if values["allowed_numbers"]!=[master_contact_number(row)]:
+                    row=frappe.db.get_value("ABX Engage Contact",approved_contact,["status","mobile_number","reference"],as_dict=True)
+                    from abenext_engage.e2_api import resolved_contact
+                    if values["allowed_numbers"]!=[master_contact_number(resolved_contact(row))]:
                         raise ValueError("Contact mobile changed; reload and select again")
                 elif values["allowed_numbers"]!=old_numbers:
                     raise ValueError("Select the approved destination from Contacts")
