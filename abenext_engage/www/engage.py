@@ -12,6 +12,8 @@ def get_context(context):
         raise frappe.Redirect
     if frappe.session.user != "Administrator":
         frappe.throw("Engage development preview is restricted to Administrator", frappe.PermissionError)
+    from abenext_engage import __version__
+    context.engage_version = __version__
     context.no_cache = 1
     context.voice_catalog = CATALOG
     context.engage_csrf_token = frappe.sessions.get_csrf_token()
