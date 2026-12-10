@@ -15,6 +15,7 @@ class DashboardTests(unittest.TestCase):
 
     def test_client_setup_runtime_and_license_status(self):
         html=self.render("engage_onboarding")
+        self.assertIn('id="e6-preview-setup"',html)
         for control in ("runtime","media","authorization","license"):
             self.assertEqual(html.count('id="e6-'+control+'-state"'),1)
         for route in ("engage_ai_settings","engage_studio","engage_licensing"):
