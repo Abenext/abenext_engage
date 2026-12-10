@@ -101,6 +101,8 @@ class MediaTests(unittest.TestCase):
             for expected in ("Listen to the full question","Answer the actual question directly",
                              "recommend practical next steps","relevant alternatives and tradeoffs",
                              "Use relevant details already shared in this call",
+                             "Greet exactly once", "stop speaking and wait for the caller",
+                             "If interrupted, yield immediately", "general knowledge of companies, software",
                              "no external tools or live data access","Never invent company facts",
                              route["greeting"],route["instructions"]):
                 self.assertIn(expected,prompt)
