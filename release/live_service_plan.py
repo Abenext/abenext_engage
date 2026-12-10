@@ -6,6 +6,10 @@ import pwd
 import re
 import shlex
 import sys
+import socket
+import subprocess
+import time
+import urllib.request
 from pathlib import Path
 
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
@@ -48,13 +52,45 @@ def plan(bench,site,listen,*,central_standby=False):
     return {"program":name,"command":args,"supervisor":supervisor,"nginx_locations":"\n\n".join(blocks),
             "live_enabled":False,"configuration_changed":False}
 
+def smoke_locked(bench,site,listen):
+    """Start only a transient locked listener. No carrier or AI request."""
+    p=plan(bench,site,listen)
+    with socket.socket() as sock:
+        sock.bind(("127.0.0.1",listen))
+    proc=subprocess.Popen(p["command"],cwd=bench,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
+    try:
+        opener=urllib.request.build_opener(urllib.request.ProxyHandler({}))
+        deadline=time.monotonic()+15
+        while time.monotonic()<deadline:
+            if proc.poll() is not None:raise RuntimeError("Locked media startup failed")
+            try:
+                with opener.open("http://127.0.0.1:"+str(listen)+"/engage-live/health",timeout=1) as r:
+                    if r.status==200:break
+            except OSError:time.sleep(.2)
+        else:raise RuntimeError("Locked media health not reached")
+        script=Path(bench)/"apps/abenext_engage/media/verify_locked_service.py"
+        subprocess.run([p["command"][0],str(script),"--site",site,"--port",str(listen)],check=True,timeout=30)
+        return {"locked_service_verified":True,"external_calls":0}
+    finally:
+        if proc.poll() is None:
+            proc.terminate()
+            try:proc.wait(timeout=10)
+            except subprocess.TimeoutExpired:
+                proc.kill();proc.wait()
+
+
 def main():
     p=argparse.ArgumentParser()
     p.add_argument("--bench",required=True);p.add_argument("--site",required=True)
     p.add_argument("--port",type=int,required=True)
     p.add_argument("--format",choices=["json","supervisor","nginx","command"],default="json")
     p.add_argument("--central-standby",action="store_true")
-    a=p.parse_args();result=plan(a.bench,a.site,a.port,central_standby=a.central_standby)
+    p.add_argument("--smoke-locked",action="store_true")
+    a=p.parse_args()
+    if a.smoke_locked:
+        if a.central_standby: p.error("Smoke test only supports locked service")
+        print(json.dumps(smoke_locked(a.bench,a.site,a.port)));return
+    result=plan(a.bench,a.site,a.port,central_standby=a.central_standby)
     print(json.dumps(result,indent=2) if a.format=="json" else
           shlex.join(result["command"]) if a.format=="command" else
           result["nginx_locations" if a.format=="nginx" else "supervisor"])
