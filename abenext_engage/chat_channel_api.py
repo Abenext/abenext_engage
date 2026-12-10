@@ -341,3 +341,49 @@ def queue_rehearsal(channel,expected_revision,event_id,confirmation=None):
                 return {"saved":True,"duplicate":duplicate,"state":entry["state"],"match_status":entry["match_status"],"counts":inbox_status(private),"external_dispatches":0,"live_enabled":False}
     except Exception:
         return {"saved":False,"reason":"Fictional inbox result unconfirmed. Check event ID, saved configuration, source revision or inbox limit; do not reset replay records."}
+
+
+def staging_whatsapp_reply(confirmation=None,approval_digest=None):
+    """CLI only, isolated approved test recipient; not public webhook ingress."""
+    gate()
+    if (getattr(frappe.local,"request",None) or "whatsapp" not in test_send_channels()
+            or confirmation not in ("REVIEW_SIGNED_WHATSAPP_REPLY","SEND_SIGNED_WHATSAPP_REPLY")):
+        raise PermissionError("Explicit isolated WhatsApp staging authorization required")
+    import base64
+    import os
+    import stat
+    from abenext_engage.channel_send import whatsapp_reply_plan,send_once
+    from abenext_engage.channel_verify import verify
+    from abenext_engage.channel_budget import reserve
+    private=private_dir()
+    with attempt_lock(private):
+        data,revision=load("whatsapp")
+        agent,source=links(data)
+        fd=os.open(private/"engage-whatsapp-inbound.json",os.O_RDONLY|os.O_NOFOLLOW|os.O_NONBLOCK)
+        with os.fdopen(fd,"rb") as stream:
+            info=os.fstat(stream.fileno())
+            if not stat.S_ISREG(info.st_mode) or info.st_uid!=os.getuid() or info.st_mode&0o077 or not 0<info.st_size<=90000:
+                raise ValueError("Protected staging callback file required")
+            envelope=json.loads(stream.read(90001))
+        if not isinstance(envelope,dict) or set(envelope)!={"raw_b64","signature"}:
+            raise ValueError("Exact signed callback envelope required")
+        raw=base64.b64decode(envelope["raw_b64"],validate=True)
+        approved=frappe.conf.get("abenext_engage_channel_test_recipients")
+        plan=whatsapp_reply_plan(data,raw,envelope["signature"],source,agent.language,approved)
+        payload=json.dumps([revision,str(source.modified),str(agent.agent_name),plan],sort_keys=True,separators=(",",":")).encode()
+        digest=hashlib.sha256(payload).hexdigest()
+        if confirmation=="REVIEW_SIGNED_WHATSAPP_REPLY":
+            return {"review_required":True,"approval_digest":digest,"recipient":plan["recipient"],
+                    "answer":plan["answer"],"external_dispatches":0}
+        if approval_digest!=digest:
+            raise PermissionError("Review the exact reply and recipient before sending")
+        if not verify(data).get("verified"):
+            raise PermissionError("Provider account identity unconfirmed")
+        if load("whatsapp")[1]!=revision or links(data)[1].modified!=source.modified:
+            raise PermissionError("Saved route or source changed")
+        if whatsapp_reply_plan(data,raw,envelope["signature"],source,agent.language,approved)!=plan:
+            raise PermissionError("Signed reply changed or expired")
+        # Persist a one-shot claim before network I/O. No automatic retry, including uncertainty.
+        event=hashlib.sha256(json.dumps(["whatsapp-reply",data["account"],plan["event_id"]],separators=(",",":")).encode()).hexdigest()[:32]
+        reserve(private,event,read_cipher,store_cipher)
+        return send_once(data,plan["recipient"],reply_plan=plan)
