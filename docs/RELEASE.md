@@ -11,8 +11,8 @@ Fresh isolated Frappe-only bench/site, no existing Engage source, no ERPNext or 
     read -rp 'Isolated site: ' SITE
     read -rp 'Committed SHA: ' COMMIT
     read -rp 'Published ZIP SHA256: ' SHA
-    python3 apps/Abenext_Engage_Dev_v0.1.46.zip --bench "$PWD" --site "$SITE" --commit "$COMMIT" --sha256 "$SHA" --check
-    python3 apps/Abenext_Engage_Dev_v0.1.46.zip --bench "$PWD" --site "$SITE" --commit "$COMMIT" --sha256 "$SHA" --confirm-isolated-test
+    python3 apps/Abenext_Engage_Dev_v0.1.142.zip --bench "$PWD" --site "$SITE" --commit "$COMMIT" --sha256 "$SHA" --check
+    python3 apps/Abenext_Engage_Dev_v0.1.142.zip --bench "$PWD" --site "$SITE" --commit "$COMMIT" --sha256 "$SHA" --confirm-isolated-test
 
 On success the exact ZIP and unique extraction directory are removed; backup and journal stay. Check list-apps and abenext_engage.release_check.verify, then /engage over authenticated HTTP. HTTP screenshots and live call are separate acceptance checks. The installer explicitly leaves the E1 test flag disabled. An authorized isolated test operator must follow docs/E1.md to enable it later.
 
@@ -25,3 +25,7 @@ Install now initializes missing site encryption via Frappe before_install hook a
 ## v0.1.95 client preview and existing-site maintenance
 
 Fresh preview ZIP uses the same manifest/checksum and backup protections. On a dedicated maintenance bench, add `--confirm-client-preview` instead of `--confirm-isolated-test` to the exact versioned ZIP command; use the same mode with `--check`. No existing source or app registration is overwritten. Mixed target site support is preview-only and unaccepted; check route collisions with all other apps before installation. Existing `abenext.com` ZIP restriction remains. On success ZIP is deleted. Existing Git checkout: during authorized bench-wide maintenance, after a verified fast-forward pull, run `python3 apps/abenext_engage/release/maintain.py --bench "$PWD" --site SITE --commit "$(git -C apps/abenext_engage rev-parse HEAD)" --confirm-maintenance`. Optional `--enable-client-preview` enables only existing consent-based preview and setup flags. No schema migrations performed; schema mismatch fails structural verification. Do not run on a shared bench without coordinating all sites; build and restart are bench-wide. Backups retained on failure; no automatic rollback. In Voice Studio click Run GUI Checks. Browser DOM and layout tests are read-only, not full browser automation or live acceptance. Actual client installation, licensed commercial activation, and live provider testing remain pending.
+
+## Fresh preview installer verification
+
+The installer initializes the site-private artifact encryption key with the existing storage maintenance command (preserving an existing key and refusing missing-key ledger recovery). It runs the offline Python suite using the site-private runtime with Jinja2, not the shared Frappe Python environment, and runs both existing Node functional checks before cleanup. These are not live provider or browser acceptance tests. The media service and reverse proxy remain separate privileged installation steps. The installer does not activate calling, message dispatch, or a commercial license.
