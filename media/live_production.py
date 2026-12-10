@@ -97,12 +97,13 @@ class Production:
             r=await self.current()
             if (r["agent"],r["revision"])!=(data["agent"],data["revision"]) or not permits(r["settings"],"outgoing",data["number"]):
                 raise PermissionError("Exact saved route and approved destination required")
-            if scheduled and (r["digest"]!=data["route_digest"] or r.get("authorization_mode")!="local-owner" or r.get("callback_dispatch_allowed") is not True or r["settings"]["outgoing_mode"]!="approved"):
+            from abenext_engage.execution_policy import callback_route_allowed
+            if scheduled and (r["digest"]!=data["route_digest"] or not callback_route_allowed(r) or r["settings"]["outgoing_mode"]!="approved"):
                 raise PermissionError("Exact approved callback route required")
             # Bind the operator selection throughout the dispatch; do not silently use a newly saved agent.
             async def exact():
                 latest=await self.current()
-                if not self.serving or latest["digest"]!=r["digest"] or (scheduled and latest.get("callback_dispatch_allowed") is not True):raise PermissionError("Route changed")
+                if not self.serving or latest["digest"]!=r["digest"] or (scheduled and not callback_route_allowed(latest)):raise PermissionError("Route changed")
                 return latest
             carrier=Carrier(self.ledger,exact,self.original)
             return await CallFlow(self.ledger,exact,self.validator).outgoing(data["request"],data["number"],data["confirmation"],carrier=carrier,**({"purpose":data["purpose"]} if scheduled else {}))
