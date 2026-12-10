@@ -44,3 +44,20 @@ def authorize(site, settings, acceptance, approved_digest, approved_until, *, no
     if end.tzinfo is None or end.utcoffset() != dt.timedelta(0) or not now < end <= now + dt.timedelta(hours=2):
         raise PermissionError("Owner approval expired or exceeds two hours")
     return min(end.timestamp(), now.timestamp() + 120)
+
+
+def expiry(value):
+    if not isinstance(value,str) or len(value)>40:
+        raise ValueError("Invalid authorization expiry")
+    end=dt.datetime.fromisoformat(value)
+    if end.tzinfo is None or end.utcoffset()!=dt.timedelta(0):
+        raise ValueError("UTC expiry required")
+    return end
+
+def renewal_until(old,now):
+    if now.tzinfo is None or now.utcoffset()!=dt.timedelta(0):
+        raise ValueError("UTC clock required")
+    if old and expiry(old)>now:
+        raise PermissionError("Current authorization is still active")
+    return (now+dt.timedelta(minutes=90)).isoformat()
+
