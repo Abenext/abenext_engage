@@ -78,11 +78,63 @@ def request_for(profile,recipient,page_id=None):
             body={"messaging_product":"whatsapp","recipient_type":"individual","to":recipient,"type":"text","text":{"body":TEXT,"preview_url":False}}
     return urllib.request.Request(url,data=json.dumps(body,separators=(",",":")).encode(),headers=headers,method="POST")
 
-def send_once(profile,recipient,opener=None,page_id=None):
+def whatsapp_reply_plan(profile,raw,signature,source,language,approved,*,now=None):
+    """One signed recent incoming text, bound to an approved staging recipient."""
+    import time
+    from abenext_engage.channel_intake import decode
+    from abenext_engage.e4_policy import reply
+    from abenext_engage.e2_policy import text_value
+    if profile.get("channel")!="whatsapp":
+        raise ValueError("WhatsApp route required")
+    recipient=recipient_for("whatsapp",approved,profile["account"])
+    events=decode("whatsapp",raw,signature,profile["secret"],profile["account"])
+    if len(events)!=1 or events[0]["peer"]!=recipient:
+        raise ValueError("Exactly one signed message from the approved recipient required")
+    try:
+        body=json.loads(raw)
+        entries=body["entry"]
+        if len(entries)!=1 or len(entries[0]["changes"])!=1:
+            raise ValueError("Single callback required")
+        messages=entries[0]["changes"][0]["value"]["messages"]
+        if len(messages)!=1 or messages[0]["id"]!=events[0]["event_id"]:
+            raise ValueError("Exact message required")
+        stamp=messages[0]["timestamp"]
+        if not isinstance(stamp,str) or not re.fullmatch(r"[0-9]{1,12}",stamp):
+            raise ValueError("Provider timestamp required")
+        age=(time.time() if now is None else now)-int(stamp)
+        if not 0<=age<23*3600:
+            raise ValueError("Reply window closed or timestamp in future")
+    except (KeyError,TypeError,IndexError) as exc:
+        raise ValueError("Invalid signed WhatsApp callback") from exc
+    result=reply(events[0]["text"],language,[source])
+    if result["match_status"] not in ("FAQ match","Document excerpt"):
+        raise ValueError("No reviewed reply; operator handoff required")
+    return {"recipient":recipient,"event_id":events[0]["event_id"],
+            "answer":text_value(result["answer"],2000,True),"timestamp":int(stamp)}
+
+
+def whatsapp_reply_request(profile,plan):
+    if profile.get("channel")!="whatsapp" or set(plan)!={"recipient","event_id","answer","timestamp"}:
+        raise ValueError("Exact WhatsApp reply plan required")
+    from abenext_engage.e2_policy import text_value
+    from abenext_engage.channel_intake import identifier
+    request=request_for(profile,plan["recipient"])
+    body=json.loads(request.data)
+    body["context"]={"message_id":identifier(plan["event_id"],256)}
+    body["text"]["body"]=text_value(plan["answer"],2000,True)
+    return urllib.request.Request(request.full_url,data=json.dumps(body,separators=(",",":")).encode(),
+                                  headers=dict(request.header_items()),method="POST")
+
+
+def send_once(profile,recipient,opener=None,page_id=None,*,reply_plan=None):
     def uncertain():
         return {"accepted":False,"reason":"Provider acceptance unconfirmed. Reconcile provider history; no automatic resend."}
     try:
-        request=request_for(profile,recipient,page_id)
+        if reply_plan is not None:
+            if page_id is not None or reply_plan["recipient"]!=recipient:raise ValueError("Reply recipient mismatch")
+            request=whatsapp_reply_request(profile,reply_plan)
+        else:
+            request=request_for(profile,recipient,page_id)
         if opener is None:
             opener=urllib.request.build_opener(urllib.request.ProxyHandler({}),NoRedirect(),urllib.request.HTTPSHandler(context=ssl.create_default_context()))
         if profile["channel"]=="instagram":
@@ -113,7 +165,7 @@ def send_once(profile,recipient,opener=None,page_id=None):
                 return uncertain()
             if str(contacts[0].get("wa_id"))!=recipient or not isinstance(messages[0].get("id"),str) or not messages[0]["id"]:
                 return uncertain()
-        return {"accepted":True,"reason":"Provider accepted one fixed test message. Recipient delivery/read status not verified."}
+        return {"accepted":True,"reason":("Provider accepted one reviewed staging reply." if reply_plan is not None else "Provider accepted one fixed test message.")+" Recipient delivery/read status not verified."}
     except urllib.error.HTTPError as exc:
         exc.close()
         return uncertain()
