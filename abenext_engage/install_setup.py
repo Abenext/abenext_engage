@@ -121,6 +121,14 @@ def ensure_runtime(confirmation=None):
     return runtime_health()
 
 
+PREVIEW_FLAGS=("abenext_engage_twilio_setup","abenext_engage_gemini_setup","abenext_engage_site_voice_preview",
+               "abenext_engage_ai_profiles","abenext_engage_site_chat_preview","abenext_engage_parallel_chat_preview")
+
+
+def preview_status():
+    return all(type(frappe.conf.get(flag)) is int and frappe.conf.get(flag)==1 for flag in PREVIEW_FLAGS)
+
+
 def enable_client_preview(confirmation=None):
     """Explicit operator-only preview setup; does not enable telephony or send data."""
     if frappe.session.user!="Administrator" or "abenext_engage" not in frappe.get_installed_apps() or confirmation!="AUTHORIZED_ENGAGE_CLIENT_PREVIEW":
@@ -129,7 +137,8 @@ def enable_client_preview(confirmation=None):
         raise RuntimeError("Valid site encryption required")
     # Enable only local configuration and consent-based previews; no automatic external requests.
     from frappe.installer import update_site_config
-    for flag in ("abenext_engage_twilio_setup","abenext_engage_gemini_setup","abenext_engage_site_voice_preview",
-                 "abenext_engage_ai_profiles","abenext_engage_site_chat_preview","abenext_engage_parallel_chat_preview"):
-        update_site_config(flag,1)
+    from abenext_engage.provider_credentials import private_dir
+    with attempt_lock(private_dir()):
+        for flag in PREVIEW_FLAGS:
+            update_site_config(flag,1)
     return {"preview_configured":True,"live_calls_enabled":False}
