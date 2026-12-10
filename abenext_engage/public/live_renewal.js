@@ -29,7 +29,7 @@ async function load(){
  catch(_){if(g===generation)message.textContent="Authorization status unavailable.";}
  finally{busy=false;paint();if(g!==generation)load();}
 }
-refresh.addEventListener("click",load);
+refresh.addEventListener("click",async()=>{await load();window.dispatchEvent(new Event("engage-live-authorization-refreshed"));});
 agent.addEventListener("change",()=>{generation++;report=null;paint();load();});
 window.addEventListener("engage-live-config-updated",load);
 renew.addEventListener("click",async()=>{
@@ -45,7 +45,7 @@ renew.addEventListener("click",async()=>{
   const saved=await api("renew_authorization",{agent:a,acceptance:d.acceptance,expected_until:d.expires||"",confirmation:"RENEW_SAME_OWNER_ROUTE_90_MINUTES"},true);
   report=null;message.textContent=saved.reason||"Refresh status to verify.";
  }catch(_){report=null;message.textContent="Renewal not confirmed. Refresh before retrying.";}
- finally{busy=false;paint();await load();}
+ finally{busy=false;paint();await load();window.dispatchEvent(new Event("engage-live-authorization-refreshed"));}
 });
 paint();load();
 })();
