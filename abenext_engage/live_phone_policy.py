@@ -24,6 +24,12 @@ FIELDS=LEGACY_FIELDS|{"incoming_mode","outgoing_mode","blocked_numbers"}
 def valid_number(value):
     return isinstance(value,str) and re.fullmatch(r"\+[1-9][0-9]{7,14}",value) is not None
 
+def master_contact_number(row):
+    """Select only an active contact's current international mobile; never infer by name."""
+    if not row or row.get("status")!="Active" or not valid_number(row.get("mobile_number")):
+        raise ValueError("Select an active contact with a valid international mobile in Contacts")
+    return row["mobile_number"]
+
 def number_list(values):
     # Each valid E.164 value occupies at least nine characters. The encrypted
     # policy itself is checked against its existing protected-file size bound.
