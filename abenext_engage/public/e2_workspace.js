@@ -144,6 +144,16 @@
     if(value&&!Array.from(field.options).some(o=>o.value===value))field.add(new Option(value,value));
     field.value=value;
   }
+  const connectSelect=id("e2-connect-customer");
+  function applyConnect(){
+    if(!connectSelect)return;
+    const item=(links.connect_customers?.rows||[]).find(r=>r.name===connectSelect.value),linked=connectSelect.value.startsWith("CONNECT-");
+    const mobile=id("e2-mobile_number"),reference=id("e2-reference");
+    mobile.readOnly=reference.readOnly=linked;
+    if(linked){reference.value=connectSelect.value;mobile.value=item?.number||"";if(item)id("e2-contact_name").value=item.label.slice(0,100);}
+    else if(reference.value.startsWith("CONNECT-")){reference.value="";mobile.value="";}
+  }
+  connectSelect?.addEventListener("change",applyConnect);
   function open(row=null) {
     if(!loaded||!csrf||busy)return;
     selected=row;form.reset();
@@ -166,6 +176,7 @@
       }
       else if(row)field.value=val??"";
     });
+    if(connectSelect){const items=links.connect_customers?.rows||[],ref=row?.reference||"";connectSelect.replaceChildren(new Option("Standalone contact",""),...items.map(r=>new Option(r.label,r.name)));if(ref.startsWith("CONNECT-")&&!items.some(r=>r.name===ref))connectSelect.add(new Option("Existing linked customer",ref));connectSelect.value=ref.startsWith("CONNECT-")?ref:"";connectSelect.disabled=Boolean(row);id("e2-connect-wrap").hidden=!items.length&&!connectSelect.value;applyConnect();}
     mobilePolicy(id("e2-mobile_number"));
     if(kind==="followups"&&id("e2-contact"))id("e2-contact").disabled=Boolean(row?.commitment);
     contactPrevious=id("e2-contact")?.value||"";
@@ -271,6 +282,7 @@
     e.preventDefault();
     if(busy||!loaded||!csrf||!form.reportValidity())return;
     const payload={values:Object.fromEntries(fields.map(f=>[f.dataset.e2Field,f.value]))};
+    if(kind==="contacts"&&String(payload.values.reference||"").startsWith("CONNECT-"))payload.values.mobile_number="";
     if(selected){payload.name=selected.name;payload.expected_modified=selected.modified;}
     busy=true;id("e2-save").setAttribute("aria-busy","true");id("e2-save").disabled=true;id("e2-message").textContent="Saving…";
     try{
