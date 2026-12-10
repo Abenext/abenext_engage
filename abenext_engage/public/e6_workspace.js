@@ -123,5 +123,5 @@
       await refresh();
     }catch(_){status.textContent="Setup not confirmed. Refresh before retrying.";}
   });
-  id("e6-refresh").addEventListener("click",refresh);refresh();
+  id("e6-refresh").addEventListener("click",refresh);refresh();updateCheck.click();
 })();

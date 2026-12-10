@@ -135,7 +135,11 @@ function init(){
  bindCredentialVisibility();
  alignRecordActions();
  for(const root of document.querySelectorAll(".engage-process"))bindAccordion(root);
- group("Voice testing & preview",[["studio-local-mic","Check microphone and speaker locally."],["studio-common-test","Verify saved agent voice playback."],["studio-turn","Test a consent-based AI conversation."],["studio-gui-check","Check local installation and browser controls."],["studio-speech-lab","Review speech and audio testing tools."]]);
+ if(id("voice-studio")&&new URLSearchParams(location.search).get("diagnostics")==="1"){
+   for(const el of document.querySelectorAll("#voice-studio [data-studio-technical]"))el.hidden=false;
+   id("voice-studio").dataset.diagnostics="1";
+ }
+
  group("Messaging & AI connection",[["chat-channels","Configure and test supported messaging channels."],["ai-chat-test","Verify the selected AI chat connection."]]);
  group("Usage & cost review",[["test-usage-meter","Review observed usage."],["cost-scenario","Calculate an illustrative cost estimate."]]);
  group("Provider connection setup",[["provider-new-section","Select country and provider, then continue."],["provider-form","Enter provider connection and routing details.","Connection details"],["twilio-account-panel","Store and verify the authorized Twilio account.","Twilio account"],["common-account-panel","Configure the selected provider account.","Account configuration"],["connection-credential-panel","Review protected credentials and read-only account checks.","Credential verification"]]);

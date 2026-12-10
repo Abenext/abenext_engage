@@ -508,3 +508,7 @@ body.engage-workspace .engage-local-list-tools>button{min-height:34px;white-spac
 #e6-update-match[data-match=true]{color:#15803d}
 #e6-update-match[data-match=false]{color:#a15c09}
 #e6-update-center .studio-help{overflow-wrap:anywhere}
+
+/* Voice Studio: technical controls are hidden from the normal five-step workflow. */
+#voice-studio [data-studio-technical][hidden],#voice-studio #studio-system-notice[hidden]{display:none!important}
+#voice-studio #studio-system-notice:not([hidden]){padding:10px 14px;border:1px solid #ead8b7;border-radius:8px;background:#fff9ee;color:#805414;margin-bottom:16px}
