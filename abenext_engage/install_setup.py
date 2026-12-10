@@ -71,7 +71,17 @@ def _initialize():
 
 
 def before_install():
+    # Frappe invokes this before registering the app and syncing its schema.
+    if frappe.session.user!="Administrator" or getattr(frappe.local,"request",None):
+        raise RuntimeError("Administrator CLI installation required")
     _initialize()
+    _provision_runtime()
+    from abenext_engage.provider_credentials import private_dir
+    from abenext_engage.live_artifact_crypto import initialize
+    private=private_dir()
+    with attempt_lock(private):
+        initialize(private)
+    print("Abenext Engage: private runtime and artifact encryption ready; live dispatch remains disabled.")
 
 
 def ensure_ready(confirmation=None):
@@ -107,18 +117,40 @@ def ensure_runtime(confirmation=None):
         frappe.throw("Administrator installation maintenance required",frappe.PermissionError)
     if confirmation!="AUTHORIZED_ENGAGE_INSTALL_MAINTENANCE":
         raise RuntimeError("Explicit maintenance authorization required")
+    if getattr(frappe.local,"request",None):
+        raise RuntimeError("Administrator CLI maintenance required")
+    _provision_runtime()
+    result=runtime_health()
+    if not result["ready"]:
+        raise RuntimeError("Private runtime verification failed")
+    return result
+
+
+def _provision_runtime():
+    """Shared fresh-install/maintenance path, never callable from a web request."""
+    if frappe.session.user!="Administrator" or getattr(frappe.local,"request",None):
+        raise RuntimeError("Administrator CLI provisioning required")
     from abenext_engage.provider_credentials import private_dir
     private=private_dir()
     venv=private/"engage-e1-venv"
-    if venv.is_symlink():
-        raise RuntimeError("Unsafe runtime path")
     requirements=Path(frappe.get_app_path("abenext_engage")).parent/"media/requirements.txt"
+    if venv.is_symlink() or not requirements.is_file():
+        raise RuntimeError("Unsafe runtime or missing requirements")
+    python=venv/"bin/python"
+    verify=("import importlib.metadata as m,sys; from pathlib import Path; "
+            "pairs=[line.strip().split('==') for line in Path(sys.argv[1]).read_text().splitlines() if line.strip()]; "
+            "assert all(m.version(n)==v for n,v in pairs); "
+            "import starlette,uvicorn,websockets,twilio,cryptography,pypdf,openpyxl,defusedxml")
     with attempt_lock(private):
-        if not (venv/"bin/python").is_file():
+        if not python.is_file():
             subprocess.run([sys.executable,"-m","venv",str(venv)],check=True,timeout=180)
-        subprocess.run([str(venv/"bin/python"),"-m","pip","install","-r",str(requirements)],check=True,timeout=900)
-        subprocess.run([str(venv/"bin/python"),"-m","pip","check"],check=True,timeout=60)
-    return runtime_health()
+        probe=subprocess.run([str(python),"-c",verify,str(requirements)],
+                             stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,timeout=60)
+        if probe.returncode:
+            subprocess.run([str(python),"-m","pip","install","-r",str(requirements)],check=True,timeout=900)
+        subprocess.run([str(python),"-m","pip","check"],check=True,timeout=60)
+        subprocess.run([str(python),"-c",verify,str(requirements)],check=True,timeout=60)
+
 
 
 PREVIEW_FLAGS=("abenext_engage_twilio_setup","abenext_engage_gemini_setup","abenext_engage_site_voice_preview",
