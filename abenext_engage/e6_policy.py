@@ -1,9 +1,12 @@
 """Non-secret workspace preferences and explicit development readiness inventory."""
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
+from urllib.parse import urlsplit
+import re
 from abenext_engage.e2_policy import text_value
 
-SETTINGS_FIELDS = ("workspace_name", "default_language", "default_timezone")
-DEFAULTS = {"workspace_name":"Abenext Engage","default_language":"English","default_timezone":"UTC"}
+PROFILE_FIELDS = ("company_name", "company_website", "company_country", "support_email")
+SETTINGS_FIELDS = ("workspace_name", "default_language", "default_timezone", *PROFILE_FIELDS)
+DEFAULTS = {"workspace_name":"Abenext Engage","default_language":"English","default_timezone":"UTC", **dict.fromkeys(PROFILE_FIELDS,"")}
 DOCTYPES = [
   "ABX Engage Call Log",
   "ABX Engage Voice Provider",
@@ -105,7 +108,7 @@ ROUTES = [
 
 
 def validate_settings(values):
-    if not isinstance(values,dict) or set(values) != set(SETTINGS_FIELDS):
+    if not isinstance(values,dict) or (set(values)-set(SETTINGS_FIELDS) or not {"workspace_name","default_language","default_timezone"} <= set(values)):
         raise ValueError("Invalid settings fields")
     name=text_value(values["workspace_name"],100,True)
     zone=text_value(values["default_timezone"],100,True)
@@ -116,4 +119,11 @@ def validate_settings(values):
         ZoneInfo(zone)
     except (ZoneInfoNotFoundError,ValueError) as exc:
         raise ValueError("Use an IANA timezone, e.g. Asia/Karachi") from exc
-    return {"workspace_name":name,"default_language":language,"default_timezone":zone}
+    profile={k:text_value(values.get(k),limit,False) for k,limit in (("company_name",100),("company_website",200),("company_country",100),("support_email",140))}
+    if profile["company_website"]:
+        url=urlsplit(profile["company_website"])
+        if url.scheme not in ("https","http") or not url.hostname or url.username or url.password or any(c.isspace() for c in profile["company_website"]):
+            raise ValueError("Enter a valid public website URL")
+    if profile["support_email"] and not re.fullmatch(r"[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+",profile["support_email"]):
+        raise ValueError("Enter a valid support email")
+    return {"workspace_name":name,"default_language":language,"default_timezone":zone,**profile}
