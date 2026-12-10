@@ -114,6 +114,23 @@ class MediaTests(unittest.TestCase):
                 self.assertIn("قابل عمل حل",prompt)
                 self.assertIn("پیچیدہ سوال کا مناسب تفصیلی جواب",prompt)
 
+    def test_public_search_requires_separate_route_and_disclosure(self):
+        from abenext_engage.live_media_service import live_setup
+        from abenext_engage.live_call_flow import prompt
+        route={"model":"gemini-3.8-live","voice":"Kore","language":"English",
+               "greeting":"","instructions":"","settings":self.settings,
+               "public_origin":"https://voice.example.invalid","public_search":True}
+        config=live_setup(route)["setup"]
+        self.assertEqual(config["tools"],[{"googleSearch":{}}])
+        self.assertIn("Google Search",prompt(route))
+        self.assertIn("Do not share personal",prompt(route))
+        for change in ({"knowledge_context":"[]"},{"instructions":"Private account"},
+                       {"greeting":"Private data"},{"session_resumption":True},
+                       {"settings":{**self.settings,"transcript":True}}):
+            with self.assertRaises(ValueError):
+                live_setup({**route,**change})
+        self.assertNotIn("tools",live_setup({**route,"public_search":False})["setup"])
+
     def test_reviewed_knowledge_in_live_setup_is_hash_bound_reference(self):
         import hashlib
         from abenext_engage.live_media_service import live_setup
