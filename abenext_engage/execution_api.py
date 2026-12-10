@@ -230,7 +230,7 @@ CALLBACK_REASONS={
     "Owner approval expired. Renew live authorization.":"Owner approval expired. Renew live authorization.",
     "Live route authorization unavailable. Check Voice Studio and owner approval.":"Live route authorization unavailable. Check Voice Studio and owner approval.",
     "Save a valid international mobile number in Contacts.":"Save a valid international mobile number in Contacts.",
-    "Contact mobile number must be approved":"Contact mobile does not match an approved outgoing number in Voice Studio.",
+    "Contact mobile number must be approved":"Contact mobile does not match the approved destination. Select this contact in Voice Studio and obtain owner acceptance of any changed route.",
     "Enable the saved automatic greeting for scheduled callbacks":"Enable Automatic Greeting in Voice Studio.",
     "Pending active callback required":"Follow-up, contact, commitment or callback rule is not eligible.",
     "Active exact contact required":"Select an active contact.",
