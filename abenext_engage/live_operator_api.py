@@ -59,8 +59,9 @@ def outgoing_preflight(agent,number,revision,contact_permission=False,charges_co
 def selected_contact_number(contact_id):
     if not valid_id(contact_id):
         raise ValueError("Select an active Engage contact")
-    row=frappe.db.get_value("ABX Engage Contact",contact_id,["status","mobile_number"],as_dict=True)
-    return master_contact_number(row)
+    row=frappe.db.get_value("ABX Engage Contact",contact_id,["status","mobile_number","reference"],as_dict=True)
+    from abenext_engage.e2_api import resolved_contact
+    return master_contact_number(resolved_contact(row))
 
 @frappe.whitelist(methods=["GET"])
 def contact_options(agent,revision):
@@ -73,11 +74,11 @@ def contact_options(agent,revision):
     if not frappe.db.exists("DocType","ABX Engage Contact"):
         return {"rows":[],"reason":"Engage contact directory unavailable."}
     rows=frappe.get_list("ABX Engage Contact",filters={"status":"Active"},
-                         fields=["name","contact_name","status","mobile_number"],
+                         fields=["name","contact_name","status","mobile_number","reference"],
                          order_by="modified desc, name asc",limit_page_length=100)
     result=[]
     for row in rows:
-        try:number=master_contact_number(row)
+        try:number=selected_contact_number(row.name)
         except ValueError:continue
         if permits(saved["settings"],"outgoing",number):
             result.append({"name":row.name,"label":str(row.contact_name)[:140],"number":number})
