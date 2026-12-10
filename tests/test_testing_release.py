@@ -22,6 +22,16 @@ class TestingRelease(unittest.TestCase):
         metadata=(root/"pyproject.toml").read_text()
         self.assertEqual(re.findall(r'(?m)^version\s*=\s*"([^"]+)"',metadata),[__version__])
 
+    def test_gui_version_alignment(self):
+        import re
+        from pathlib import Path
+        from abenext_engage import __version__
+        root=Path(__file__).resolve().parents[1]/"abenext_engage"
+        source=(root/"public/gui_check.js").read_text()
+        self.assertEqual(re.findall(r'const version="([^"]+)"',source),[__version__])
+        template=(root/"templates/engage/workspace.html").read_text()
+        self.assertEqual(re.findall(r'gui_check\.js\?v=([^&"]+)',template),[__version__])
+
     def test_inventory(self):
         rows=milestones()
         self.assertEqual([r["number"] for r in rows],list(range(1,13)))
