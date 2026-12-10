@@ -1,0 +1,18 @@
+{
+  "doctype": "DocType",
+  "name": "ABX Engage Chat Setup",
+  "module": "ABX Engage",
+  "autoname": "hash",
+  "engine": "InnoDB",
+  "title_field": "setup_name",
+  "field_order": ["setup_name","ai_agent","knowledge_source","language","status"],
+  "fields": [
+    {"fieldname":"setup_name","label":"Setup Name","fieldtype":"Data","reqd":1,"in_list_view":1},
+    {"fieldname":"ai_agent","label":"AI Agent","fieldtype":"Link","options":"ABX Engage Agent","reqd":1,"in_list_view":1},
+    {"fieldname":"knowledge_source","label":"Knowledge Source","fieldtype":"Link","options":"ABX Engage Knowledge","reqd":1,"in_list_view":1},
+    {"fieldname":"language","label":"Language","fieldtype":"Select","options":"English\nUrdu\nEnglish + Urdu","default":"English","reqd":1,"in_list_view":1},
+    {"fieldname":"status","label":"Status","fieldtype":"Select","options":"Active\nDisabled","default":"Active","reqd":1,"in_list_view":1}
+  ],
+  "permissions": [],
+  "track_changes": 0
+}
