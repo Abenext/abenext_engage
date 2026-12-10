@@ -94,6 +94,9 @@ def snapshot():
             raise PermissionError("Separate central public-search approval required")
         if flag("abenext_engage_live_knowledge_enabled") or flag("abenext_engage_live_commitment_drafts") or flag("abenext_engage_live_callbacks_enabled"):
             raise PermissionError("Public search cannot be combined with private knowledge or callback workflows")
+        # Agent form requires greeting/instructions, but neither is sent in public mode.
+        route["greeting"]=""
+        route["instructions"]=""
         route["public_search"]=True
         route["digest"]=hashlib.sha256(canonical({"base_digest":route["digest"],"public_search":True})).hexdigest()
     if flag("abenext_engage_live_callbacks_enabled"):
