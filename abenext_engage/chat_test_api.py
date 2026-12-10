@@ -171,7 +171,8 @@ def ask_selected(agent,session_label,language,question,source_id,confirmation=No
     from abenext_engage.selected_chat_policy import bound_session
     if not site_chat_enabled() or not protected_post() or confirmation!="AUTHORIZE_SELECTED_AGENT_CHAT":
         frappe.throw("Protected fictional chat authorization required",frappe.PermissionError)
-    if not valid_id(source_id) or not valid_id(agent):
+    public_mode={"__general__":"general","__web__":"web"}.get(source_id) if isinstance(source_id,str) else None
+    if (not public_mode and not valid_id(source_id)) or not valid_id(agent):
         frappe.throw("Select a saved agent and reviewed source")
     with attempt_lock(private_dir()):
         if not cooldown_ready():
@@ -180,11 +181,13 @@ def ask_selected(agent,session_label,language,question,source_id,confirmation=No
             doc,config=selected_profile(agent)
             if language!=doc.language:
                 raise ValueError("Use selected agent language")
-            source=frappe.db.get_value(KNOW,source_id,KF,as_dict=True)
-            if not source:raise ValueError("Source unavailable")
+            if public_mode and config["provider"]!="Google Gemini":
+                raise ValueError("Public knowledge currently requires the Gemini adapter")
+            source=None if public_mode else frappe.db.get_value(KNOW,source_id,KF,as_dict=True)
+            if not public_mode and not source:raise ValueError("Source unavailable")
             label=bound_session(session_label,agent,config["provider"],config["model"],str(doc.modified))
             history=frappe.get_all(CONV,filters={"session_label":label,"mode":MODE},fields=CF+EXTRA,order_by="turn_number asc, name asc",limit_page_length=MAX_TURNS)
-            payload=prepare_selected(label,language,question,source,history,config["model"])
+            payload=prepare_selected(label,language,question,source,history,config["model"],public_mode=public_mode)
             script=Path(frappe.get_app_path("abenext_engage")).parent/"media/selected_chat.py"
             if not runtime().is_file() or not script.is_file():
                 raise ValueError("Private runtime unavailable")
@@ -192,11 +195,11 @@ def ask_selected(agent,session_label,language,question,source_id,confirmation=No
             return {"verified":False,"reason":"Agent, source, session or runtime validation failed. Start a new conversation if settings changed."}
         store_cipher(cooldown_path(),str(time.time()))
         try:
-            result=subprocess.run([str(runtime()),str(script)],input=json.dumps({"config":config,"payload":payload,"instructions":str(doc.instructions or "")[:4000]},ensure_ascii=False),text=True,stdout=subprocess.PIPE,stderr=subprocess.DEVNULL,timeout=35,check=True)
+            result=subprocess.run([str(runtime()),str(script)],input=json.dumps({"config":config,"payload":payload,"instructions":"" if public_mode else str(doc.instructions or "")[:4000]},ensure_ascii=False),text=True,stdout=subprocess.PIPE,stderr=subprocess.DEVNULL,timeout=35,check=True)
             data=json.loads(result.stdout)
             if data.get("verified") is not True:raise ValueError("Unconfirmed response")
             answer=answer_text(data["answer"])
-            record=frappe.get_doc({"doctype":CONV,"session_label":label,"language":language,"question":payload["question"],"answer":answer,"match_status":"AI assisted","knowledge_source":source_id,"source_title":source.title,"source_modified":str(source.modified),"mode":MODE,"ai_model":config["model"],"turn_number":len(history)+1,"usage_json":json.dumps(token_pair(data.get("usage")))})
+            record=frappe.get_doc({"doctype":CONV,"session_label":label,"language":language,"question":payload["question"],"answer":answer,"match_status":"AI assisted","knowledge_source":"" if public_mode else source_id,"source_title":("Public web search" if public_mode=="web" else "General AI knowledge") if public_mode else source.title,"source_modified":"public-"+public_mode+"-v1" if public_mode else str(source.modified),"mode":MODE,"ai_model":config["model"],"turn_number":len(history)+1,"usage_json":json.dumps(token_pair(data.get("usage")))})
             record.flags.engage_ai_exchange=True
             record.insert(ignore_permissions=True)
             frappe.db.commit()
