@@ -7,7 +7,7 @@ from abenext_engage.common_voice_api import selected
 from abenext_engage.provider_credentials import private_dir,read_cipher,store_cipher,check_provider
 from abenext_engage.e1_policy import attempt_lock
 from abenext_engage.gemini_setup import protected_post
-from abenext_engage.live_phone_policy import validate,defaults,validate_route,readiness,same_draft,field_limits,MAX_POLICY_CIPHER_BYTES
+from abenext_engage.live_phone_policy import validate,defaults,validate_route,readiness,same_draft,field_limits,MAX_POLICY_CIPHER_BYTES,master_contact_number
 
 def path():
     return private_dir()/"engage-live-phone-draft.enc"
@@ -40,6 +40,22 @@ def load():
         raise ValueError("Invalid saved configuration")
     data["settings"]=validate(data["settings"])
     return data
+
+def local_contact_mode():
+    return frappe.conf.get("abenext_engage_live_authority")=="local-owner" and str(frappe.local.site)=="abenext.com"
+
+def contact_candidates():
+    if not local_contact_mode() or not frappe.db.exists("DocType","ABX Engage Contact"):
+        return []
+    rows=frappe.get_all("ABX Engage Contact",filters={"status":"Active"},
+        fields=["name","contact_name","mobile_number","status"],order_by="modified desc, name asc",limit_page_length=100)
+    result=[]
+    for row in rows:
+        try:
+            number=master_contact_number(row)
+            result.append({"name":row.name,"label":row.contact_name,"number":number})
+        except ValueError:pass
+    return result
 
 def report(agent):
     from abenext_engage.install_setup import runtime_health
@@ -85,6 +101,7 @@ def report(agent):
         state["activation"]["reason"]="Extended calls require approved provider-retention disclosure, exact owner authorization and provider-supported duration."
     return {"available":True,"route":public,"settings":saved["settings"] if same else defaults(),
             "field_limits":field_limits(),
+            "contact_master_mode":local_contact_mode(),"contact_candidates":contact_candidates(),
             "revision":saved["revision"] if saved else "",
             "other_agent":bool(saved and not same),
             "reason":"Authorized production service connected. Calls require consent and current route approval." if active else ("Extended duration draft saved; separate long-session disclosure and owner authorization required." if extended else "Configuration only. Live calling remains locked until production service, acceptance and entitlement are approved."),
@@ -96,7 +113,7 @@ def status(agent):
     return report(agent)
 
 @frappe.whitelist(methods=["POST"])
-def save(agent,settings,revision="",confirmation=None):
+def save(agent,settings,revision="",confirmation=None,approved_contact=None):
     require_admin()
     if not protected_post() or confirmation!="SAVE_LIVE_CONFIGURATION_DRAFT":
         frappe.throw("Protected configuration authorization required",frappe.PermissionError)
@@ -118,6 +135,16 @@ def save(agent,settings,revision="",confirmation=None):
             # Never store provider secrets in this configuration.
             if public is None:
                 raise ValueError("Saved route required")
+            if local_contact_mode():
+                old_numbers=existing["settings"]["allowed_numbers"] if existing else []
+                if approved_contact:
+                    from abenext_engage.agent_policy import valid_id
+                    if not valid_id(approved_contact):raise ValueError("Invalid master contact")
+                    row=frappe.db.get_value("ABX Engage Contact",approved_contact,["status","mobile_number"],as_dict=True)
+                    if values["allowed_numbers"]!=[master_contact_number(row)]:
+                        raise ValueError("Contact mobile changed; reload and select again")
+                elif values["allowed_numbers"]!=old_numbers:
+                    raise ValueError("Select the approved destination from Contacts")
             unchanged=same_draft(existing,agent,fingerprint,values)
             if not unchanged:
                 item={"agent":agent,"route":fingerprint,"settings":values,"revision":secrets.token_hex(16)}
