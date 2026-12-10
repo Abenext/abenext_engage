@@ -203,7 +203,8 @@ def exact_callback(follow_up,rule,until=None,*,for_update=False):
     # implicit commercial grant, renewal or central request.
     if frappe.conf.get("abenext_engage_live_authority")!="local-owner":
         raise PermissionError("Standalone owner authorization required")
-    approved_until=frappe.conf.get("abenext_engage_live_local_until")
+    from abenext_engage.live_renewal import effective_until
+    approved_until=effective_until()
     until=until or approved_until
     if not approved_until or utc(until)>utc(approved_until):
         raise PermissionError("Existing owner approval window required")
