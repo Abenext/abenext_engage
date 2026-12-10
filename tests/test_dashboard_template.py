@@ -232,6 +232,16 @@ class DashboardTests(unittest.TestCase):
             self.assertNotIn('id="agent-form"', html)
             self.assertEqual(html.count('aria-current="page"'), 1)
 
+    def test_live_renewal_controls(self):
+        html=self.render("engage_studio")
+        self.assertIn('id="live-renewal-panel"',html)
+        self.assertIn('id="live-renewal-confirm" disabled',html)
+        self.assertIn('id="live-renewal-expiry"',html)
+        js=(ROOT/"abenext_engage/public/live_renewal.js").read_text()
+        self.assertIn("RENEW_SAME_OWNER_ROUTE_90_MINUTES",js)
+        self.assertIn("No call is started by renewal.",js)
+        self.assertIn('EngageNotice.confirm(text,"Renew live authorization")',js)
+
     def test_unified_followup_form(self):
         for page in ("engage_followups","engage_commitments"):
             html=self.render(page)
