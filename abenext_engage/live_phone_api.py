@@ -137,6 +137,13 @@ def save(agent,settings,revision="",confirmation=None,approved_contact=None):
                 raise ValueError("Saved route required")
             if local_contact_mode():
                 old_numbers=existing["settings"]["allowed_numbers"] if existing else []
+                if values["allowed_numbers"]!=old_numbers:
+                    from abenext_engage.live_call_ledger import Ledger
+                    from abenext_engage.execution_policy import LIVE_MODE
+                    if Ledger(private_dir()).active_calls():
+                        return {"saved":False,"live_enabled":False,"reason":"Active or uncertain calls must be reconciled before changing the approved contact."}
+                    if frappe.db.exists("DocType","ABX Engage Execution") and frappe.db.exists("ABX Engage Execution",{"mode":LIVE_MODE,"state":["in",["Scheduled","Retry scheduled","Awaiting outcome"]]}):
+                        return {"saved":False,"live_enabled":False,"reason":"Review existing callback jobs before changing the approved contact."}
                 if approved_contact:
                     from abenext_engage.agent_policy import valid_id
                     if not valid_id(approved_contact):raise ValueError("Invalid master contact")
