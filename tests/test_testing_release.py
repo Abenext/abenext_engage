@@ -6,6 +6,22 @@ from abenext_engage.http_smoke import run
 from abenext_engage.sip_tls import approved_target,probe
 
 class TestingRelease(unittest.TestCase):
+    def test_release_version_alignment(self):
+        import ast
+        import re
+        from pathlib import Path
+        from abenext_engage import __version__
+        root=Path(__file__).resolve().parents[1]
+        for file in ("release/build.py","release/install.py"):
+            tree=ast.parse((root/file).read_text())
+            values=[ast.literal_eval(node.value) for node in tree.body
+                    if isinstance(node,ast.Assign)
+                    and any(isinstance(target,ast.Name) and target.id=="VERSION"
+                            for target in node.targets)]
+            self.assertEqual(values,[__version__],file)
+        metadata=(root/"pyproject.toml").read_text()
+        self.assertEqual(re.findall(r'(?m)^version\s*=\s*"([^"]+)"',metadata),[__version__])
+
     def test_inventory(self):
         rows=milestones()
         self.assertEqual([r["number"] for r in rows],list(range(1,13)))
