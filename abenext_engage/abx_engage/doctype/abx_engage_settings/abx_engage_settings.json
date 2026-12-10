@@ -7,7 +7,11 @@
   "field_order": [
     "workspace_name",
     "default_language",
-    "default_timezone"
+    "default_timezone",
+    "company_name",
+    "company_website",
+    "company_country",
+    "support_email"
   ],
   "fields": [
     {
@@ -31,6 +35,30 @@
       "fieldtype": "Data",
       "reqd": 1,
       "default": "UTC"
+    },
+    {
+      "fieldname": "company_name",
+      "label": "Company Name",
+      "fieldtype": "Data",
+      "length": 100
+    },
+    {
+      "fieldname": "company_website",
+      "label": "Company Website",
+      "fieldtype": "Data",
+      "length": 200
+    },
+    {
+      "fieldname": "company_country",
+      "label": "Country",
+      "fieldtype": "Data",
+      "length": 100
+    },
+    {
+      "fieldname": "support_email",
+      "label": "Support Email",
+      "fieldtype": "Data",
+      "length": 140
     }
   ],
   "permissions": [],
