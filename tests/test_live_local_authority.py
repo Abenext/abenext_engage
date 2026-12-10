@@ -67,3 +67,17 @@ class StandaloneAuthorityTests(unittest.TestCase):
         self.assertEqual(route["language"],"Urdu")
         with self.assertRaises(ValueError):
             prompt({k:v for k,v in route.items() if k!="consent_language"})
+
+
+    def test_renewal_after_expiry_only(self):
+        from abenext_engage.live_local_authority import renewal_until
+        expected=(self.now+dt.timedelta(minutes=90)).isoformat()
+        self.assertEqual(renewal_until(None,self.now),expected)
+        self.assertEqual(renewal_until(self.now.isoformat(),self.now),expected)
+        self.assertEqual(renewal_until((self.now-dt.timedelta(minutes=1)).isoformat(),self.now),expected)
+        with self.assertRaises(PermissionError):
+            renewal_until(self.end,self.now)
+        with self.assertRaises(ValueError):
+            renewal_until("invalid",self.now)
+        with self.assertRaises(ValueError):
+            renewal_until(None,self.now.replace(tzinfo=None))
