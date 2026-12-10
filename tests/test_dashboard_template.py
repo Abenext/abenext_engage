@@ -13,6 +13,27 @@ class DashboardTests(unittest.TestCase):
         return env.get_template("www/" + page + ".html").render(
             test_enabled=enabled, attempts=attempts or [], **context)
 
+    def test_client_setup_runtime_and_license_status(self):
+        html=self.render("engage_onboarding")
+        for control in ("runtime","media","authorization","license"):
+            self.assertEqual(html.count('id="e6-'+control+'-state"'),1)
+        for route in ("engage_ai_settings","engage_studio","engage_licensing"):
+            self.assertIn('href="/'+route+'"',html)
+        api=(ROOT/"abenext_engage/e6_api.py").read_text()
+        self.assertIn("runtime_health()",api)
+        self.assertIn("local_health()",api)
+        self.assertIn("runtime_state()",api)
+        self.assertIn('"commercial_enabled":False',api)
+
+    def test_authorization_refresh_preserves_unsaved_policy(self):
+        renewal=(ROOT/"abenext_engage/public/live_renewal.js").read_text()
+        phone=(ROOT/"abenext_engage/public/live_phone.js").read_text()
+        self.assertIn("engage-live-authorization-refreshed",renewal)
+        self.assertIn("engage-live-authorization-refreshed",phone)
+        self.assertIn("if(busy||!loaded||policyDirty||!agent.value)return;",phone)
+        self.assertIn('rev!==revision',phone)
+        self.assertIn('Not applicable: ',phone)
+
     def test_list_filters_and_queue_initial_load(self):
         shared=(ROOT/"abenext_engage/public/engage_lists.js").read_text()
         queue=(ROOT/"abenext_engage/public/e3_workspace.js").read_text()
