@@ -2,6 +2,12 @@ import unittest
 from abenext_engage.live_phone_policy import defaults,validate,readiness,permits
 
 class LivePhonePolicyTests(unittest.TestCase):
+    def test_master_contact_number_requires_active_valid_mobile(self):
+        from abenext_engage.live_phone_policy import master_contact_number
+        self.assertEqual(master_contact_number({"status":"Active","mobile_number":"+12025550101"}),"+12025550101")
+        for row in (None,{},{"status":"Inactive","mobile_number":"+12025550101"},{"status":"Active","mobile_number":"2025550101"},{"status":"Active","mobile_number":""}):
+            with self.assertRaises(ValueError):master_contact_number(row)
+
     def test_defaults_locked(self):
         self.assertEqual(validate(defaults()),defaults())
         self.assertFalse(readiness(True,True,True,True)["live_enabled"])
