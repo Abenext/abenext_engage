@@ -10,7 +10,7 @@ from abenext_engage.provider_credentials import private_dir,read_cipher,store_ci
 from abenext_engage.e1_policy import attempt_lock
 from abenext_engage.gemini_setup import protected_post
 from abenext_engage.chat_channel_policy import CHANNELS,validate,public
-from abenext_engage.e4_policy import reply
+from abenext_engage.e4_policy import reply,reviewed_source
 from abenext_engage.e2_policy import text_value
 
 def enabled():
@@ -38,10 +38,8 @@ def load(channel):
 def links(data):
     agent=frappe.db.get_value(AGENT,data["agent"],["agent_name","ai_provider","language","status"],as_dict=True)
     source=frappe.db.get_value(KNOW,data["source"],["name","title","source_type","question","content","status","language","modified"],as_dict=True)
-    if not agent or agent.status!="Draft" or not agent.ai_provider or not source or source.status!="Ready for Preview":
+    if not agent or agent.status!="Draft" or not agent.ai_provider or not source or not reviewed_source(source,agent.language):
         raise ValueError("Saved AI agent and reviewed source required")
-    if agent.language!="English + Urdu" and source.language not in (agent.language,"English + Urdu"):
-        raise ValueError("Knowledge language must match agent")
     return agent,source
 
 @frappe.whitelist(methods=["GET"])
