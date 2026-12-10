@@ -7,5 +7,14 @@ class InstallWiringTests(unittest.TestCase):
         source=(ROOT/"release/install.py").read_text()
         self.assertLess(source.index('"install-app", APP'),source.index('"abenext_engage.install_setup.ensure_ready"'))
         self.assertLess(source.index('"abenext_engage.install_setup.ensure_ready"'),source.index('archive.unlink()'))
+    def test_private_runtime_and_artifact_bootstrap(self):
+        source=(ROOT/"release/install.py").read_text()
+        self.assertIn('cmd(venv / "bin/python", "-m", "unittest", "discover", "-s", "tests", "-v", cwd=apps / APP)',source)
+        self.assertIn('cmd(venv / "bin/python", "-m", "pip", "install", "Jinja2==3.1.6")',source)
+        self.assertLess(source.index('media/prepare_live_storage.py'),source.index('abenext_engage.gui_check.server_check'))
+        self.assertIn('private, "--initialize")',source)
+        self.assertIn('test_common_voice_playback.js',source)
+        self.assertIn('test_engage_status.js',source)
+
     def test_no_web_key_bootstrap(self):
         self.assertNotIn("@frappe.whitelist",(ROOT/"abenext_engage/install_setup.py").read_text())
