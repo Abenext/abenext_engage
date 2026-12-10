@@ -89,6 +89,13 @@ def snapshot():
         route["knowledge_context"]=reference
         route["knowledge_digest"]=knowledge_hash
         route["digest"]=hashlib.sha256(canonical({"base_digest":route["digest"],"knowledge_digest":knowledge_hash})).hexdigest()
+    if flag("abenext_engage_live_public_search"):
+        if mode!="central" or not flag("abenext_engage_live_public_search_confirmed"):
+            raise PermissionError("Separate central public-search approval required")
+        if flag("abenext_engage_live_knowledge_enabled") or flag("abenext_engage_live_commitment_drafts") or flag("abenext_engage_live_callbacks_enabled"):
+            raise PermissionError("Public search cannot be combined with private knowledge or callback workflows")
+        route["public_search"]=True
+        route["digest"]=hashlib.sha256(canonical({"base_digest":route["digest"],"public_search":True})).hexdigest()
     if flag("abenext_engage_live_callbacks_enabled"):
         route["callback_dispatch_allowed"]=True
         if mode=="central":
@@ -111,6 +118,7 @@ def snapshot():
         if consent_audio:
             approval.update(consent_audio=consent_audio)
     if mode=="central" and route.get("callback_dispatch_allowed"):approval["commercial_callback"]=True
+    if route.get("public_search"):approval["public_search"]=True
     if knowledge_hash is not None:approval["knowledge_digest"]=knowledge_hash
     if route.get("commitment_drafts"):approval["commitment_drafts"]=True
     acceptance=hashlib.sha256(canonical(approval)).hexdigest()
