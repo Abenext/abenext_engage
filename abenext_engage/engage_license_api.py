@@ -57,8 +57,19 @@ def status(agent):
         from abenext_engage.live_route_source import snapshot
         site,route,acceptance=snapshot()
         if route["agent"]!=agent:raise ValueError("Saved route changed")
+        from abenext_engage.live_local_authority import authority
+        from abenext_engage.live_runtime_api import local_health
+        health=local_health()
         result.update(site=site,route_digest=route["digest"],
-                      owner_accepted=frappe.conf.get("abenext_engage_live_owner_acceptance")==acceptance)
+                      owner_accepted=frappe.conf.get("abenext_engage_live_owner_acceptance")==acceptance,
+                      central_mode=authority(frappe.conf.get("abenext_engage_live_authority"))=="central",
+                      media_ready=health["service_reachable"] and health["version_match"] and health["mode"]=="production",
+                      review={"language":route["language"],"incoming":route["settings"]["incoming"],
+                              "outgoing":route["settings"]["outgoing"],"daily_calls":route["settings"]["daily_calls"],
+                              "max_seconds":route["settings"]["max_seconds"],"recording":route["settings"]["recording"],
+                              "transcript":route["settings"]["transcript"],"summary":route["settings"]["automatic_summary"],
+                              "retention_days":route["settings"]["retention_days"],
+                              "consent_tts_voice":route["consent_tts_voice"]})
     except Exception:pass
     return result
 
@@ -106,3 +117,43 @@ def verify(agent,confirmation=None):
                 "reason":"Signed grant verified for this saved route. Production acceptance remains locked."}
     except Exception:
         return {"verified":False,"live_enabled":False,"reason":"Grant check not confirmed. Check central authorization, trusted key, credentials and current route approval."}
+
+
+@frappe.whitelist(methods=["POST"])
+def approve_route(agent,route_digest,confirmation=None,consent_accepted=False,charges_accepted=False):
+    """Approve the exact signed central route; never bypass trust or persistent stop."""
+    require_admin()
+    if not protected_post() or confirmation!="APPROVE_SIGNED_CENTRAL_ROUTE" or consent_accepted is not True or charges_accepted is not True:
+        frappe.throw("Explicit route, disclosure and charges approval required",frappe.PermissionError)
+    try:
+        from abenext_engage.live_local_authority import authority
+        from abenext_engage.live_route_source import snapshot,flag
+        from abenext_engage.live_operator_api import stopped,runtime_state
+        from abenext_engage.live_runtime_api import local_health
+        from abenext_engage.live_artifact_crypto import load_key
+        from abenext_engage.live_call_ledger import Ledger
+        from frappe.installer import update_site_config
+        with attempt_lock(private_dir()):
+            if authority(frappe.conf.get("abenext_engage_live_authority"))!="central" or not flag("abenext_engage_grant_check_enabled") or stopped():
+                raise PermissionError("Current central authorization required")
+            health=local_health()
+            if not (health["service_reachable"] and health["version_match"] and health["mode"]=="production"):
+                raise PermissionError("Matching production service required")
+            load_key(private_dir())
+            if Ledger(private_dir()).active_calls():
+                raise PermissionError("Active or uncertain calls require reconciliation")
+            site,route,acceptance=snapshot()
+            if route["agent"]!=agent or route["digest"]!=route_digest:
+                raise ValueError("Route changed; review again")
+            central,public=config()
+            auth=load_auth()
+            grant=fetch_grant(central,public,auth,site,route_digest,route["settings"])
+            if snapshot()!=(site,route,acceptance) or config()!=(central,public) or load_auth()!=auth or stopped():
+                raise PermissionError("Route or trust changed")
+            # Approval is bound to exact settings and signed grant. No local-owner fallback.
+            update_site_config("abenext_engage_live_owner_acceptance",acceptance)
+            update_site_config("abenext_engage_live_runtime_enabled",1)
+        return {"approved":True,"live_enabled":runtime_state().get("live_enabled") is True,
+                "expires":grant["expires"],"reason":"Exact route approved. Refresh runtime status before calling; no outgoing call was started."}
+    except Exception:
+        return {"approved":False,"reason":"Approval not confirmed. Review signed grant, disclosure, service health and active calls."}
