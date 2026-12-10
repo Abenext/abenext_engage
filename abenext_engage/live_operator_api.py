@@ -6,7 +6,8 @@ from abenext_engage.provider_credentials import private_dir
 from abenext_engage.gemini_setup import protected_post
 from abenext_engage.live_phone_api import load,route
 from abenext_engage.e1_policy import attempt_lock
-from abenext_engage.live_phone_policy import permits,valid_number
+from abenext_engage.live_phone_policy import permits,master_contact_number
+from abenext_engage.agent_policy import valid_id
 from abenext_engage.live_admission import stopped as private_stopped
 
 def stop_path():
@@ -35,7 +36,7 @@ def stop(confirmation=None):
     return {"stop_requested":True,"live_enabled":False,"active_call_termination_confirmed":False}
 
 @frappe.whitelist(methods=["POST"])
-def outgoing_preflight(agent,number,revision,contact_permission=False,charges_confirmed=False):
+def outgoing_preflight(agent,number,revision,contact_permission=False,charges_confirmed=False,contact_id=None):
     require_admin()
     if not protected_post():
         frappe.throw("Protected outgoing request required",frappe.PermissionError)
@@ -45,7 +46,7 @@ def outgoing_preflight(agent,number,revision,contact_permission=False,charges_co
         if not saved or saved["agent"]!=agent or saved["revision"]!=revision or saved["route"]!=fingerprint:
             raise ValueError("Saved route changed")
         if stopped():raise ValueError("Operator stop requested")
-        if not permits(saved["settings"],"outgoing",number):
+        if selected_contact_number(contact_id)!=number or not permits(saved["settings"],"outgoing",number):
             raise ValueError("Destination not approved")
         if contact_permission is not True or charges_confirmed is not True:
             raise ValueError("Explicit confirmations required")
@@ -55,27 +56,32 @@ def outgoing_preflight(agent,number,revision,contact_permission=False,charges_co
     except Exception:
         return {"validated":False,"submitted":False,"live_enabled":False,"reason":"Save the outgoing configuration and approved number, then confirm permission and charges."}
 
+def selected_contact_number(contact_id):
+    if not valid_id(contact_id):
+        raise ValueError("Select an active Engage contact")
+    row=frappe.db.get_value("ABX Engage Contact",contact_id,["status","mobile_number"],as_dict=True)
+    return master_contact_number(row)
+
 @frappe.whitelist(methods=["GET"])
 def contact_options(agent,revision):
-    """Read local Frappe Contacts only on explicit operator request."""
+    """Use the same site contact master as scheduled callbacks."""
     require_admin()
     saved=load()
     fingerprint,_=route(agent)
     if not saved or saved["agent"]!=agent or saved["revision"]!=revision or saved["route"]!=fingerprint or not saved["settings"]["outgoing"]:
         frappe.throw("Current saved outgoing configuration required",frappe.PermissionError)
-    if not frappe.db.exists("DocType","Contact"):
-        return {"rows":[],"reason":"Contact directory unavailable. Enter a number manually."}
-    meta=frappe.get_meta("Contact")
-    fields=[k for k in ("mobile_no","phone") if meta.has_field(k)]
-    if not fields:
-        return {"rows":[],"reason":"No supported phone fields in Contact."}
-    rows=frappe.get_list("Contact",fields=["name",*fields],order_by="modified desc, name asc",limit_page_length=100)
+    if not frappe.db.exists("DocType","ABX Engage Contact"):
+        return {"rows":[],"reason":"Engage contact directory unavailable."}
+    rows=frappe.get_list("ABX Engage Contact",filters={"status":"Active"},
+                         fields=["name","contact_name","status","mobile_number"],
+                         order_by="modified desc, name asc",limit_page_length=100)
     result=[]
     for row in rows:
-        for number in dict.fromkeys(row.get(k) for k in fields):
-            if valid_number(number) and permits(saved["settings"],"outgoing",number):
-                result.append({"label":str(row.name)[:140],"number":number})
-    return {"rows":result,"reason":"Eligible E.164 numbers from up to 100 recent Contacts. Selection is not consent."}
+        try:number=master_contact_number(row)
+        except ValueError:continue
+        if permits(saved["settings"],"outgoing",number):
+            result.append({"name":row.name,"label":str(row.contact_name)[:140],"number":number})
+    return {"rows":result,"reason":"Select an eligible active contact. Selection is not consent."}
 
 def runtime_state():
     from abenext_engage.live_control import exchange
@@ -93,7 +99,7 @@ def call_state():
     return runtime_state()
 
 @frappe.whitelist(methods=["POST"])
-def start_call(agent,number,revision,request_id,contact_permission=False,charges_confirmed=False,confirmation=None):
+def start_call(agent,number,revision,request_id,contact_permission=False,charges_confirmed=False,confirmation=None,contact_id=None):
     require_admin()
     if not protected_post() or confirmation!="AUTHORIZE_APPROVED_OUTGOING_CALL_AND_CHARGES" or contact_permission is not True or charges_confirmed is not True:
         frappe.throw("Protected call permission and charges confirmation required",frappe.PermissionError)
@@ -103,7 +109,7 @@ def start_call(agent,number,revision,request_id,contact_permission=False,charges
         saved=load()
         fingerprint,_=route(agent)
         if (stopped() or not saved or saved["agent"]!=agent or saved["revision"]!=revision or saved["route"]!=fingerprint
-                or not permits(saved["settings"],"outgoing",number) or not isinstance(request_id,str) or not REQUEST.fullmatch("out:"+request_id)):
+                or selected_contact_number(contact_id)!=number or not permits(saved["settings"],"outgoing",number) or not isinstance(request_id,str) or not REQUEST.fullmatch("out:"+request_id)):
             raise PermissionError("Exact saved route and request required")
         return exchange(private_dir(),{"action":"start","agent":agent,"revision":revision,"number":number,"request":request_id,
                      "contact_permission":True,"charges_confirmed":True,"confirmation":confirmation},timeout=40)
