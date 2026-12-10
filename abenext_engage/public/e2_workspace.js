@@ -16,7 +16,17 @@
       opts.headers["X-Frappe-CSRF-Token"] = csrf; opts.body = JSON.stringify({kind,...payload});
     } else path += "?" + new URLSearchParams({kind});
     const response = await fetch(path, opts), result = await response.json();
-    if (!response.ok || result.exc || result.exception || !("message" in result)) throw Error("Request failed");
+    if (!response.ok || result.exc || result.exception || !("message" in result)) {
+      let detail = "Request failed";
+      try {
+        const messages = JSON.parse(result._server_messages || "[]");
+        if (messages.length) {
+          const parsed = JSON.parse(messages[messages.length - 1]);
+          detail = parsed.message || detail;
+        }
+      } catch (_) {}
+      throw Error(detail);
+    }
     return result.message;
   }
   // Show policy eligibility before saving or scheduling; no implicit approval.
