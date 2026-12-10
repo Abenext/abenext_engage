@@ -11,7 +11,7 @@ from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
 from abenext_engage.live_runtime_policy import port,site_name
 
-def plan(bench,site,listen):
+def plan(bench,site,listen,*,central_standby=False):
     site=site_name(site);listen=port(listen)
     bench=Path(bench).resolve(strict=True)
     app=bench/"apps/abenext_engage"
@@ -24,7 +24,7 @@ def plan(bench,site,listen):
     user=pwd.getpwuid(root.stat().st_uid).pw_name
     if user=="root" or not re.fullmatch(r"[A-Za-z0-9_-]+",user):
         raise ValueError("Non-root site owner required")
-    args=[str(python),str(script),"--site",site,"--private",str(private),"--port",str(listen),"--locked"]
+    args=[str(python),str(script),"--site",site,"--private",str(private),"--port",str(listen),*(["--production","--central-standby"] if central_standby else ["--locked"])]
     # Supervisor treats percent signs as interpolation and semicolons as comments.
     if any(not re.fullmatch(r"[A-Za-z0-9_./-]+",arg) for arg in args):
         raise ValueError("Unsupported deployment path")
@@ -53,7 +53,8 @@ def main():
     p.add_argument("--bench",required=True);p.add_argument("--site",required=True)
     p.add_argument("--port",type=int,required=True)
     p.add_argument("--format",choices=["json","supervisor","nginx","command"],default="json")
-    a=p.parse_args();result=plan(a.bench,a.site,a.port)
+    p.add_argument("--central-standby",action="store_true")
+    a=p.parse_args();result=plan(a.bench,a.site,a.port,central_standby=a.central_standby)
     print(json.dumps(result,indent=2) if a.format=="json" else
           shlex.join(result["command"]) if a.format=="command" else
           result["nginx_locations" if a.format=="nginx" else "supervisor"])
