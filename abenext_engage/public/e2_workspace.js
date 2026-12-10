@@ -80,7 +80,7 @@
     form.addEventListener("change",updateReview);
     new MutationObserver(updateReview).observe(dialog,{attributes:true,attributeFilter:["open"]});
     generate.addEventListener("click",async()=>{
-      if(generate.disabled||!window.confirm("Authorize sending the isolated fictional call transcript to the selected AI provider? Charges and provider retention may apply. Existing notes are replaced only if a valid draft returns."))return;
+      if(generate.disabled||!window.confirm("Authorize sending the selected call transcript to the AI provider? Charges and provider retention may apply. Existing notes are replaced only if a valid draft returns."))return;
       const call=id("e2-call_log").value,agent=id("e2-agent").value,notes=id("e2-summary").value;
       reviewBusy=true;busy=true;id("e2-save").disabled=true;updateReview();
       reviewStatus.textContent="Generating one authorized review draft…";
