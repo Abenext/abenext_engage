@@ -20,13 +20,13 @@ function choose(){
  if(a?.ai_provider==="Google Gemini"){source.add(new Option("General AI knowledge","__general__"));source.add(new Option("Public internet search","__web__"));}
  availableSources.forEach(r=>source.add(new Option(r.title+" — "+r.language,r.name)));
  ready=!!a||(!agent.value&&isolatedReady);newSession();consent.checked=false;
- id("ai-chat-capability").textContent=a?a.agent_name+" · "+a.ai_provider+" · Site-authorized fictional text preview":isolatedReady?"One isolated AI request armed":"Operator authorization or key required";sync();
+ id("ai-chat-capability").textContent=a?a.agent_name+" · "+a.ai_provider+" · Site-authorized AI response":isolatedReady?"One isolated AI request armed":"Operator authorization or key required";sync();
 }
 api("capability").then(data=>{
  if(!data.enabled){id("ai-chat-capability").textContent="AI generation locked on this site";return;}
  isolatedReady=data.ready===true;availableAgents=Array.isArray(data.agents)?data.agents:[];
  agent.replaceChildren();
- if(data.isolated)agent.add(new Option("Isolated operator test",""));
+ if(data.isolated)agent.add(new Option("Authorized AI connection",""));
  availableAgents.forEach(a=>agent.add(new Option(a.agent_name+" — "+a.ai_provider,a.name)));
  if(!agent.options.length)return;
  availableSources=Array.isArray(data.sources)?data.sources:[];
