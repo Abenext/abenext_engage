@@ -94,7 +94,7 @@ def runtime_health():
     result={"version":__version__,"package_version":metadata,"version_match":metadata==__version__,"runtime_present":python.is_file(),"dependencies_ready":False}
     if result["runtime_present"]:
         try:
-            check=subprocess.run([str(python),"-c","import starlette,uvicorn,websockets,twilio; assert websockets.__version__ == '15.0.1'"],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,timeout=8)
+            check=subprocess.run([str(python),"-c","import starlette,uvicorn,websockets,twilio,pypdf,openpyxl,defusedxml; assert websockets.__version__ == '15.0.1'"],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,timeout=8)
             result["dependencies_ready"]=check.returncode==0
         except (OSError,subprocess.SubprocessError):
             pass
