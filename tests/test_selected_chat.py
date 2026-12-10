@@ -23,6 +23,15 @@ class SelectedChatTests(unittest.TestCase):
         self.assertEqual(r["answer"],"Blue seven")
         self.assertEqual(r["usage"]["input_tokens"],20)
         self.assertNotIn("tools",json.loads(o.requests[0].data))
+    def test_gemini_same_provider_reference_chat(self):
+        config={"provider":"Google Gemini","model":"gemini-2.5-flash","key":"AIza"+"x"*35}
+        o=Opener({"candidates":[{"finishReason":"STOP","content":{"parts":[{"text":"Blue seven"}]}}],
+                  "usageMetadata":{"promptTokenCount":20,"candidatesTokenCount":3,"totalTokenCount":23}})
+        result=run(config,{"model":config["model"],"language":"English","question":"Code?","source":{"content":"Blue seven"}},"",o)
+        self.assertEqual(result["answer"],"Blue seven")
+        self.assertTrue(o.requests[0].full_url.startswith("https://generativelanguage.googleapis.com/"))
+        self.assertNotIn("tools",json.loads(o.requests[0].data))
+
     def test_gateway(self):
         endpoint="http://127.0.0.1:11434"
         config=profile_payload("Ollama",{"endpoint":endpoint,"key":"","model":"test:latest"},{"Ollama":endpoint})
