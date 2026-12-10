@@ -61,6 +61,10 @@ class ExecutionTests(unittest.TestCase):
             callback_approval(record,self.rule,{**contact,"mobile_number":"+12025550102"},route,until,self.now)
         with self.assertRaises(PermissionError):
             callback_approval(record,self.rule,contact,route,(self.now+dt.timedelta(seconds=10)).isoformat(),self.now)
+        from abenext_engage.execution_policy import central_callback_until
+        central={**route,"authorization_mode":"central","central_callback_entitled":True}
+        window=central_callback_until(record,self.rule,central,self.now)
+        self.assertEqual(callback_approval(record,self.rule,contact,central,window,self.now)["number"],contact["mobile_number"])
         name=live_job_id(record["name"])
         self.assertNotEqual(name,job_id(record["name"],contact["name"]))
         self.assertEqual(callback_request(name,1),callback_request(name,1))
