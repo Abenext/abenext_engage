@@ -174,7 +174,8 @@ def staging_grant_check(confirmation=None):
     central,public=config()
     auth=load_auth()
     digest=hashlib.sha256(("abenext-engage-staging-check:"+site).encode()).hexdigest()
-    grant=fetch_grant(central,public,auth,site,digest,defaults())
+    minimum={**defaults(),"daily_calls":1,"max_seconds":30}
+    grant=fetch_grant(central,public,auth,site,digest,minimum)
     if config()!=(central,public) or load_auth()!=auth:
         raise PermissionError("Trust changed")
     options=defaults()
