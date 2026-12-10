@@ -127,3 +127,44 @@ def validate_settings(values):
     if profile["support_email"] and not re.fullmatch(r"[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+",profile["support_email"]):
         raise ValueError("Enter a valid support email")
     return {"workspace_name":name,"default_language":language,"default_timezone":zone,**profile}
+
+
+# Asset identity follows actual public source, even for same-version fixes.
+from functools import lru_cache
+from hashlib import sha256
+from pathlib import Path
+
+@lru_cache(maxsize=8)
+def _asset_hash(version, files):
+    digest=sha256(version.encode("utf-8"))
+    for filename, _, _ in files:
+        path=Path(filename)
+        digest.update(path.name.encode("utf-8")+b"\0")
+        digest.update(sha256(path.read_bytes()).digest())
+    return digest.hexdigest()[:24]
+
+def asset_revision(root=None):
+    from abenext_engage import __version__
+    public=Path(root) if root is not None else Path(__file__).resolve().parent/"public"
+    files=[]
+    for path in sorted(public.iterdir()):
+        if path.suffix in (".js",".css") and path.is_file():
+            st=path.stat()
+            files.append((str(path),st.st_mtime_ns,st.st_size))
+    if not files:
+        raise RuntimeError("Missing Engage assets")
+    return _asset_hash(__version__,tuple(files))
+
+def release_version(value):
+    if not isinstance(value,str) or not re.fullmatch(r"v?(0|[1-9][0-9]{0,5})\.(0|[1-9][0-9]{0,5})\.(0|[1-9][0-9]{0,5})",value):
+        raise ValueError("Stable version required")
+    return tuple(int(part) for part in value.lstrip("v").split("."))
+
+def release_summary(payload, installed):
+    current=release_version(installed)
+    if not isinstance(payload,dict) or payload.get("draft") is not False or payload.get("prerelease") is not False:
+        raise ValueError("Published stable release required")
+    latest=release_version(payload.get("tag_name"))
+    return {"installed_version":installed,"latest_version":".".join(map(str,latest)),
+            "state":"update_available" if latest>current else "current" if latest==current else "development_ahead",
+            "automatic_install":False}

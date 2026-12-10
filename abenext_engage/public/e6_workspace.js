@@ -28,6 +28,55 @@
   if(!id("e6-readiness"))return;
   const preview=id("e6-preview-setup");
   let previewReady=false;
+  let supportReport=null,releaseInfo=null;
+  const pageVersion=document.querySelector('meta[name="engage-version"]')?.content||"";
+  const pageRevision=document.querySelector('meta[name="engage-asset-revision"]')?.content||"";
+  const updateStatus=id("e6-update-status"),updateCheck=id("e6-update-check");
+  function refreshWorkspace(){
+    const target=new URL(window.location.href);
+    target.searchParams.set("_engage_refresh",Date.now().toString());
+    window.location.replace(target.href);
+  }
+  id("e6-update-refresh").addEventListener("click",refreshWorkspace);
+  function versionCheck(data){
+    const match=!!pageVersion&&!!pageRevision&&pageVersion===data.version&&pageRevision===data.asset_revision;
+    id("e6-installed-version").textContent=data.version||"Unknown";
+    id("e6-update-match").textContent=match?"Up to date":"Refresh required";
+    id("e6-update-match").dataset.match=String(match);
+    supportReport={version:data.version,asset_revision:data.asset_revision,browser_version:pageVersion,
+      browser_revision:pageRevision,browser_server_match:match,
+      runtime_ready:data.runtime_health?.ready===true,encryption_valid:data.installation?.encryption_key_format_valid===true,
+      media_reachable:data.media_health?.service_reachable===true,media_version_match:data.media_health?.version_match===true,
+      live_authorized:data.authorization?.live_enabled===true,license_grant_active:data.authorization?.central_grant_active===true,
+      schema_checks:data.schemas.filter(x=>x.installed&&x.empty_permissions).length,schema_total:data.schemas.length};
+    id("e6-update-report").disabled=false;
+    if(!match){
+      updateStatus.textContent="Browser and server versions differ. Refreshing the workspace once.";
+      try{
+        const marker="engage-refresh:"+pageVersion+":"+pageRevision+":"+data.version+":"+data.asset_revision;
+        if(sessionStorage.getItem(marker)!=="1"){sessionStorage.setItem(marker,"1");refreshWorkspace();}
+        else updateStatus.textContent="Mismatch persists. Copy Support Report and contact the server administrator.";
+      }catch(_){updateStatus.textContent="Version mismatch. Use Refresh Workspace, then contact the server administrator if it persists.";}
+    }
+  }
+  updateCheck.addEventListener("click",async()=>{
+    updateCheck.disabled=true;updateCheck.setAttribute("aria-busy","true");
+    id("e6-update-state").textContent="Checking…";
+    try{
+      const result=await api("check_updates");releaseInfo=result;
+      id("e6-latest-release").textContent=result.latest_version||"—";
+      const states={update_available:"Update available",current:"Latest published version",development_ahead:"Development version",no_release:"No published release",unavailable:"Check unavailable"};
+      id("e6-update-state").textContent=states[result.state]||"Not verified";
+      updateStatus.textContent=result.state==="update_available"?"Published update available. Server administrator approval and maintenance are required.":result.state==="no_release"?"No stable release is published. Development code is not a customer update.":result.state==="development_ahead"?"This installation is newer than the published release; do not downgrade.":result.state==="current"?"Installed version matches the latest published version.":"Release check failed. Retry later or contact the server administrator.";
+    }catch(_){id("e6-update-state").textContent="Check unavailable";updateStatus.textContent="Update check unavailable. No software was changed.";}
+    finally{updateCheck.disabled=false;updateCheck.removeAttribute("aria-busy");}
+  });
+  id("e6-update-report").addEventListener("click",async()=>{
+    if(!supportReport)return;
+    const safe={...supportReport,published_release:releaseInfo?.latest_version||null,release_status:releaseInfo?.state||"not_checked"};
+    try{await navigator.clipboard.writeText(JSON.stringify(safe,null,2));updateStatus.textContent="Support report copied. Share it with your server administrator.";}
+    catch(_){updateStatus.textContent="Clipboard unavailable. Share the visible status with your server administrator.";}
+  });
   function health(key,state,label,next){
     id("e6-"+key+"-card").dataset.state=state;
     id("e6-"+key+"-state").textContent=label;
@@ -40,6 +89,7 @@
     try{
       const data=await api("readiness");
       if(!Array.isArray(data?.schemas))throw Error("Invalid result");
+      versionCheck(data);
       id("e6-encryption-state").textContent=data.installation?.encryption_key_format_valid===true?"Encryption configuration: available (key format valid).":"Encryption configuration: administrator attention required. Credentials cannot be saved until secure setup is complete.";
       let passed=0;
       data.schemas.forEach(item=>{
@@ -60,7 +110,7 @@
       health("media",media.service_reachable&&media.version_match?"ready":"attention",media.service_reachable?(media.version_match?"Connected":"Version mismatch"):"Not connected",media.service_reachable&&media.version_match?"Service reachable. Calling requires separate authorization.":media.service_reachable?"Server administrator: restart the matching media service.":"Server administrator: configure the media service.");
       health("authorization",auth.stop_requested?"attention":auth.live_enabled?"ready":"locked",auth.stop_requested?"Stopped":auth.live_enabled?"Authorized":"Locked",auth.live_enabled&&!auth.stop_requested?(auth.dispatch_available?"Dispatch available.":"Dispatch not available."):"Review license and call permissions in Voice Studio.");
       health("license",auth.central_grant_active?"ready":"attention",auth.central_grant_active?"Verified":license.credentials_saved?"Verification pending":license.trust_configured?"Credentials required":"Not configured",auth.central_grant_active?"Central grant active.":license.credentials_saved?"Verify the saved route in Voice Studio.":license.trust_configured?"Enter license credentials in Voice Studio.":"Administrator: configure trusted central server.");
-    }catch(_){status.textContent="Checks unavailable. No readiness result verified.";for(const k of ["runtime","media","authorization","license"])health(k,"unknown","Not verified","Refresh checks before continuing.");}
+    }catch(_){supportReport=null;id("e6-update-report").disabled=true;id("e6-update-match").textContent="Not verified";status.textContent="Checks unavailable. No readiness result verified.";for(const k of ["runtime","media","authorization","license"])health(k,"unknown","Not verified","Refresh checks before continuing.");}
     finally{id("e6-refresh").disabled=false;id("e6-refresh").removeAttribute("aria-busy");}
   }
   preview?.addEventListener("click",async()=>{

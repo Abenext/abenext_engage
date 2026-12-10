@@ -45,3 +45,8 @@ WhatsApp staging supports a single authenticated recent incoming text from an ex
 ## Standard Bench installation preparation
 
 For a fresh explicitly authorized site installation, Frappe's existing `before_install` hook now prepares the pinned site-private media runtime, preserves or initializes the site encryption key and prepares the artifact key. It checks exact runtime dependency versions and pip consistency; repeated preparation reuses a compatible runtime. Failures stop installation rather than enabling a partial runtime. No web request may install packages. This removes the separate runtime/key maintenance commands for a normal successful installation. It does not automatically grant commercial entitlement, provision root-managed Supervisor/Nginx services, or enable calls/messages. Use the Administrator onboarding page for consent-based configuration. Shared-bench installation still requires backup and an authorized maintenance window; fresh mixed-site acceptance remains pending.
+
+
+## Update Center
+
+Administrator Setup & Readiness compares the rendered workspace version and public asset fingerprint with the running server. Asset URLs include the fingerprint; onboarding refreshes a mismatch once per observed version pair. A manual refresh and non-secret support report are available. GitHub release discovery uses a fixed HTTPS public endpoint cached for five minutes. A published release is not a deployment authorization. The browser cannot pull code, migrate, install packages, or restart workers. Authorized maintenance must back up affected sites and coordinate shared-bench impact. Existing CLI maintenance does not implement a complete multi-site transactional update or rollback. No automatic deployment or recovery is claimed.

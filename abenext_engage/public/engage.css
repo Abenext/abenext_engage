@@ -500,3 +500,11 @@ body.engage-workspace .engage-local-list-tools>button{min-height:34px;white-spac
 .engage-workspace .engage-secret-toggle:hover:not(:disabled),.engage-workspace .engage-secret-toggle[aria-pressed=true]{background:#fce8f0;color:#c9094b}
 .engage-workspace .engage-secret-toggle:focus-visible{outline:2px solid #c9094b;outline-offset:1px}
 .engage-workspace .engage-secret-toggle:disabled{opacity:.4;cursor:not-allowed}
+
+/* Administrator update center */
+#e6-update-center{margin:0 0 20px}
+#e6-update-center .provider-list-toolbar{margin:0 0 12px;align-items:center;flex-wrap:wrap}
+#e6-update-center .e6-update-grid{margin:12px 0}
+#e6-update-match[data-match=true]{color:#15803d}
+#e6-update-match[data-match=false]{color:#a15c09}
+#e6-update-center .studio-help{overflow-wrap:anywhere}

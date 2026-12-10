@@ -32,6 +32,25 @@ class TestingRelease(unittest.TestCase):
         template=(root/"templates/engage/workspace.html").read_text()
         self.assertEqual(re.findall(r'gui_check\.js\?v=([^&"]+)',template),[__version__])
 
+    def test_update_release_policy_and_asset_identity(self):
+        from tempfile import TemporaryDirectory
+        from pathlib import Path
+        from abenext_engage.e6_policy import release_summary, asset_revision
+        release={"tag_name":"v0.1.143","draft":False,"prerelease":False}
+        self.assertEqual(release_summary(release,"0.1.142")["state"],"update_available")
+        self.assertFalse(release_summary(release,"0.1.142")["automatic_install"])
+        self.assertEqual(release_summary(release,"0.1.144")["state"],"development_ahead")
+        for bad in ({"draft":True},{"prerelease":True},{"tag_name":"main"},{"tag_name":"v0.1.143-beta"}):
+            with self.assertRaises(ValueError):
+                release_summary({**release,**bad},"0.1.142")
+        with TemporaryDirectory() as temp:
+            p=Path(temp)/"app.js"
+            p.write_text("first")
+            first=asset_revision(temp)
+            self.assertEqual(first,asset_revision(temp))
+            p.write_text("changed content")
+            self.assertNotEqual(first,asset_revision(temp))
+
     def test_inventory(self):
         rows=milestones()
         self.assertEqual([r["number"] for r in rows],list(range(1,13)))

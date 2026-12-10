@@ -43,4 +43,5 @@ def server_check():
         checks["encryption"]=status()["encryption_key_format_valid"]
     except Exception:
         checks["runtime"]=False
-    return {"version":__version__,"passed":all(checks.values()),"checks":checks,"details":details,"external_requests":0,"live_acceptance":False}
+    from abenext_engage.e6_policy import asset_revision
+    return {"version":__version__,"asset_revision":asset_revision(),"passed":all(checks.values()),"checks":checks,"details":details,"external_requests":0,"live_acceptance":False}
