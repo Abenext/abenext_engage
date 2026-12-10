@@ -147,7 +147,7 @@ def main():
             cmd(python, "-m", "venv", venv)
             cmd(venv / "bin/python", "-m", "pip", "install", "-r", tmp / APP / "media/requirements.txt")
             cmd(venv / "bin/python", "-m", "pip", "check")
-            cmd(venv / "bin/python", "-c", "import starlette,uvicorn,websockets,twilio")
+            cmd(venv / "bin/python", "-c", "import starlette,uvicorn,websockets,twilio,pypdf,openpyxl,defusedxml")
             (tmp / APP).rename(apps / APP)
             cmd(python, "-m", "pip", "install", "--no-deps", "-e", apps / APP)
             with (sites / "apps.txt").open("a+") as f:
