@@ -1,12 +1,16 @@
 """Proposed Central Server grant exchange. No telephone or provider actions."""
 import base64
+import hashlib
+import hmac
+import secrets
+import time
 import json
 import re
 import urllib.request
 from urllib.parse import urlsplit
 from abenext_engage.live_authorization_policy import verify_grant,check_settings
 
-ENDPOINT="/api/method/abenext_server.engage_grant_api.verify"
+ENDPOINT="/api/method/abenext_server.api.process"
 
 def origin(value):
     if not isinstance(value,str) or len(value)>253:
@@ -51,10 +55,20 @@ def fetch_grant(central,key,auth,site,digest,settings):
     url=origin(central)+ENDPOINT
     decode(key,32)
     token=credentials(auth["key"],auth["secret"])
-    body=json.dumps({"site":site,"route_digest":digest},separators=(",",":")).encode()
-    req=urllib.request.Request(url,data=body,headers={"Content-Type":"application/json","Accept":"application/json","Authorization":"token "+token["key"]+":"+token["secret"]},method="POST")
+    body=json.dumps({"site_url":site,"task":"engage.grant","timestamp":int(time.time()),
+                     "nonce":secrets.token_hex(24),"payload":{"route_digest":digest}},separators=(",",":")).encode()
+    signature=hmac.new(token["secret"].encode("utf-8"),body,hashlib.sha256).hexdigest()
+    req=urllib.request.Request(url,data=body,headers={"Content-Type":"application/json","Accept":"application/json",
+                              "X-Abenext-License":token["key"],"X-Abenext-Signature":signature},method="POST")
     opener=urllib.request.build_opener(urllib.request.ProxyHandler({}),NoRedirect())
     with opener.open(req,timeout=8) as res:
         raw=res.read(16385)
         if res.status!=200 or len(raw)>16384:raise ValueError("Invalid grant response")
-    return accept_response(json.loads(raw),key,site,digest,settings)
+    data=json.loads(raw)
+    message=data.get("message") if isinstance(data,dict) else None
+    if not isinstance(message,dict) or message.get("ok") is not True:
+        raise ValueError("Central license refused")
+    result=message.get("result")
+    if not isinstance(result,dict) or set(result)!={"grant","signature"}:
+        raise ValueError("Invalid signed central grant")
+    return accept_response({"message":{"ok":True,**result}},key,site,digest,settings)
