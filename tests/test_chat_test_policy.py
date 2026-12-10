@@ -22,6 +22,12 @@ class ChatTests(unittest.TestCase):
     def make(self,source=None,history=None):
         return prepare(self.label,"English","Repeat code",source or self.source,history or [],"gpt-realtime")
 
+    def test_software_reference_uses_shared_knowledge_policy(self):
+        source={**self.source,"source_type":"Software Documentation","content":"Printer configuration requires a driver."}
+        self.assertEqual(self.make(source=source)["source"]["content"],source["content"])
+        with self.assertRaises(ValueError):
+            self.make(source={**source,"status":"Archived"})
+
     def test_memory_bound(self):
         payload=self.make(history=[self.history])
         self.assertEqual(payload["previous_turns"][0]["answer"],"Blue seven")
