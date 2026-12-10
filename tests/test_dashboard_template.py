@@ -232,6 +232,15 @@ class DashboardTests(unittest.TestCase):
             self.assertNotIn('id="agent-form"', html)
             self.assertEqual(html.count('aria-current="page"'), 1)
 
+    def test_live_contact_master_picker(self):
+        html=self.render("engage_studio")
+        self.assertIn('id="live-phone-contact"',html)
+        self.assertIn('id="live-phone-contact-note"',html)
+        js=(ROOT/"abenext_engage/public/live_phone.js").read_text()
+        self.assertIn("numbers.readOnly=masterMode",js)
+        self.assertIn("approved_contact:masterMode?contact.value",js)
+        self.assertIn("Separate owner acceptance is required",js)
+
     def test_live_renewal_controls(self):
         html=self.render("engage_studio")
         self.assertIn('id="live-renewal-panel"',html)
