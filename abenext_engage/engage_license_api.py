@@ -54,8 +54,11 @@ def status(agent):
         result["credentials_saved"]=True
     except Exception:pass
     try:
-        site,digest,_=binding(agent)
-        result.update(site=site,route_digest=digest)
+        from abenext_engage.live_route_source import snapshot
+        site,route,acceptance=snapshot()
+        if route["agent"]!=agent:raise ValueError("Saved route changed")
+        result.update(site=site,route_digest=route["digest"],
+                      owner_accepted=frappe.conf.get("abenext_engage_live_owner_acceptance")==acceptance)
     except Exception:pass
     return result
 
@@ -92,13 +95,13 @@ def verify(agent,confirmation=None):
             if route["agent"]!=agent:raise ValueError("Saved route changed")
             central,public=config()
             grant=fetch_grant(central,public,load_auth(),site,route["digest"],route["settings"])
-            if snapshot()!=(site,route,acceptance):raise ValueError("Route changed")
+            if snapshot()!=(site,route,acceptance) or config()!=(central,public):raise ValueError("Route or trust changed")
             health=local_health()
             load_key(private_dir())
             checks={"signed_grant":True,"route_matches":True,"limits_match":True,
                     "media_reachable":health["service_reachable"],"media_version_matches":health["version_match"],
                     "artifact_key":True,"stop_not_requested":not stopped(),
-                    "production_route_loader_accepted":False,"provider_acceptance":False}
+                    "production_route_loader_accepted":frappe.conf.get("abenext_engage_live_owner_acceptance")==acceptance,"provider_acceptance":False}
         return {"verified":True,"expires":grant["expires"],"checks":checks,"live_enabled":False,
                 "reason":"Signed grant verified for this saved route. Production acceptance remains locked."}
     except Exception:
