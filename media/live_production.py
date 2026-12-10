@@ -161,9 +161,10 @@ def broker(private,site,*,standby=False):
                 await proc.wait()
     return read
 
-async def serve(private,site,port,*,standby=False):
+async def serve(private,site,port,*,standby=False,central_standby=False):
     import uvicorn
     source=broker(private,site,**({"standby":True} if standby else {}))
+    if standby and central_standby:raise PermissionError("Choose one standby mode")
     if standby:
         if site!="abenext.com":raise PermissionError("Standby is restricted to the owner site")
         async def local_source():
@@ -171,6 +172,12 @@ async def serve(private,site,port,*,standby=False):
             if result["route"].get("authorization_mode")!="local-owner":raise PermissionError("Standalone authorization required")
             return result
         runtime=Production(private,site,local_source)
+    elif central_standby:
+        async def central_source():
+            result=await source()
+            if result["route"].get("authorization_mode")!="central":raise PermissionError("Central signed authorization required")
+            return result
+        runtime=Production(private,site,central_source)
     else:
         runtime=Production(private,site,source)
         # Default production startup still requires current authorization.
