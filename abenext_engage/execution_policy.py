@@ -88,6 +88,26 @@ def callback_subject(value):
     from abenext_engage.e2_policy import text_value
     return text_value(value,100,True)
 
+def callback_route_allowed(route):
+    return (route.get("authorized") is True and route.get("callback_dispatch_allowed") is True
+            and (route.get("authorization_mode")=="local-owner"
+                 or (route.get("authorization_mode")=="central" and route.get("central_callback_entitled") is True)))
+
+
+def central_callback_until(record,rule,route,now):
+    """Bounded deterministic approval window, never an extension of a signed grant."""
+    rule=validate_rule(rule)
+    plan=preview(record,rule,now)
+    if plan["state"] not in ("Due","Scheduled"):
+        raise PermissionError("Pending active callback required")
+    due=utc(plan["scheduled_utc"])
+    duration=route["settings"]["max_seconds"]+60
+    end=due+dt.timedelta(seconds=300+duration*(1+rule["max_retries"])+60*rule["retry_minutes"]*rule["max_retries"])
+    if end>now+dt.timedelta(hours=24) or end<=now:
+        raise PermissionError("Commercial callback must fit within the next 24 hours")
+    return end.isoformat(timespec="microseconds")
+
+
 def callback_approval(record,rule,contact,route,until,now):
     import json
     from abenext_engage.live_phone_policy import permits
@@ -95,8 +115,8 @@ def callback_approval(record,rule,contact,route,until,now):
     plan=preview(record,rule,now)
     if rule["action_type"]!="Callback" or plan["state"] not in ("Due","Scheduled"):
         raise PermissionError("Pending active callback required")
-    if route.get("authorized") is not True or route.get("authorization_mode")!="local-owner" or route.get("callback_dispatch_allowed") is not True:
-        raise PermissionError("Standalone owner authorization required")
+    if not callback_route_allowed(route):
+        raise PermissionError("Approved callback authorization required")
     if route["settings"].get("automatic_greeting") is not True:
         raise PermissionError("Enable the saved automatic greeting for scheduled callbacks")
     if route["settings"]["outgoing_mode"]!="approved" or not permits(route["settings"],"outgoing",contact.get("mobile_number")):
