@@ -6,6 +6,8 @@ const csrf=document.querySelector('meta[name="engage-csrf"]')?.content;
 const flags=["incoming","outgoing","automatic_greeting","recording","transcript","automatic_summary"],limits=["max_seconds","daily_calls","retention_days"];
 const field=k=>id("live-phone-"+k);
 let revision="",generation=0,busy=false,loaded=false,report=null,policyDirty=false;
+const contact=field("contact"),numbers=field("numbers"),contactNote=field("contact-note");
+let candidates=[],masterMode=false,originalNumbers="";
 function button(b,state,label){if(state)b.dataset.testState=state;else delete b.dataset.testState;b.textContent=label;b.setAttribute("aria-busy",String(state==="working"));paint();}
 function paint(){
  const checks=report?.checks||{}, route=Boolean(report?.route&&!report?.other_agent), policy=route&&checks.configuration_matches_route===true&&!policyDirty, runtime=policy&&report?.live_enabled===true;
@@ -23,6 +25,24 @@ function paint(){
 }
 controls.addEventListener("input",()=>{policyDirty=true;paint();});
 controls.addEventListener("change",()=>{policyDirty=true;paint();});
+function showContact(d){
+ masterMode=d?.contact_master_mode===true;
+ candidates=masterMode?(d.contact_candidates||[]):[];
+ originalNumbers=numbers.value;
+ field("contact-group").hidden=!masterMode;
+ numbers.readOnly=masterMode;
+ field("numbers-label").textContent=masterMode?"Approved mobile (from Contacts)":"Approved numbers (E.164, one per line)";
+ contact.replaceChildren(new Option("Keep saved approval / select contact",""),...candidates.map(r=>new Option(r.label+" · "+r.number,r.name)));
+ contact.value="";
+ contactNote.textContent=masterMode?(candidates.some(r=>r.number===originalNumbers)?"Existing approval is unchanged. Select a contact only to review or change the draft.":"Saved approval does not match a listed active contact. Select the correct master contact; no automatic authorization."):"";
+}
+contact.addEventListener("change",()=>{
+ if(!masterMode)return;
+ const chosen=candidates.find(r=>r.name===contact.value);
+ numbers.value=chosen?chosen.number:originalNumbers;
+ contactNote.textContent=chosen?(chosen.number===originalNumbers?"Selected contact matches the saved approved number.":"New destination draft. Separate owner acceptance is required before live calls."):"Existing saved approval preserved.";
+ policyDirty=true;paint();
+});
 function numberVisibility(){id("live-phone-number-group").hidden=!(field("incoming_mode").value==="approved"||field("outgoing_mode").value==="approved");}
 for(const k of ["incoming_mode","outgoing_mode"])field(k).addEventListener("change",numberVisibility);
 function sync(){check.disabled=busy||!agent.value;save.disabled=busy||!loaded||!csrf;for(const el of controls.querySelectorAll("input,textarea,select"))el.disabled=busy;}
@@ -33,11 +53,11 @@ if(d.media_health){const p=document.createElement("p");p.dataset.ready=String(d.
 if(d.activation){const p=document.createElement("p");p.dataset.ready=String(d.activation.available===true);p.textContent="Activation: "+d.activation.reason;results.append(p);}
 if(d.route){const p=document.createElement("p");p.textContent=[d.route.provider,d.route.ai_provider,d.route.number,d.route.model,d.route.voice,d.route.language].join(" · ");results.prepend(p);}
 if(!d.route||d.other_agent){if(d.other_agent)status.textContent="A configuration already belongs to another agent. Operator review required.";paint();return;}
-revision=d.revision;for(const k of flags)field(k).checked=d.settings[k]===true;for(const k of limits){const input=field(k),bounds=d.field_limits?.[k];if(bounds){input.min=String(bounds.min);input.max=String(bounds.max);}else{input.removeAttribute("min");input.removeAttribute("max");}input.value=d.settings[k];}field("numbers").value=d.settings.allowed_numbers.join("\n");field("blocked").value=d.settings.blocked_numbers.join("\n");for(const k of ["incoming_mode","outgoing_mode"])field(k).value=d.settings[k];numberVisibility();loaded=true;controls.hidden=false;paint();window.dispatchEvent(new Event("engage-live-config-updated"));
+revision=d.revision;for(const k of flags)field(k).checked=d.settings[k]===true;for(const k of limits){const input=field(k),bounds=d.field_limits?.[k];if(bounds){input.min=String(bounds.min);input.max=String(bounds.max);}else{input.removeAttribute("min");input.removeAttribute("max");}input.value=d.settings[k];}field("numbers").value=d.settings.allowed_numbers.join("\n");field("blocked").value=d.settings.blocked_numbers.join("\n");for(const k of ["incoming_mode","outgoing_mode"])field(k).value=d.settings[k];showContact(d);numberVisibility();loaded=true;controls.hidden=false;paint();window.dispatchEvent(new Event("engage-live-config-updated"));
 }
 async function api(method,payload){const options={credentials:"same-origin",cache:"no-store",redirect:"error",signal:AbortSignal.timeout(20000)};let url="/api/method/abenext_engage.live_phone_api."+method;if(method==="save"){options.method="POST";options.headers={"Content-Type":"application/json","X-Frappe-CSRF-Token":csrf};options.body=JSON.stringify(payload);}else url+="?"+new URLSearchParams(payload);const r=await fetch(url,options);if(!r.ok)throw Error();return (await r.json()).message;}
 agent.addEventListener("change",reset);
 check.addEventListener("click",async()=>{if(check.disabled)return;const g=generation;busy=true;loaded=false;sync();button(check,"working","Checking Live Setup…");status.textContent="Checking local configuration…";try{const d=await api("status",{agent:agent.value});if(g!==generation)return;render(d);if(d?.route&&!d.other_agent){if(id("live-step-2"))id("live-step-2").open=true;}else if(id("live-step-3"))id("live-step-3").open=true;button(check,d?.route?"success":"warning",d?.route?"Saved Route Checked · Recheck":"Route Not Ready · Recheck");}catch(_){if(g===generation){reset();button(check,"error","Check Failed · Recheck");status.textContent="Live configuration check unavailable.";}}finally{busy=false;sync();}});
-save.addEventListener("click",async()=>{if(save.disabled)return;const g=generation;const settings={};for(const k of flags)settings[k]=field(k).checked;for(const k of limits){const input=field(k),n=Number(input.value);if(!input.value.trim()||!Number.isSafeInteger(n)||!input.checkValidity()){input.reportValidity();status.textContent="Enter a valid whole number for "+k.replaceAll("_"," ")+ ".";return;}settings[k]=n;}settings.allowed_numbers=field("numbers").value.split(/\r?\n/).map(x=>x.trim()).filter(Boolean);settings.blocked_numbers=field("blocked").value.split(/\r?\n/).map(x=>x.trim()).filter(Boolean);for(const k of ["incoming_mode","outgoing_mode"])settings[k]=field(k).value;busy=true;sync();button(save,"working","Saving Configuration…");try{const d=await api("save",{agent:agent.value,settings,revision,confirmation:"SAVE_LIVE_CONFIGURATION_DRAFT"});if(g!==generation)return;if(d?.saved===true){render(d);if(id("live-step-3"))id("live-step-3").open=true;button(save,"success","Configuration Draft Saved");}else{loaded=false;status.textContent=d?.reason||"Draft not confirmed. Recheck setup.";button(save,"error","Save Not Confirmed");}}catch(_){if(g===generation){loaded=false;status.textContent="Save not confirmed. Recheck before retrying.";button(save,"error","Save Not Confirmed");}}finally{busy=false;sync();}});
+save.addEventListener("click",async()=>{if(save.disabled)return;const g=generation;const settings={};for(const k of flags)settings[k]=field(k).checked;for(const k of limits){const input=field(k),n=Number(input.value);if(!input.value.trim()||!Number.isSafeInteger(n)||!input.checkValidity()){input.reportValidity();status.textContent="Enter a valid whole number for "+k.replaceAll("_"," ")+ ".";return;}settings[k]=n;}settings.allowed_numbers=field("numbers").value.split(/\r?\n/).map(x=>x.trim()).filter(Boolean);settings.blocked_numbers=field("blocked").value.split(/\r?\n/).map(x=>x.trim()).filter(Boolean);for(const k of ["incoming_mode","outgoing_mode"])settings[k]=field(k).value;busy=true;sync();button(save,"working","Saving Configuration…");try{const d=await api("save",{agent:agent.value,settings,revision,approved_contact:masterMode?contact.value:"",confirmation:"SAVE_LIVE_CONFIGURATION_DRAFT"});if(g!==generation)return;if(d?.saved===true){render(d);if(id("live-step-3"))id("live-step-3").open=true;button(save,"success","Configuration Draft Saved");}else{loaded=false;status.textContent=d?.reason||"Draft not confirmed. Recheck setup.";button(save,"error","Save Not Confirmed");}}catch(_){if(g===generation){loaded=false;status.textContent="Save not confirmed. Recheck before retrying.";button(save,"error","Save Not Confirmed");}}finally{busy=false;sync();}});
 reset();
 })();
