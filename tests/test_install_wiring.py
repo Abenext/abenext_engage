@@ -25,5 +25,35 @@ class InstallWiringTests(unittest.TestCase):
         self.assertIn("p=plan(bench,site,listen)",plan)
         self.assertIn("proc.terminate()",plan)
 
+    def test_standard_install_provisions_runtime_and_key(self):
+        import importlib.util
+        import sys
+        from contextlib import nullcontext
+        from types import ModuleType, SimpleNamespace
+        from unittest.mock import Mock, patch
+        fake=ModuleType("frappe")
+        fake.session=SimpleNamespace(user="Administrator")
+        fake.local=SimpleNamespace(request=None)
+        credentials=ModuleType("abenext_engage.provider_credentials")
+        credentials.private_dir=Mock(return_value=Path("/private"))
+        spec=importlib.util.spec_from_file_location("engage_install_hook_test",ROOT/"abenext_engage/install_setup.py")
+        module=importlib.util.module_from_spec(spec)
+        with patch.dict(sys.modules,{"frappe":fake,"abenext_engage.provider_credentials":credentials}):
+            spec.loader.exec_module(module)
+            with patch.object(module,"_initialize") as encryption, patch.object(module,"_provision_runtime") as runtime, patch.object(module,"attempt_lock",return_value=nullcontext()), patch("abenext_engage.live_artifact_crypto.initialize") as artifact:
+                module.before_install()
+                encryption.assert_called_once_with()
+                runtime.assert_called_once_with()
+                artifact.assert_called_once_with(Path("/private"))
+                fake.local.request=object()
+                with self.assertRaises(RuntimeError):
+                    module.before_install()
+                self.assertEqual(runtime.call_count,1)
+                fake.local.request=None
+                fake.session.user="Guest"
+                with self.assertRaises(RuntimeError):
+                    module.before_install()
+                self.assertEqual(artifact.call_count,1)
+
     def test_no_web_key_bootstrap(self):
         self.assertNotIn("@frappe.whitelist",(ROOT/"abenext_engage/install_setup.py").read_text())
