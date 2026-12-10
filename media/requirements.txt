@@ -3,3 +3,6 @@ uvicorn==0.40.0
 websockets==15.0.1
 twilio==9.10.0
 cryptography==51.0.0
+pypdf==7.3.1
+openpyxl==3.1.5
+defusedxml==0.7.1
