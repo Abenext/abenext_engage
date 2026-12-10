@@ -158,3 +158,35 @@ def approve_route(agent,route_digest,confirmation=None,consent_accepted=False,ch
                 "expires":grant["expires"],"reason":"Exact route approved. Refresh runtime status before calling; no outgoing call was started."}
     except Exception:
         return {"approved":False,"reason":"Approval not confirmed. Review signed grant, disclosure, service health and active calls."}
+
+
+def staging_grant_check(confirmation=None):
+    """CLI-only real central handshake, with no activation or provider traffic."""
+    require_admin()
+    if (getattr(frappe.local,"request",None) or str(frappe.local.site).lower().rstrip(".")=="abenext.com"
+            or confirmation!="VERIFY_STAGING_CENTRAL_GRANT"
+            or type(frappe.conf.get("abenext_engage_grant_check_enabled")) is not int
+            or frappe.conf.get("abenext_engage_grant_check_enabled")!=1):
+        raise PermissionError("Explicit staging CLI grant verification required")
+    from abenext_engage.live_phone_policy import defaults
+    from abenext_engage.live_authorization_policy import check_settings
+    site=str(frappe.local.site)
+    central,public=config()
+    auth=load_auth()
+    digest=hashlib.sha256(("abenext-engage-staging-check:"+site).encode()).hexdigest()
+    grant=fetch_grant(central,public,auth,site,digest,defaults())
+    if config()!=(central,public) or load_auth()!=auth:
+        raise PermissionError("Trust changed")
+    options=defaults()
+    options["max_seconds"]=grant["max_seconds"]
+    options["daily_calls"]=grant["max_daily_calls"]
+    check_settings(grant,options)
+    try:
+        check_settings(grant,{**options,"max_seconds":grant["max_seconds"]+1})
+    except ValueError:
+        pass
+    else:raise RuntimeError("Over-limit settings accepted")
+    return {"signed_grant_verified":True,"site":site,"directions":grant["directions"],
+            "max_daily_calls":grant["max_daily_calls"],"max_seconds":grant["max_seconds"],
+            "expires":grant["expires"],"over_limit_rejected":True,
+            "activation_changed":False,"external_calls":0}
