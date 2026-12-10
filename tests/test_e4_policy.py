@@ -51,6 +51,21 @@ class E4Tests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError,"context capacity"):
             live_context([self.source(source_type="Document Text",content="a"*12000)]*2,"English")
 
+    def test_company_and_software_sources_share_reviewed_retrieval(self):
+        import json
+        from abenext_engage.e4_policy import SOURCE_TYPES, live_context, reviewed_source
+        for kind in SOURCE_TYPES:
+            if kind == "FAQ":
+                continue
+            source=self.source(source_type=kind,content="Printer configuration requires a driver.")
+            self.assertTrue(reviewed_source(source,"English"))
+            self.assertEqual(reply("printer configuration","English",[source])["match_status"],"Document excerpt")
+            self.assertEqual(json.loads(live_context([source],"English"))[0]["source_type"],kind)
+            for status in ("Draft","Archived"):
+                excluded={**source,"status":status}
+                self.assertFalse(reviewed_source(excluded,"English"))
+                self.assertEqual(live_context([excluded],"English"),"[]")
+
     def test_validation(self):
         record={k:v for k,v in self.source().items() if k not in ("name","modified")}
         self.assertEqual(validate_knowledge(record)["title"],"Test FAQ")
