@@ -3,7 +3,7 @@
 const id=k=>document.getElementById(k),form=id("ai-chat-form");
 if(!form)return;
 const csrf=document.querySelector('meta[name="engage-csrf"]')?.content,button=id("ai-chat-send"),session=id("ai-chat-session"),consent=id("ai-chat-consent"),agent=id("ai-chat-agent"),language=id("ai-chat-language");
-let ready=false,busy=false,isolatedReady=false,availableAgents=[],availableSources=[],finished=false;
+let ready=false,busy=false,isolatedReady=false,availableAgents=[],availableSources=[],finished=false,pendingSetup=null;
 function selected(){return availableAgents.find(a=>a.name===agent.value);}
 function sync(){button.disabled=!ready||busy||finished||!csrf||!consent.checked;agent.disabled=busy;language.disabled=busy||!!selected();}
 function newSession(){const bytes=crypto.getRandomValues(new Uint8Array(16));session.value="TEST-AI-"+Array.from(bytes,x=>x.toString(16).padStart(2,"0")).join("");finished=false;}
@@ -14,7 +14,7 @@ async function api(method,payload){
  if(!response.ok||data.exc||data.exception||!("message" in data))throw Error("Unavailable");
  return data.message;
 }
-function choose(){
+function applySetup(data){pendingSetup=data||null;if(!data)return;if(Array.from(agent.options).some(o=>o.value===data.ai_agent))agent.value=data.ai_agent;choose();const source=id("ai-chat-source");if(Array.from(source.options).some(o=>o.value===data.knowledge_source))source.value=data.knowledge_source;if(data.language)language.value=data.language;newSession();consent.checked=false;sync();}\nwindow.addEventListener("engage-chat-setup",e=>applySetup(e.detail));\nfunction choose(){
  const a=selected();if(a)language.value=a.language;
  const source=id("ai-chat-source");source.replaceChildren(new Option("Select knowledge or public question",""));
  if(a?.ai_provider==="Google Gemini"){source.add(new Option("General AI knowledge","__general__"));source.add(new Option("Public internet search","__web__"));}
@@ -30,7 +30,7 @@ api("capability").then(data=>{
  availableAgents.forEach(a=>agent.add(new Option(a.agent_name+" — "+a.ai_provider,a.name)));
  if(!agent.options.length)return;
  availableSources=Array.isArray(data.sources)?data.sources:[];
- form.hidden=false;choose();
+ form.hidden=false;choose();if(pendingSetup)applySetup(pendingSetup);
 
 }).catch(()=>{id("ai-chat-capability").textContent="AI capability unavailable.";}).finally(sync);
 agent.addEventListener("change",choose);
