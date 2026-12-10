@@ -128,10 +128,10 @@ def main():
                 f.write(message + "\n")
                 f.flush()
                 os.fsync(f.fileno())
-        def cmd(*args):
+        def cmd(*args,cwd=bench):
             log("RUN " + " ".join(map(str, args)))
             with (recovery / "commands.log").open("a") as f:
-                subprocess.run(list(map(str, args)), cwd=bench, env=env, stdout=f, stderr=subprocess.STDOUT, check=True, timeout=1800)
+                subprocess.run(list(map(str, args)), cwd=cwd, env=env, stdout=f, stderr=subprocess.STDOUT, check=True, timeout=1800)
         try:
             (recovery / "begin.json").write_text(json.dumps({"commit": a.commit, "site": a.site, "app_existed": False, "venv_existed": False, "archive_sha256": a.sha256, "tmp": str(tmp)}))
             shutil.copy2(sites / "apps.txt", recovery / "apps.txt.before")
@@ -146,6 +146,7 @@ def main():
             venv = private / "engage-e1-venv"
             cmd(python, "-m", "venv", venv)
             cmd(venv / "bin/python", "-m", "pip", "install", "-r", tmp / APP / "media/requirements.txt")
+            cmd(venv / "bin/python", "-m", "pip", "install", "Jinja2==3.1.6")
             cmd(venv / "bin/python", "-m", "pip", "check")
             cmd(venv / "bin/python", "-c", "import starlette,uvicorn,websockets,twilio,pypdf,openpyxl,defusedxml")
             (tmp / APP).rename(apps / APP)
@@ -156,6 +157,7 @@ def main():
                 f.write(("\n" if content and not content.endswith("\n") else "") + APP + "\n")
             cmd("bench", "--site", a.site, "install-app", APP)
             cmd("bench", "--site", a.site, "execute", "abenext_engage.install_setup.ensure_ready", "--kwargs", '{"confirmation":"AUTHORIZED_ENGAGE_INSTALL_MAINTENANCE"}')
+            cmd(venv / "bin/python", apps / APP / "media/prepare_live_storage.py", "--private", private, "--initialize")
             cmd("bench", "build", "--app", APP)
             cmd("bench", "--site", a.site, "set-config", "abenext_engage_e1_test", "0", "--parse")
             cmd("bench", "--site", a.site, "set-config", "abenext_engage_isolated_telephone_gui", "0", "--parse")
@@ -166,7 +168,10 @@ def main():
             report = json.loads(capture("bench", "--site", a.site, "execute", "abenext_engage.gui_check.server_check").splitlines()[-1])
             if report.get("passed") is not True:
                 raise RuntimeError("GUI structural checks failed; retain ZIP and recovery materials")
-            cmd(python, "-m", "unittest", "discover", "-s", apps / APP / "tests", "-v")
+            # Offline suite requires private media dependencies, not Frappe's shared environment.
+            cmd(venv / "bin/python", "-m", "unittest", "discover", "-s", "tests", "-v", cwd=apps / APP)
+            for test in ("test_common_voice_playback.js", "test_engage_status.js"):
+                cmd("node", apps / APP / "tests" / test, cwd=apps / APP)
             for n, value in files.items():
                 if n.startswith(APP + "/") and sha((apps / n).read_bytes()) != sha(value):
                     raise RuntimeError("Installed source mismatch")
