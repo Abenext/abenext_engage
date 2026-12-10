@@ -11,7 +11,7 @@
   }
   const form=id("e6-form");
   if(form){
-    const fields={workspace_name:id("e6-name"),default_language:id("e6-language"),default_timezone:id("e6-timezone")};
+    const fields={workspace_name:id("e6-name"),default_language:id("e6-language"),default_timezone:id("e6-timezone"),company_name:id("e6-company-name"),company_website:id("e6-company-website"),company_country:id("e6-company-country"),support_email:id("e6-support-email")};
     let ready=false,busy=false;
     function fill(data){Object.keys(fields).forEach(k=>{fields[k].value=data[k]??"";});}
     function sync(){Object.values(fields).forEach(f=>f.disabled=!ready||busy||!csrf);id("e6-save").disabled=!ready||busy||!csrf;}
