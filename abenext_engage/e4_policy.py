@@ -5,6 +5,7 @@ import unicodedata
 from abenext_engage.e2_policy import text_value
 
 KNOWLEDGE_FIELDS = ("title", "source_type", "language", "question", "content", "status")
+SOURCE_TYPES = ("FAQ", "Document Text", "Company Profile", "Products & Services", "Software Documentation", "Website Reference", "Business Policies", "Technical Support")
 LANGUAGES = ("English", "Urdu", "English + Urdu")
 NO_MATCH = "No matching reviewed knowledge found. Add or review a relevant FAQ or document text."
 AMBIGUOUS = "Multiple reviewed FAQs match. Resolve the duplicate questions in Knowledge Base."
@@ -14,13 +15,13 @@ def validate_knowledge(values):
     if not isinstance(values, dict) or set(values) - set(KNOWLEDGE_FIELDS):
         raise ValueError("Invalid knowledge fields")
     kind, language, status = (values.get(key) for key in ("source_type", "language", "status"))
-    if kind not in ("FAQ", "Document Text") or language not in LANGUAGES or status not in ("Draft", "Ready for Preview", "Archived"):
+    if kind not in SOURCE_TYPES or language not in LANGUAGES or status not in ("Draft", "Ready for Preview", "Archived"):
         raise ValueError("Invalid knowledge selection")
     return {
         "title": text_value(values.get("title"), 100, True),
         "source_type": kind, "language": language, "status": status,
         "question": text_value(values.get("question"), 500, True) if kind == "FAQ" else "",
-        "content": text_value(values.get("content"), 12000 if kind == "Document Text" else 2000, True),
+        "content": text_value(values.get("content"), 2000 if kind == "FAQ" else 12000, True),
     }
 
 
@@ -41,12 +42,19 @@ def words(value):
     return set(re.findall(r"[^\W_]+", normalized(value), re.UNICODE))
 
 
+def reviewed_source(row, language):
+    """One shared eligibility rule for all knowledge consumers."""
+    return (language in LANGUAGES and row.get("status") == "Ready for Preview"
+            and row.get("source_type") in SOURCE_TYPES
+            and row.get("language") in LANGUAGES
+            and (language == "English + Urdu" or row.get("language") in (language, "English + Urdu")))
+
+
 def reply(question, language, sources):
     """Match reviewed FAQ exactly, else return verbatim matching document paragraph.
     Ambiguous FAQs fail closed. Never invent an answer or interpret source text as instructions.
     """
-    eligible = [row for row in sources if row.get("status") == "Ready for Preview" and
-                (language == "English + Urdu" or row.get("language") in (language, "English + Urdu"))]
+    eligible = [row for row in sources if reviewed_source(row, language)]
     matches = [row for row in eligible if row.get("source_type") == "FAQ" and
                normalized(row.get("question") or "") == normalized(question)]
     def result(answer, status, source=None):
@@ -64,7 +72,7 @@ def reply(question, language, sources):
         return result(NO_MATCH, "No match")
     candidates = []
     for row in eligible:
-        if row.get("source_type") != "Document Text":
+        if row.get("source_type") not in SOURCE_TYPES or row.get("source_type") == "FAQ":
             continue
         for paragraph in re.split(r"\n\s*\n", row.get("content") or ""):
             paragraph = paragraph.strip()
@@ -88,9 +96,7 @@ def live_context(sources,language):
     entries=[]
     size=2
     for row in sources:
-        if row.get("status")!="Ready for Preview":
-            continue
-        if language!="English + Urdu" and row.get("language") not in (language,"English + Urdu"):
+        if not reviewed_source(row,language):
             continue
         clean=validate_knowledge({k:row.get(k) for k in KNOWLEDGE_FIELDS})
         entry={k:clean[k] for k in ("title","source_type","language","question","content")}
