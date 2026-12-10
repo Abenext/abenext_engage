@@ -200,23 +200,25 @@ def exact_callback(follow_up,rule,until=None,*,for_update=False):
     from abenext_engage.live_route_source import authorized
     from abenext_engage.live_operator_api import runtime_state
     record,config,contact,rr=callback_source(follow_up,rule,for_update=for_update)
-    # This release only integrates the bounded standalone owner path. No
-    # implicit commercial grant, renewal or central request.
-    if frappe.conf.get("abenext_engage_live_authority")!="local-owner":
-        raise PermissionError("Standalone owner authorization required")
-    from abenext_engage.live_renewal import effective_until
-    approved_until=effective_until()
+    if not valid_number(contact.get("mobile_number")):
+        raise ValueError("Save a valid international mobile number in Contacts.")
+    try:
+        route=authorized()["route"]
+    except Exception:
+        raise PermissionError("Live route authorization unavailable. Check Voice Studio and owner approval.") from None
+    if route.get("authorization_mode")=="local-owner":
+        from abenext_engage.live_renewal import effective_until
+        approved_until=effective_until()
+    elif route.get("authorization_mode")=="central" and route.get("central_callback_entitled") is True:
+        from abenext_engage.execution_policy import central_callback_until
+        approved_until=central_callback_until(record,config,route,now())
+    else:
+        raise PermissionError("Approved callback authorization required")
     until=until or approved_until
     if not approved_until or utc(until)>utc(approved_until):
         raise PermissionError("Existing owner approval window required")
-    if not valid_number(contact.get("mobile_number")):
-        raise ValueError("Save a valid international mobile number in Contacts.")
     if utc(until)<=now():
         raise PermissionError("Owner approval expired. Renew live authorization.")
-    try:
-        route=authorized()["route"]
-    except (ValueError,PermissionError):
-        raise PermissionError("Live route authorization unavailable. Check Voice Studio and owner approval.") from None
     plan=callback_approval(record,config,contact,route,until,now())
     return record,config,rr,route,plan
 
@@ -227,6 +229,8 @@ CALLBACK_REASONS={
     "Contact unavailable":"Contact is missing.",
     "Commitment contact mismatch":"Linked commitment belongs to another contact.",
     "Standalone owner authorization required":"Standalone owner authorization is not available.",
+    "Approved callback authorization required":"Current signed callback authorization is unavailable.",
+    "Commercial callback must fit within the next 24 hours":"Choose a callback within the next 24 hours.",
     "Existing owner approval window required":"Renew the owner approval window.",
     "Owner approval expired. Renew live authorization.":"Owner approval expired. Renew live authorization.",
     "Live route authorization unavailable. Check Voice Studio and owner approval.":"Live route authorization unavailable. Check Voice Studio and owner approval.",
