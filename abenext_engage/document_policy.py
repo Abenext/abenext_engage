@@ -37,6 +37,37 @@ def extract(data,kind):
         if root.tag!=W+"document":
             raise ValueError("Unsupported DOCX")
         return clean_text("\n\n".join("".join(t.text or "" for t in p.iter(W+"t")) for p in root.iter(W+"p")))
+    if kind==".xlsx":
+        # Reject oversized archives before loading workbook metadata or cells.
+        with zipfile.ZipFile(io.BytesIO(data)) as z:
+            entries=z.infolist()
+            if len(entries)>256 or sum(i.file_size for i in entries)>8*MAX_FILE:
+                raise ValueError("XLSX archive exceeds bounds")
+            if len({i.filename for i in entries})!=len(entries) or any(i.flag_bits&1 for i in entries):
+                raise ValueError("Invalid workbook archive")
+        from openpyxl import load_workbook
+        book=load_workbook(io.BytesIO(data),read_only=True,data_only=True,keep_links=False)
+        try:
+            if len(book.worksheets)>20:
+                raise ValueError("Workbook sheet limit")
+            lines=[]
+            size=0
+            for sheet in book.worksheets:
+                if (sheet.max_row or 0)>2000 or (sheet.max_column or 0)>100:
+                    raise ValueError("Workbook dimensions exceed bounds")
+                lines.append("Sheet: "+sheet.title)
+                size+=len(lines[-1])+1
+                for row in sheet.iter_rows(max_row=min(sheet.max_row or 2000,2000),
+                                           max_col=min(sheet.max_column or 100,100),values_only=True):
+                    values=[str(cell) if cell is not None else "" for cell in row]
+                    line=" | ".join(values).strip(" |")
+                    if line:
+                        size+=len(line)+1
+                        if size>MAX_TEXT:raise ValueError("Extracted text too long; split workbook")
+                        lines.append(line)
+            return clean_text("\n".join(lines))
+        finally:
+            book.close()
     if kind==".pdf":
         from pypdf import PdfReader
         reader=PdfReader(io.BytesIO(data),strict=True)
@@ -54,4 +85,4 @@ def extract(data,kind):
             if sum(map(len,pages))>MAX_TEXT:
                 raise ValueError("Extracted text too long; split document")
         return clean_text("\n\n".join(pages))
-    raise ValueError("Only TXT, PDF and DOCX supported")
+    raise ValueError("Only TXT, PDF, DOCX and XLSX supported")
