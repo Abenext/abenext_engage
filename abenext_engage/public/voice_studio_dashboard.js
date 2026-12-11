@@ -10,8 +10,9 @@ function init(){
  const read=k=>{try{return JSON.parse(localStorage.getItem(base+k)||"null");}catch(_){return null;}};
  const write=(k,v)=>{try{localStorage.setItem(base+k,JSON.stringify(v));}catch(_){}};
  const scope=()=>revision+":"+agent.value+":"+(agent.selectedOptions[0]?.dataset.modified||"");
- const history=key=>{const x=read(key==="mic"?"mic:"+revision:key+":"+scope());return x?.state==="success"||x?.state==="error"?x:null;};
- const record=(key,state)=>{if(state==="success"||state==="error")write(key==="mic"?"mic:"+revision:key+":"+scope(),{state,at:new Date().toISOString()});};
+ const storageKey=key=>["mic","gui"].includes(key)?key+":"+revision:key+":"+scope();
+ const history=key=>{const x=read(storageKey(key));return x?.state==="success"||x?.state==="error"?x:null;};
+ const record=(key,state)=>{if(state==="success"||state==="error")write(storageKey(key),{state,at:new Date().toISOString()});};
  const notes=make("dialog","vs-notes-dialog");notes.id="voice-studio-notes";
  const noteHead=make("header","vs-notes-head"),noteTitle=make("h3",null,"Notes"),noteBody=make("div","vs-notes-body");
  const close=button("×",()=>notes.close());close.setAttribute("aria-label","Close notes");noteHead.append(noteTitle,close);
@@ -37,10 +38,10 @@ function init(){
  if(consent?.parentElement?.tagName==="LABEL"){
    const label=consent.parentElement,full=label.textContent.trim();staticNotes.push(full);
    for(const n of Array.from(label.childNodes))if(n!==consent)n.remove();
-   label.append(document.createTextNode(" Allow microphone audio and agent instructions to be sent to the selected provider; charges may apply. "),button("Notes",()=>showNotes("AI provider consent",[full])));
+   label.append(document.createTextNode(" Allow microphone audio and agent instructions to be sent to the selected provider; charges may apply. Use non-customer data."));label.after(button("Notes",()=>showNotes("AI provider consent",[full])));
  }
  const context=id("turn-context-consent");
- if(context){const span=context.parentElement.querySelector("span");if(span){const full=span.textContent;staticNotes.push(full);span.textContent="Allow selected knowledge and conversation context to be sent to the AI provider.";span.append(" ",button("Notes",()=>showNotes("Conversation context",[full])));}}
+ if(context){const span=context.parentElement.querySelector("span");if(span){const full=span.textContent;staticNotes.push(full);span.textContent="Allow reviewed knowledge and prior conversation context to be sent to the AI provider. Use non-customer data.";context.parentElement.after(button("Notes",()=>showNotes("Conversation context",[full])));}}
  const remember=id("turn-remember");if(remember){const span=remember.parentElement.querySelector("span");if(span)span.textContent="Remember the last two conversation turns.";}
  const liveHelp=root.querySelector(":scope > .engage-live-control-card + p.studio-help");
  if(liveHelp){staticNotes.push(liveHelp.textContent.trim());liveHelp.classList.add("vs-note-source");}
@@ -62,7 +63,7 @@ function init(){
    if(body){body.classList.add("vs-diag-body");article.append(body);}
    list.append(article);rows.push({article,status});return article;
  }
- const txt=(...els)=>els.filter(Boolean).map(x=>x.textContent.trim()).filter(Boolean);
+ const txt=(...els)=>els.filter(Boolean).flatMap(x=>x.children.length&&Array.from(x.children).every(c=>c.tagName==="P")?Array.from(x.children,c=>c.textContent.trim()):[x.textContent.trim()]).filter(Boolean);
  const common=id("studio-common-test"),commonRun=id("common-voice-run"),commonConsent=id("common-voice-consent"),commonAudio=id("common-voice-audio");
  const commonNote=common.querySelector("p.studio-help:not([id])"),commonLabel=commonConsent.closest("label");
  const voiceBody=make("div","vs-voice-consent");
@@ -95,7 +96,7 @@ function init(){
  ];
  let active=0;
  function choose(index,scroll=false){
-   active=index;
+   active=index;write("active",index);
    stages.forEach((stage,i)=>{for(const key of stage.panels){const el=id(key);el.classList.toggle("vs-panel-hidden",i!==index);if(i!==index)el.open=false;}stage.button.setAttribute("aria-current",i===index?"step":"false");});
    flow.classList.toggle("vs-panel-hidden",index>=4);
    if(index<4){const list=stages[index].panels.map(id);if(!list.some(x=>x.open))list[0].open=true;if(scroll)flow.scrollIntoView({block:"nearest",behavior:"smooth"});}
@@ -116,13 +117,13 @@ function init(){
    const voiceDone=m.state==="success"&&v.state==="success";
    const callDone=false; // No existing successful end-to-end call acceptance event is emitted.
    const values=[!!agent.value,voiceDone,policy,callDone,route,runtimeReady];
-   stages.forEach((stage,i)=>{const complete=values[i];stage.button.dataset.state=complete?"done":i===active?"current":"pending";stage.marker.textContent=complete?"✓":String(i+1);});
+   stages.forEach((stage,i)=>{const complete=values[i];stage.button.dataset.state=complete?"done":i===active?"current":"pending";stage.marker.textContent=complete?"✓":String(i+1);stage.button.title=i===1&&voiceDone&&(m.last||v.last)?"Voice checks last passed in this browser; retest if settings or device changed.":stage.name;});
    const names=[["voice",commonRun],["media",media],["gui",guiRun]];
    names.forEach(([key,el],i)=>{const o=outcome(key,el);setBadge(i,o.state,o.state==="success"?(o.last?"Last passed":"Passed"):o.state==="error"?(o.last?"Last failed":"Failed"):o.state==="working"?"Checking…":"Not run");if(o.at)rows[i].status.title="Last check: "+new Date(o.at).toLocaleString();else rows[i].status.removeAttribute("title");});
    const routeState=setup.dataset.state;setBadge(3,route?"success":routeState==="error"?"error":routeState==="running"?"working":"pending",route?"Route checked":routeState==="error"?"Review":routeState==="running"?"Checking…":"Pending");
    const runtimeState=id("live-renewal-state").textContent;setBadge(4,runtimeReady?"success":runtimeState==="Checking"?"working":"pending",runtimeReady?"Authorized":runtimeState||"Pending");
    setBadge(5,"pending","Operator only");
-   for(const [step,o] of [[id("voice-step-mic"),m],[id("voice-step-preview"),v]])if(o.last&&o.state==="success"){step.dataset.state="done";const label=id(step.id+"-state");if(label)label.textContent="Last passed";}
+   for(const [step,o] of [[id("voice-step-mic"),m],[id("voice-step-preview"),v]])if(o.last&&o.state==="success"&&step.dataset.state!=="done"){step.dataset.state="done";const label=id(step.id+"-state");if(label)label.textContent="Last passed";}
  }
  for(const [key,buttonId] of track){const el=id(buttonId);new MutationObserver(()=>{record(key,el.dataset.testState);paint();}).observe(el,{attributes:true,attributeFilter:["data-test-state"]});}
  for(const el of [id("live-step-2"),setup,runtime])new MutationObserver(paint).observe(el,{attributes:true,attributeFilter:["data-state"]});
@@ -130,7 +131,7 @@ function init(){
  agent.addEventListener("change",()=>{if(agent.value)write("agent",agent.value);paint();});
  function restoreAgent(){if(agent.value)return;const last=read("agent");if(typeof last==="string"&&Array.from(agent.options).some(o=>o.value===last)){agent.value=last;agent.dispatchEvent(new Event("change"));}}
  new MutationObserver(()=>{restoreAgent();paint();}).observe(agent,{childList:true});
- restoreAgent();choose(0);paint();
+ restoreAgent();const savedStage=read("active");choose(Number.isInteger(savedStage)&&savedStage>=0&&savedStage<stages.length?savedStage:0);paint();
 }
 if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",init,{once:true});else init();
 })();
