@@ -4,7 +4,6 @@ import json
 import frappe
 from abenext_engage.e4_api import require_schema,KNOW
 from abenext_engage.agent_api import DT as AGENT
-from abenext_engage.chat_test_api import site_chat_enabled
 from abenext_engage.install_setup import status as encryption_status
 from abenext_engage.provider_credentials import private_dir,read_cipher,store_cipher
 from abenext_engage.e1_policy import attempt_lock
@@ -14,12 +13,12 @@ from abenext_engage.e4_policy import reply,reviewed_source
 from abenext_engage.e2_policy import text_value
 
 def enabled():
-    return site_chat_enabled() and encryption_status()["encryption_key_format_valid"]
+    return encryption_status()["encryption_key_format_valid"]
 
 def gate():
     require_schema()
     if not enabled():
-        frappe.throw("Secure site chat preview authorization required",frappe.PermissionError)
+        frappe.throw("Secure messaging channel configuration unavailable",frappe.PermissionError)
 
 def path_for(channel):
     if channel not in CHANNELS:
