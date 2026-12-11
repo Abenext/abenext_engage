@@ -18,7 +18,7 @@ def prepare(session_label,language,question,source,history,model):
 
 def prepare_selected(session_label,language,question,source,history,model,*,public_mode=None):
     session_label,language,question=validate_query(session_label,language,question)
-    if not re.fullmatch(r"TEST-AI-[a-f0-9]{32}",session_label):
+    if not re.fullmatch(r"AI-[a-f0-9]{32}",session_label):
         raise ValueError("Invalid AI session label")
     if not isinstance(model,str) or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_./:-]{0,119}",model):
         raise ValueError("Unsupported model identifier")
