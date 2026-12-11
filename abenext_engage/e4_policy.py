@@ -15,7 +15,7 @@ def validate_knowledge(values):
     if not isinstance(values, dict) or set(values) - set(KNOWLEDGE_FIELDS):
         raise ValueError("Invalid knowledge fields")
     kind, language, status = (values.get(key) for key in ("source_type", "language", "status"))
-    if kind not in SOURCE_TYPES or language not in LANGUAGES or status not in ("Draft", "Ready for Preview", "Archived"):
+    if kind not in SOURCE_TYPES or language not in LANGUAGES or status not in ("Draft", "Ready", "Archived"):
         raise ValueError("Invalid knowledge selection")
     return {
         "title": text_value(values.get("title"), 100, True),
@@ -27,8 +27,6 @@ def validate_knowledge(values):
 
 def validate_query(session_label, language, question):
     label = text_value(session_label, 100, True)
-    if not re.fullmatch(r"TEST-[A-Za-z0-9 _-]{1,90}", label):
-        raise ValueError("Use a fictional conversation label beginning TEST-")
     if language not in LANGUAGES:
         raise ValueError("Invalid language")
     return label, language, text_value(question, 500, True)
@@ -44,7 +42,7 @@ def words(value):
 
 def reviewed_source(row, language):
     """One shared eligibility rule for all knowledge consumers."""
-    return (language in LANGUAGES and row.get("status") == "Ready for Preview"
+    return (language in LANGUAGES and row.get("status") == "Ready"
             and row.get("source_type") in SOURCE_TYPES
             and row.get("language") in LANGUAGES
             and (language == "English + Urdu" or row.get("language") in (language, "English + Urdu")))
