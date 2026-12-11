@@ -551,3 +551,90 @@ body.engage-workspace .licensing-check>span{display:grid;place-items:center;widt
 body.engage-workspace .licensing-check p{margin:2px 0 0;font-size:12px;line-height:1.45;color:#3f4d61}
 @media(max-width:1050px){body.engage-workspace .licensing-status-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:720px){body.engage-workspace .licensing-status-grid,body.engage-workspace .licensing-check-grid{grid-template-columns:1fr}body.engage-workspace .licensing-contract-card{grid-template-columns:auto 1fr}body.engage-workspace .licensing-setup-link{grid-column:1/-1;text-align:center}}
+
+/* Polished Voice Studio presentation */
+body.engage-workspace .engage-voice-studio-polished{padding:24px;background:#fff;border-radius:16px}
+body.engage-workspace .engage-voice-studio-polished>.studio-heading{padding:2px 0 16px;margin-bottom:16px;border-bottom:1px solid #e8ecf1}
+body.engage-workspace .engage-voice-studio-polished>.studio-heading .card-icon{background:#ffe7ef;color:var(--cta);border-radius:10px}
+body.engage-workspace .engage-voice-studio-polished>.studio-heading .status-pill{margin-left:auto;background:#fff0f5;color:#b42356;border:1px solid #f1ccd9;padding:7px 10px;font-weight:700}
+
+body.engage-workspace #voice-workflow{padding:0;border:1px solid #e2e7ed;border-radius:14px;background:#fff;overflow:hidden;box-shadow:0 4px 14px rgba(15,23,42,.04)}
+body.engage-workspace #voice-workflow>.engage-process-heading{display:flex;align-items:center;justify-content:space-between;padding:15px 18px;background:#fbfcfd;border-bottom:1px solid #e5e9ef}
+body.engage-workspace #voice-workflow>.engage-process-heading strong{font-size:15px}
+body.engage-workspace #voice-workflow>.engage-process-heading span{font-size:11px;font-weight:700;color:#526178;background:#eef2f6;padding:5px 8px;border-radius:999px}
+body.engage-workspace #voice-workflow>.engage-process-step{margin:0;border:0;border-bottom:1px solid #edf0f4;border-radius:0;background:#fff}
+body.engage-workspace #voice-workflow>.engage-process-step:last-child{border-bottom:0}
+body.engage-workspace #voice-workflow>.engage-process-step>summary{min-height:68px;padding:13px 18px}
+body.engage-workspace #voice-workflow .engage-process-marker{width:30px;height:30px;display:grid;place-items:center;border-radius:50%;border:2px solid #cbd5e1;background:#fff;color:#64748b;font-weight:800}
+body.engage-workspace #voice-workflow .engage-process-step[data-state=complete] .engage-process-marker{background:#168246;border-color:#168246;color:#fff}
+body.engage-workspace #voice-workflow .engage-process-step[data-state=running] .engage-process-marker{background:#fff0f5;border-color:var(--cta);color:var(--cta)}
+body.engage-workspace #voice-workflow .engage-process-copy strong{font-size:14px;color:#1f2d40}
+body.engage-workspace #voice-workflow .engage-process-copy small{font-size:12px;color:#64748b}
+body.engage-workspace #voice-workflow .engage-process-state{font-size:11px;font-weight:700;padding:5px 8px;border-radius:999px;background:#f1f5f9;color:#64748b}
+body.engage-workspace #voice-workflow .engage-process-step[data-state=complete] .engage-process-state{background:#e9f7ee;color:#187a43}
+body.engage-workspace #voice-workflow .engage-process-step[data-state=running] .engage-process-state{background:#fff0f5;color:#b42356}
+body.engage-workspace #voice-workflow .engage-process-body{padding:0 18px 18px;background:#fcfdfe}
+body.engage-workspace #voice-workflow .engage-process-body :is(.studio-form,.studio-preview,.workspace-summary){border-radius:10px}
+
+body.engage-workspace .engage-live-control-card{margin-top:18px;padding:17px 18px;border:1px solid #e1e6ed;border-radius:12px;background:#fff;box-shadow:0 3px 10px rgba(15,23,42,.04)}
+body.engage-workspace .engage-live-control-card h3{font-size:15px!important;margin-bottom:10px!important}
+body.engage-workspace .engage-live-control-card .studio-buttons{margin:0}
+body.engage-workspace #live-operator-stop{border-color:#efc7d4;color:#b4233a;background:#fff}
+
+body.engage-workspace .engage-diagnostics-card{padding:18px;margin-top:18px;border:1px solid #dfe5ec;border-radius:14px;background:#fff;box-shadow:0 4px 14px rgba(15,23,42,.04)}
+body.engage-workspace .engage-diagnostics-title{display:flex;align-items:flex-start;justify-content:space-between;gap:14px;padding-bottom:12px;border-bottom:1px solid #e8ecf1}
+body.engage-workspace .engage-diagnostics-title h3{margin:0 0 3px!important;font-size:17px!important}
+body.engage-workspace .engage-diagnostics-title p{margin:0}
+body.engage-workspace .engage-diagnostic-list{margin-top:12px}
+body.engage-workspace .engage-diagnostic-list>summary{list-style:none;padding:9px 0;font-size:13px;font-weight:700;color:#526178;cursor:pointer}
+body.engage-workspace .engage-diagnostic-list>summary::-webkit-details-marker{display:none}
+body.engage-workspace .engage-diagnostic-list>summary::before{content:"▾";display:inline-block;margin-right:7px;color:#64748b}
+body.engage-workspace .engage-diagnostic-list:not([open])>summary::before{content:"▸"}
+
+body.engage-workspace #studio-common-test,
+body.engage-workspace #studio-gui-check,
+body.engage-workspace #studio-speech-lab,
+body.engage-workspace #studio-diagnostics-details>.engage-process-step,
+body.engage-workspace #studio-diagnostics-details>.studio-buttons[data-studio-technical]{position:relative;margin:9px 0;padding:14px 16px 14px 58px!important;border:1px solid #e1e6ed!important;border-radius:11px!important;background:#fff!important;box-shadow:none!important}
+body.engage-workspace #studio-common-test:before,
+body.engage-workspace #studio-gui-check:before,
+body.engage-workspace #studio-speech-lab:before,
+body.engage-workspace #studio-diagnostics-details>.engage-process-step:before,
+body.engage-workspace #studio-diagnostics-details>.studio-buttons[data-studio-technical]:before{position:absolute;left:16px;top:15px;width:28px;height:28px;display:grid;place-items:center;border-radius:50%;background:#f1f5f9;color:#526178;font-size:12px;font-weight:800;border:1px solid #d7dee7}
+body.engage-workspace #studio-common-test:before{content:"1"}
+body.engage-workspace #studio-diagnostics-details>.studio-buttons[data-studio-technical]:before{content:"2"}
+body.engage-workspace #studio-gui-check:before{content:"3"}
+body.engage-workspace #live-step-1:before{content:"4"}
+body.engage-workspace #live-step-3:before{content:"5"}
+body.engage-workspace #studio-speech-lab:before{content:"6"}
+body.engage-workspace #studio-common-test h3,
+body.engage-workspace #studio-gui-check h3,
+body.engage-workspace #studio-speech-lab h3,
+body.engage-workspace .engage-diagnostic-heading{font-size:14px!important;margin:0 0 4px!important}
+body.engage-workspace #studio-common-test h3,
+body.engage-workspace #studio-gui-check h3,
+body.engage-workspace #studio-speech-lab h3{font-weight:750}
+body.engage-workspace #studio-common-test .studio-help,
+body.engage-workspace #studio-gui-check .studio-help,
+body.engage-workspace #studio-speech-lab .studio-help{font-size:12px}
+body.engage-workspace #studio-diagnostics-details>.engage-process-step>summary{padding:0!important;min-height:auto!important;grid-template-columns:minmax(0,1fr) auto 12px!important}
+body.engage-workspace #studio-diagnostics-details>.engage-process-step .engage-process-marker{display:none!important}
+body.engage-workspace #studio-diagnostics-details>.engage-process-step .engage-process-copy strong{font-size:14px}
+body.engage-workspace #studio-diagnostics-details>.engage-process-step .engage-process-copy small{font-size:12px}
+body.engage-workspace #studio-diagnostics-details>.engage-process-step .engage-process-body{padding:12px 0 0!important;background:transparent!important}
+body.engage-workspace #studio-diagnostics-details>.studio-buttons[data-studio-technical]{display:block}
+body.engage-workspace #studio-diagnostics-details>.studio-buttons[data-studio-technical] button{margin-top:8px}
+body.engage-workspace #turn-route-status,
+body.engage-workspace #turn-rtp-status,
+body.engage-workspace #turn-health-status{margin:7px 0 10px 58px;padding:9px 11px;border-radius:7px;background:#fff9ec;color:#8a4a12;border-left:3px solid #e68a00}
+
+@media(max-width:760px){
+  body.engage-workspace .engage-voice-studio-polished{padding:16px}
+  body.engage-workspace .engage-diagnostics-title{display:block}
+  body.engage-workspace .engage-diagnostics-title .status-pill{margin-top:8px}
+  body.engage-workspace #studio-common-test,
+  body.engage-workspace #studio-gui-check,
+  body.engage-workspace #studio-speech-lab,
+  body.engage-workspace #studio-diagnostics-details>.engage-process-step,
+  body.engage-workspace #studio-diagnostics-details>.studio-buttons[data-studio-technical]{padding-left:52px!important}
+}
