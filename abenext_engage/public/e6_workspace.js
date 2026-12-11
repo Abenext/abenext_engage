@@ -43,6 +43,7 @@
     id("e6-installed-version").textContent=data.version||"Unknown";
     id("e6-update-match").textContent=match?"Up to date":"Refresh required";
     id("e6-update-match").dataset.match=String(match);
+    id("e6-update-match").dataset.tone=match?"success":"warning";
     supportReport={version:data.version,asset_revision:data.asset_revision,browser_version:pageVersion,
       browser_revision:pageRevision,browser_server_match:match,
       runtime_ready:data.runtime_health?.ready===true,encryption_valid:data.installation?.encryption_key_format_valid===true,
@@ -62,13 +63,15 @@
   updateCheck.addEventListener("click",async()=>{
     updateCheck.disabled=true;updateCheck.setAttribute("aria-busy","true");
     id("e6-update-state").textContent="Checking…";
+    id("e6-update-state").dataset.tone="neutral";
     try{
       const result=await api("check_updates");releaseInfo=result;
       id("e6-latest-release").textContent=result.latest_version||"—";
       const states={update_available:"Update available",current:"Latest published version",development_ahead:"Development version",no_release:"No published release",unavailable:"Check unavailable"};
       id("e6-update-state").textContent=states[result.state]||"Not verified";
+      id("e6-update-state").dataset.tone=result.state==="current"?"success":result.state==="unavailable"?"error":["update_available","development_ahead","no_release"].includes(result.state)?"warning":"neutral";
       updateStatus.textContent=result.state==="update_available"?"Published update available. Server administrator approval and maintenance are required.":result.state==="no_release"?"No stable release is published. Development code is not a customer update.":result.state==="development_ahead"?"This installation is newer than the published release; do not downgrade.":result.state==="current"?"Installed version matches the latest published version.":"Release check failed. Retry later or contact the server administrator.";
-    }catch(_){id("e6-update-state").textContent="Check unavailable";updateStatus.textContent="Update check unavailable. No software was changed.";}
+    }catch(_){id("e6-update-state").textContent="Check unavailable";id("e6-update-state").dataset.tone="error";updateStatus.textContent="Update check unavailable. No software was changed.";}
     finally{updateCheck.disabled=false;updateCheck.removeAttribute("aria-busy");}
   });
   id("e6-update-report").addEventListener("click",async()=>{
@@ -110,7 +113,7 @@
       health("media",media.service_reachable&&media.version_match?"ready":"attention",media.service_reachable?(media.version_match?"Connected":"Version mismatch"):"Not connected",media.service_reachable&&media.version_match?"Service reachable. Calling requires separate authorization.":media.service_reachable?"Server administrator: restart the matching media service.":media.deployment_plan_prepared?"Deployment plan prepared. Server administrator must install and verify the service.":"Server administrator: prepare the media service.");
       health("authorization",auth.stop_requested?"attention":auth.live_enabled?"ready":"locked",auth.stop_requested?"Stopped":auth.live_enabled?"Authorized":"Locked",auth.live_enabled&&!auth.stop_requested?(auth.dispatch_available?"Dispatch available.":"Dispatch not available."):"Review license and call permissions in Voice Studio.");
       health("license",auth.central_grant_active?"ready":"attention",auth.central_grant_active?"Verified":license.credentials_saved?"Verification pending":license.trust_configured?"Credentials required":"Not configured",auth.central_grant_active?"Central grant active.":license.credentials_saved?"Verify the saved route in Voice Studio.":license.trust_configured?"Enter license credentials in Voice Studio.":"Administrator: configure trusted central server.");
-    }catch(_){supportReport=null;id("e6-update-report").disabled=true;id("e6-update-match").textContent="Not verified";status.textContent="Checks unavailable. No readiness result verified.";for(const k of ["runtime","media","authorization","license"])health(k,"unknown","Not verified","Refresh checks before continuing.");}
+    }catch(_){supportReport=null;id("e6-update-report").disabled=true;id("e6-update-match").textContent="Not verified";delete id("e6-update-match").dataset.match;id("e6-update-match").dataset.tone="neutral";status.textContent="Checks unavailable. No readiness result verified.";for(const k of ["runtime","media","authorization","license"])health(k,"unknown","Not verified","Refresh checks before continuing.");}
     finally{id("e6-refresh").disabled=false;id("e6-refresh").removeAttribute("aria-busy");}
   }
   preview?.addEventListener("click",async()=>{
