@@ -68,7 +68,7 @@ def capability():
     agents=selected_agents() if site_chat_enabled() else []
     if not isolated and not agents:
         return {"enabled":False,"ready":False,"sources":[],"agents":[]}
-    sources=frappe.get_all(KNOW,filters={"status":"Ready for Preview"},fields=["name","title","language"],
+    sources=frappe.get_all(KNOW,filters={"status":"Ready"},fields=["name","title","language"],
                            order_by="modified desc, name asc",limit_page_length=101)
     return {"enabled":True,"ready":isolated and armed() and key_status()["configured"],"isolated":isolated,"agents":agents,"sources":[dict(r) for r in sources[:100]],
             "truncated":len(sources)>100}
