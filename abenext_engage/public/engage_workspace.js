@@ -33,7 +33,7 @@ function attachProgress(root,steps,openOnly){
      circle.textContent=String(i+1);
      b.setAttribute("aria-label",nameForStep(step)+": "+(state==="done"?"Completed":state==="error"?"Check failed":state==="running"?"Processing":current?"Current step":"Pending"));
      b.classList.toggle("engage-horizontal-last",i===shown.length-1);
-     step.classList.toggle("engage-horizontal-inactive",shown.length>1&&!current);
+     // Keep every applicable step heading visible; native details controls its body.
    });
  }
  const observer=new MutationObserver(refresh);
