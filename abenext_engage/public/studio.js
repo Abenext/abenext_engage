@@ -196,7 +196,7 @@
       preview();
       window.history.replaceState(null, "", setupUrl(""));
     }
-    message.textContent = csrf ? (setupPage?"Ready for offline draft configuration.":"Saved AI Agents loaded.") : "Session token unavailable. Reload the page.";
+    message.textContent = csrf ? (setupPage?"Ready for offline draft configuration.":"") : "Session token unavailable. Reload the page.";
   })
     .catch(() => { message.textContent = "Agent module unavailable. Complete the targeted schema upgrade and reload."; })
     .finally(() => setBusy(false));
