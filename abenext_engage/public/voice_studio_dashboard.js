@@ -59,7 +59,7 @@ function init(){
    const article=make("article","vs-diagnostic-row"),head=make("div","vs-diagnostic-head"),num=make("span","vs-number",String(n)),icon=make("span","vs-icon",symbol),copy=make("div","vs-diag-copy"),tools=make("div","vs-diag-actions"),right=make("div","vs-diag-right"),status=make("span","vs-badge","Not run");
    copy.append(make("strong",null,title),make("small",null,description));tools.append(...actions.filter(Boolean));right.append(status);
    if(detailsFn)right.append(button("Notes",()=>showNotes(title+" — Notes",detailsFn())));
-   head.append(num,icon,copy,tools,right);article.append(head);
+   const actionsLine=make("div","vs-diag-action-line");actionsLine.append(tools,right);head.append(num,icon,copy,actionsLine);article.append(head);
    if(body){body.classList.add("vs-diag-body");article.append(body);}
    list.append(article);rows.push({article,status});return article;
  }
