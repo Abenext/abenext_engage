@@ -5,6 +5,39 @@ const make=(tag,cls,text)=>{const n=document.createElement(tag);if(cls)n.classNa
 // Section counts are not readiness claims. Preserve original controls, IDs,
 // visibility, handlers and all permission and safety checks.
 let sequence=0;
+function attachProgress(root,steps,openOnly){
+ if(root.id==="voice-workflow"||steps.length<2||root.dataset.horizontalProgress)return;
+ root.dataset.horizontalProgress="1";
+ const nav=make("nav","engage-horizontal-progress");
+ nav.setAttribute("aria-label","Setup progress");
+ const head=root.querySelector(":scope > .engage-process-heading");
+ if(head)head.after(nav);else root.prepend(nav);
+ const entries=steps.map(step=>{
+   const b=make("button","engage-horizontal-step"),circle=make("span","engage-horizontal-circle"),name=make("span","engage-horizontal-name");
+   b.type="button";name.textContent=step.querySelector("summary .engage-process-copy strong")?.textContent.trim()||"Setup";
+   b.append(circle,name);b.addEventListener("click",()=>{if(!step.hidden){openOnly(step);refresh();}});
+   nav.append(b);return {step,b,circle};
+ });
+ function refresh(){
+   const shown=entries.filter(x=>!x.step.hidden);
+   nav.hidden=shown.length<2;
+   let active=shown.find(x=>x.step.open);
+   if(!active&&shown.length){active=shown.find(x=>x.step.dataset.state!=="done")||shown[0];}
+   entries.forEach(({step,b,circle})=>{
+     const visible=!step.hidden,i=shown.findIndex(x=>x.step===step),current=active?.step===step;
+     b.hidden=!visible;
+     const state=step.dataset.state||"pending";
+     b.dataset.state=state==="done"?"done":state==="error"?"error":state==="running"?"running":current?"current":"pending";
+     b.setAttribute("aria-current",current?"step":"false");
+     circle.textContent=state==="done"?"✓":state==="error"?"!":String(i+1);
+     b.classList.toggle("engage-horizontal-last",i===shown.length-1);
+     step.classList.toggle("engage-horizontal-inactive",shown.length>1&&!current);
+   });
+ }
+ const observer=new MutationObserver(refresh);
+ steps.forEach(step=>observer.observe(step,{attributes:true,attributeFilter:["hidden","open","data-state"]}));
+ refresh();
+}
 function bindAccordion(root){
  const steps=Array.from(root.querySelectorAll(".engage-process-step")).filter(step=>step.closest(".engage-process")===root);
  const name="engage-process-"+(++sequence);
@@ -21,6 +54,7 @@ function bindAccordion(root){
  const observer=new MutationObserver(refresh);
  steps.forEach(step=>observer.observe(step,{attributes:true,attributeFilter:["hidden"]}));
  const first=steps.find(step=>step.open&&!step.hidden);if(first)openOnly(first);refresh();
+ attachProgress(root,steps,openOnly);
  return {openOnly,refresh};
 }
 function group(title,definitions){
@@ -136,7 +170,7 @@ function init(){
  bindCredentialVisibility();
  alignRecordActions();
  for(const root of document.querySelectorAll(".engage-process"))bindAccordion(root);
- if(id("voice-studio")){
+ if(id("voice-workflow")&&id("studio-agent")){
    const root=id("voice-workflow"),agent=id("studio-agent");
    const syncAgent=()=>{const step=id("voice-step-agent"),selected=!!agent.value;step.dataset.state=selected?"done":"pending";id("voice-step-agent-state").textContent=selected?"Selected":"Select agent";};
    agent.addEventListener("change",syncAgent);syncAgent();
