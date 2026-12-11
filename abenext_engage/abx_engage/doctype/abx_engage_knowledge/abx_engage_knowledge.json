@@ -53,7 +53,7 @@
       "fieldname": "status",
       "label": "Status",
       "fieldtype": "Select",
-      "options": "Draft\nReady for Preview\nArchived",
+      "options": "Draft\nReady\nArchived",
       "reqd": 1,
       "default": "Draft",
       "in_list_view": 1
