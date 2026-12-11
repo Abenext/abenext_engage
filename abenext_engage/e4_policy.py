@@ -42,7 +42,7 @@ def words(value):
 
 def reviewed_source(row, language):
     """One shared eligibility rule for all knowledge consumers."""
-    return (language in LANGUAGES and row.get("status") == "Ready"
+    return (language in LANGUAGES and row.get("status") in ("Ready", "Ready for Preview")
             and row.get("source_type") in SOURCE_TYPES
             and row.get("language") in LANGUAGES
             and (language == "English + Urdu" or row.get("language") in (language, "English + Urdu")))
