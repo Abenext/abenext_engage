@@ -22,7 +22,7 @@
       if (!Array.isArray(result.message) || result.exc || result.exception) throw new Error("Invalid result");
       drafts = result.message;
       select.replaceChildren(new Option("Select agent", ""));
-      drafts.forEach(d => select.add(new Option(d.agent_name,d.name)));
+      drafts.forEach(d => {const option=new Option(d.agent_name,d.name);option.dataset.modified=String(d.modified||"");select.add(option);});
       select.disabled = !drafts.length;
       byId("studio-status").textContent = drafts.length ? "Select a saved draft to review." : "No saved agent drafts. Create one in AI Agents.";
     }).catch(() => {
