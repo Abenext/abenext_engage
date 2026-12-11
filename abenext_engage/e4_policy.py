@@ -53,8 +53,8 @@ def reply(question, language, sources):
     Ambiguous FAQs fail closed. Never invent an answer or interpret source text as instructions.
     """
     eligible = [row for row in sources if reviewed_source(row, language)]
-    matches = [row for row in eligible if row.get("source_type") == "FAQ" and
-               normalized(row.get("question") or "") == normalized(question)]
+    faq_rows = [row for row in eligible if row.get("source_type") == "FAQ"]
+    matches = [row for row in faq_rows if normalized(row.get("question") or "") == normalized(question)]
     def result(answer, status, source=None):
         source = source or {}
         return {"answer": answer, "match_status": status, "knowledge_source": source.get("name") or "",
@@ -64,6 +64,25 @@ def reply(question, language, sources):
         return result(AMBIGUOUS, "Ambiguous FAQ")
     if len(matches) == 1:
         return result(matches[0]["content"], "FAQ match", matches[0])
+
+    # Production FAQ matching: allow short natural queries such as
+    # "office time" to match "What are your office timings?" without AI.
+    stop={"a","an","the","is","are","am","what","when","where","who","why","how","your","our","my","do","does","did","please"}
+    aliases={"timing":"time","timings":"time","hours":"time","hour":"time"}
+    def faq_terms(value):
+        return {aliases.get(token,token) for token in words(value) if token not in stop}
+    query_terms=faq_terms(question)
+    fuzzy=[]
+    if query_terms:
+        for row in faq_rows:
+            source_terms=faq_terms(row.get("question") or "")
+            if query_terms <= source_terms:
+                fuzzy.append(row)
+    if len(fuzzy) == 1:
+        return result(fuzzy[0]["content"], "FAQ match", fuzzy[0])
+    if len(fuzzy) > 1:
+        return result(AMBIGUOUS, "Ambiguous FAQ")
+
     query_words = words(question)
     # Require every query token to occur in the same paragraph. Strict by design.
     if not query_words:
