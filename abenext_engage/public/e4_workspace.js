@@ -9,7 +9,7 @@
     const opts={credentials:"same-origin",cache:"no-store",headers:{"Accept":"application/json"}};
     if(payload){opts.method="POST";opts.headers["Content-Type"]="application/json";opts.headers["X-Frappe-CSRF-Token"]=csrf;opts.body=JSON.stringify(payload);}
     const response=await fetch("/api/method/abenext_engage.e4_api."+method,opts),result=await response.json();
-    if(!response.ok||result.exc||result.exception||!("message" in result))throw Error("Request failed");
+    if(!response.ok||result.exc||result.exception||!("message" in result)){let detail="Request failed";try{const messages=JSON.parse(result._server_messages||"[]");if(messages.length){const parsed=JSON.parse(messages[messages.length-1]);detail=parsed.message||detail;}}catch(_){}throw Error(detail);}
     return result.message;
   }
   function appendRow(values,action,handler,disabled=false){
@@ -86,7 +86,7 @@
       try{
         const saved=await api("save_knowledge",payload);if(!saved?.name)throw Error("Save unconfirmed");
         try{await refresh("list_knowledge");dialog.close();}catch(_){loaded=false;id("e4-message").textContent="Saved. Reload to refresh.";}
-      }catch(_){loaded=false;id("e4-message").textContent="Save not confirmed. Reload and check before retrying.";}
+      }catch(error){loaded=false;id("e4-message").textContent=error?.message||"Save not confirmed. Reload and check before retrying.";}
       finally{id("e4-save").removeAttribute("aria-busy");busy=false;sync();render();}
     });
     refresh("list_knowledge").then(render).catch(()=>{loaded=false;render();});return;
