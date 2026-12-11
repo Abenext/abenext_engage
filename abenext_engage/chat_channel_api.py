@@ -1,4 +1,4 @@
-"""Administrator-only channel draft setup and offline routing, no external delivery."""
+"""Messaging channel configuration and routing."""
 import hashlib
 import json
 import frappe
@@ -48,7 +48,7 @@ def capability():
     state={"enabled":enabled(),"channels":[{"id":key,"label":label} for key,label in CHANNELS.items()],"live_enabled":False,"parallel_ai_preview":parallel_enabled(),"test_send_channels":test_send_channels(),"agents":[],"sources":[],"setups":[]}
     if state["enabled"]:
         state["agents"]=[dict(r) for r in frappe.get_all(AGENT,filters={"status":"Draft","ai_provider":["!=",""]},fields=["name","agent_name","ai_provider","language"],order_by="modified desc, name asc",limit_page_length=100)]
-        state["sources"]=[dict(r) for r in frappe.get_all(KNOW,filters={"status":"Ready for Preview"},fields=["name","title","language"],order_by="modified desc, name asc",limit_page_length=100)]
+        state["sources"]=[dict(r) for r in frappe.get_all(KNOW,filters={"status":"Ready"},fields=["name","title","language"],order_by="modified desc, name asc",limit_page_length=100)]
         for channel,label in CHANNELS.items():
             try:
                 data,revision=load(channel)
