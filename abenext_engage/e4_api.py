@@ -60,7 +60,7 @@ def ask(session_label, language, question):
         session_label, language, question = validate_query(session_label, language, question)
     except ValueError as exc:
         frappe.throw(str(exc))
-    filters = {"status": "Ready"}
+    filters = {"status": ["in", ["Ready", "Ready for Preview"]]}
     if language != "English + Urdu":
         filters["language"] = ["in", [language, "English + Urdu"]]
     sources = frappe.get_all(KNOW, filters=filters, fields=KF, order_by="modified desc, name asc", limit_page_length=101)
