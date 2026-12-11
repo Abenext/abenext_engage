@@ -2,6 +2,7 @@
 "use strict";
 const id=x=>document.getElementById(x),agent=id("studio-agent"),check=id("live-license-check"),save=id("live-license-save"),verify=id("live-license-verify"),key=id("live-license-key"),secret=id("live-license-secret"),status=id("live-license-status"),config=id("live-license-config"),digest=id("live-license-digest"),results=id("live-license-results"),approve=id("live-license-approve"),consent=id("live-license-consent"),charge=id("live-license-charge"),review=id("live-license-review");
 if(!check||!agent)return;
+const standalone=agent.hasAttribute("data-license-standalone");
 const csrf=document.querySelector('meta[name="engage-csrf"]')?.content;
 let busy=false,generation=0,ready=false,stored=false,eligible=false,verified=false;
 function state(el,s,t){if(s)el.dataset.testState=s;else delete el.dataset.testState;el.textContent=t;el.setAttribute("aria-busy",String(s==="working"));}
@@ -17,5 +18,24 @@ check.addEventListener("click",()=>action(check,"status",{}));
 save.addEventListener("click",()=>action(save,"configure",{api_key:key.value,api_secret:secret.value,confirmation:"SAVE_ENGAGE_CENTRAL_CREDENTIALS"}));
 verify.addEventListener("click",()=>action(verify,"verify",{confirmation:"VERIFY_ENGAGE_GRANT"}));
 approve.addEventListener("click",async()=>{if(approve.disabled)return;const g=generation,d=digest.value;if(!await window.EngageNotice.confirm("Approve this exact licensed route? Incoming calls may be accepted if enabled; outgoing calls still require recipient permission."))return;if(g!==generation||d!==digest.value||approve.disabled)return;await action(approve,"approve_route",{route_digest:d,confirmation:"APPROVE_SIGNED_CENTRAL_ROUTE",consent_accepted:consent.checked,charges_accepted:charge.checked});});
+async function loadStandaloneAgents(){
+  if(!standalone)return;
+  agent.disabled=true;
+  status.textContent="Loading saved AI agents…";
+  try{
+    const res=await fetch("/api/method/abenext_engage.agent_api.list_agents",{credentials:"same-origin",cache:"no-store",headers:{"Accept":"application/json"}});
+    const data=await res.json();
+    if(!res.ok||data.exc||data.exception||!Array.isArray(data.message))throw Error("Unavailable");
+    agent.replaceChildren(new Option("Select AI Agent",""));
+    data.message.forEach(row=>agent.add(new Option(row.agent_name||"Unnamed Agent",row.name)));
+    agent.disabled=false;
+    status.textContent=data.message.length?"Select the saved AI agent for the licensed live route.":"No saved AI agents found.";
+  }catch(_){
+    agent.replaceChildren(new Option("Agent list unavailable",""));
+    status.textContent="AI Agent list unavailable. Refresh after checking the AI Agents module.";
+  }
+  sync();
+}
 reset();
+loadStandaloneAgents();
 })();
