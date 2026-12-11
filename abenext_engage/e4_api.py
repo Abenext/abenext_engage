@@ -60,13 +60,13 @@ def ask(session_label, language, question):
         session_label, language, question = validate_query(session_label, language, question)
     except ValueError as exc:
         frappe.throw(str(exc))
-    filters = {"status": "Ready for Preview"}
+    filters = {"status": "Ready"}
     if language != "English + Urdu":
         filters["language"] = ["in", [language, "English + Urdu"]]
     sources = frappe.get_all(KNOW, filters=filters, fields=KF, order_by="modified desc, name asc", limit_page_length=101)
     # Never claim coverage when the bounded scan would miss eligible entries.
     if len(sources) > 100:
-        frappe.throw("More than 100 eligible sources. Archive test entries before running this bounded preview.")
+        frappe.throw("More than 100 eligible sources. Archive older entries before searching.")
     response = reply(question, language, sources)
     doc = frappe.get_doc({"doctype": CONV, "session_label":session_label,
                           "language":language, "question":question, **response})
