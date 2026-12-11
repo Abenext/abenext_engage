@@ -38,7 +38,7 @@ def validate(record):
         raise ValueError("Invalid synthetic record")
     if record["channel"] not in CHANNELS or record["language"] not in LANGUAGES:
         raise ValueError("Invalid route")
-    for field,pattern in (("id",r"[a-f0-9]{32}"),("route",r"TEST-CH-[a-f0-9]{32}"),("snapshot",r"[a-f0-9]{64}")):
+    for field,pattern in (("id",r"[a-f0-9]{32}"),("route",r"CH-[a-f0-9]{32}"),("snapshot",r"[a-f0-9]{64}")):
         if not isinstance(record[field],str) or not re.fullmatch(pattern,record[field]):
             raise ValueError("Invalid identity")
     return record
