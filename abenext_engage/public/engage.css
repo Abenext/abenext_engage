@@ -812,3 +812,19 @@ body.engage-workspace .engage-credential-notes-body .studio-help{margin:6px 0;li
 body.engage-workspace :is(input,select,textarea):not([type=button]):not([type=submit]):not([type=reset]),
 body.engage-workspace select :is(option,optgroup),
 body.engage-workspace :is(.studio-field label,form label,.engage-field-grid label,.provider-dialog label){font-weight:400!important}
+
+/* Update Center: compact, consistent status cards. */
+body.engage-workspace #e6-update-center .e6-update-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:14px 0 16px}
+body.engage-workspace #e6-update-center .e6-update-grid>.e6-update-card{display:flex;flex-direction:column;align-items:flex-start;gap:14px;min-width:0;min-height:108px;box-sizing:border-box;background:#fff;border:1px solid #e2e7ef;border-radius:12px;padding:14px 15px;box-shadow:0 3px 10px #14243e06}
+body.engage-workspace #e6-update-center .e6-update-card-head{display:flex;align-items:center;gap:9px;min-width:0}
+body.engage-workspace #e6-update-center .e6-update-icon{display:grid;place-items:center;width:34px;height:34px;flex:0 0 34px;border-radius:8px;background:#fce8ef;color:var(--cta,#c30b49)}
+body.engage-workspace #e6-update-center .e6-update-icon svg{width:19px;height:19px}
+body.engage-workspace #e6-update-center .e6-update-card-label{font-size:12px;font-weight:400;color:#64748b;line-height:1.4;overflow-wrap:anywhere}
+body.engage-workspace #e6-update-center .e6-update-card>strong{font-size:19px;font-weight:700;line-height:1.35;color:var(--navy,#14243e);max-width:100%;overflow-wrap:anywhere}
+body.engage-workspace #e6-update-center .e6-update-card>.e6-update-status-value{display:inline-flex;align-items:center;gap:6px;box-sizing:border-box;padding:5px 9px;border-radius:6px;background:#f1f5f9;color:#526178;font-size:12px;font-weight:600}
+body.engage-workspace #e6-update-center .e6-update-status-value::before{content:"";width:6px;height:6px;border-radius:50%;background:currentColor;flex:0 0 6px}
+body.engage-workspace #e6-update-center .e6-update-status-value[data-tone=success]{background:#e8f6ed;color:#16803d}
+body.engage-workspace #e6-update-center .e6-update-status-value[data-tone=warning]{background:#fff4e4;color:#a15c09}
+body.engage-workspace #e6-update-center .e6-update-status-value[data-tone=error]{background:#fce8ee;color:#b4233a}
+@media(max-width:1150px){body.engage-workspace #e6-update-center .e6-update-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:520px){body.engage-workspace #e6-update-center .e6-update-grid{grid-template-columns:1fr}}
