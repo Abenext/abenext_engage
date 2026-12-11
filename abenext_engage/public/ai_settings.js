@@ -36,7 +36,7 @@
       if(!step)return;
       const state=busyStep===n?"running":failedStep===n?"error":value?"done":index===first?"current":"pending";
       step.dataset.state=state;
-      step.querySelector(".engage-process-marker").textContent=state==="done"?"✓":state==="error"?"!":state==="running"?"":String(n);
+      step.querySelector(".engage-process-marker").textContent=String(n);
       id("ai-step-"+n+"-state").textContent=state==="done"?names[index]:state==="running"?"Processing…":state==="error"?"Check result":state==="current"?"Next":"Pending";
     });
     id("ai-progress-count").textContent=done.filter(Boolean).length+" of 3 completed";
