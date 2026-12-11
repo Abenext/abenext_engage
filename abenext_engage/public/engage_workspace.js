@@ -150,7 +150,7 @@ function init(){
      const panel=id("studio-diagnostics"),details=id("studio-diagnostics-details");
      panel.hidden=false;panel.style.removeProperty("display");
      for(const el of panel.querySelectorAll("[data-studio-technical]"))el.hidden=false;
-     if(location.hash==="#live-license-panel"){details.open=true;id("live-step-3").open=true;requestAnimationFrame(()=>id("live-license-panel").scrollIntoView({block:"start"}));}
+     if(location.hash==="#live-license-panel"){location.replace("/engage_licensing#live-license-panel");}
    }
  }
 
