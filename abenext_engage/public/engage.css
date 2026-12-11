@@ -790,7 +790,7 @@ body.engage-workspace .engage-process>.engage-process-step[hidden]::after{displa
 
 /* Shared horizontal progress navigation for multi-step workspaces. */
 body.engage-workspace .engage-horizontal-progress{display:flex;align-items:flex-start;gap:0;padding:16px 8px;margin:0 0 14px;background:#fff;border:1px solid #dfe5ec;border-radius:12px;box-shadow:0 3px 12px #14243e08}
-body.engage-workspace .engage-horizontal-progress[hidden],body.engage-workspace .engage-horizontal-step[hidden],body.engage-workspace .engage-horizontal-inactive{display:none!important}
+body.engage-workspace .engage-horizontal-progress[hidden],body.engage-workspace .engage-horizontal-step[hidden]{display:none!important}
 body.engage-workspace .engage-horizontal-step{position:relative;isolation:isolate;display:flex;flex:1 1 0;min-width:0;align-items:center;flex-direction:column;gap:7px;padding:0 4px;border:0;background:transparent;color:#334155;font:600 12px/1.4 system-ui,sans-serif;cursor:pointer;text-align:center}
 body.engage-workspace .engage-horizontal-step:not(.engage-horizontal-last)::after{content:"";position:absolute;z-index:-1;top:15px;left:50%;width:100%;height:2px;background:#ccd5df}
 body.engage-workspace .engage-horizontal-circle{display:grid;place-items:center;width:32px;height:32px;box-sizing:border-box;border:2px solid #b9c5d2;border-radius:50%;background:#fff;color:#64748b;font-size:13px;font-weight:800}
@@ -801,7 +801,9 @@ body.engage-workspace .engage-horizontal-step[data-state=error] .engage-horizont
 body.engage-workspace .engage-horizontal-step[aria-current=step]{color:#c30b49}
 body.engage-workspace .engage-horizontal-step:focus-visible{outline:2px solid #c30b49;outline-offset:3px;border-radius:6px}
 body.engage-workspace .engage-horizontal-name{overflow-wrap:anywhere}
-body.engage-workspace .engage-process[data-horizontal-progress="1"] .engage-process-step::after{display:none!important}
+body.engage-workspace .engage-process[data-horizontal-progress="1"] .engage-process-step:not(.engage-last-step):not([hidden])::after{left:14px;top:41px;bottom:-10px;background:#dce3eb}
+body.engage-workspace .engage-process[data-horizontal-progress="1"] .engage-process-step[data-state=done]:not(.engage-last-step):not([hidden])::after{background:#96c4a5}
+@media(max-width:650px){body.engage-workspace .engage-process[data-horizontal-progress="1"] .engage-process-step:not(.engage-last-step):not([hidden])::after{left:12px;top:37px}}
 body.engage-workspace .engage-credential-notes{margin:12px 0 0;border:1px solid #dfe5ec;border-radius:8px;background:#fff}
 body.engage-workspace .engage-credential-notes>summary{padding:10px 12px;cursor:pointer;color:#475569;font-size:13px;font-weight:650}
 body.engage-workspace .engage-credential-notes-body{padding:0 12px 12px;overflow-wrap:anywhere}
