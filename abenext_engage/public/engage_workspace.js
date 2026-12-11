@@ -5,6 +5,7 @@ const make=(tag,cls,text)=>{const n=document.createElement(tag);if(cls)n.classNa
 // Section counts are not readiness claims. Preserve original controls, IDs,
 // visibility, handlers and all permission and safety checks.
 let sequence=0;
+function nameForStep(step){return step.querySelector("summary .engage-process-copy strong")?.textContent.trim()||"Setup";}
 function attachProgress(root,steps,openOnly){
  if(root.id==="voice-workflow"||steps.length<2||root.dataset.horizontalProgress)return;
  root.dataset.horizontalProgress="1";
@@ -29,7 +30,8 @@ function attachProgress(root,steps,openOnly){
      const state=step.dataset.state||"pending";
      b.dataset.state=state==="done"?"done":state==="error"?"error":state==="running"?"running":current?"current":"pending";
      b.setAttribute("aria-current",current?"step":"false");
-     circle.textContent=state==="done"?"✓":state==="error"?"!":String(i+1);
+     circle.textContent=String(i+1);
+     b.setAttribute("aria-label",nameForStep(step)+": "+(state==="done"?"Completed":state==="error"?"Check failed":state==="running"?"Processing":current?"Current step":"Pending"));
      b.classList.toggle("engage-horizontal-last",i===shown.length-1);
      step.classList.toggle("engage-horizontal-inactive",shown.length>1&&!current);
    });
@@ -105,7 +107,7 @@ function group(title,definitions){
      const raw=panel.dataset.processState;const state=raw&&raw!=="pending"?raw:(tracked?(panel===first?.panel?"current":"pending"):"");
      if(voiceGroup&&!trackedTests.includes(panel))delete details.dataset.state;
      else if(state)details.dataset.state=state;else delete details.dataset.state;
-     marker.textContent=state==="done"?"✓":state==="error"?"!":state==="running"?"":String(i+1);
+     marker.textContent=String(i+1);
    });
    if(voiceGroup){
      const checks=trackedTests.filter(panel=>!panel.hidden);
