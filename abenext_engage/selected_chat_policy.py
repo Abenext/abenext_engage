@@ -20,6 +20,6 @@ def profile_payload(provider,profile,approved):
     raise ValueError("Text adapter unavailable")
 
 def bound_session(label,agent,provider,model,revision):
-    if not isinstance(label,str) or not re.fullmatch(r"TEST-AI-[a-f0-9]{32}",label) or not valid_id(agent):
+    if not isinstance(label,str) or not re.fullmatch(r"AI-[a-f0-9]{32}",label) or not valid_id(agent):
         raise ValueError("Invalid session or agent")
-    return "TEST-AI-"+hashlib.sha256("\n".join((label,agent,provider,model,revision)).encode()).hexdigest()[:32]
+    return "AI-"+hashlib.sha256("\n".join((label,agent,provider,model,revision)).encode()).hexdigest()[:32]
