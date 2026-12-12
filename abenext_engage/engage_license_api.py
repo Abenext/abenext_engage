@@ -367,3 +367,149 @@ def v2_refresh():
     if not protected_post():frappe.throw("Protected refresh required",frappe.PermissionError)
     refresh_v2(force=True)
     return v2_status()
+
+
+# Durable v2 operation journal. Only digests and signed grant metadata are stored;
+# no phone numbers, message bodies or provider credentials are written here.
+def _operation_db():
+    import sqlite3
+    from abenext_engage.live_call_ledger import _protected
+    from contextlib import contextmanager
+    @contextmanager
+    def transaction():
+        path=private_dir()/"engage-v2-operations.sqlite3"
+        _protected(path)
+        db=sqlite3.connect(str(path),timeout=15,isolation_level=None)
+        db.row_factory=sqlite3.Row
+        try:
+            db.execute("PRAGMA synchronous=FULL")
+            db.execute("BEGIN IMMEDIATE")
+            db.execute("""CREATE TABLE IF NOT EXISTS operations(
+                operation_id TEXT PRIMARY KEY, binding TEXT NOT NULL,
+                envelope TEXT, state TEXT NOT NULL, outcome TEXT, units_used INTEGER,
+                settlement TEXT)""")
+            yield db
+            db.commit()
+        except BaseException:
+            db.rollback()
+            raise
+        finally:db.close()
+    return transaction()
+
+def _operation_binding(feature,action,operation_id,scope,payload,meter,units):
+    import re
+    from abenext_engage.engage_license_client import canonical
+    allowed={
+        "engage.calls_incoming":({"receive","call"},"telephony.seconds"),
+        "engage.calls_outgoing":({"call","schedule"},"telephony.seconds"),
+        "engage.voice_preview":({"ai_draft"},"ai.units"),
+        "engage.chat_preview":({"ai_draft"},"ai.units"),
+        "engage.call_review":({"ai_draft"},"ai.units"),
+        "engage.messages":({"receive","send"},"messages.count"),
+        "engage.provider_verification":({"sync"},None),
+    }
+    if feature not in allowed or action not in allowed[feature][0] or meter!=allowed[feature][1]:
+        raise ValueError("Unknown operation feature, action or meter")
+    if not isinstance(operation_id,str) or not re.fullmatch(r"[A-Za-z0-9_.:-]{8,128}",operation_id):
+        raise ValueError("Stable operation ID required")
+    if not isinstance(scope,str) or not re.fullmatch(r"[0-9a-f]{64}",scope):
+        raise ValueError("Scope digest required")
+    if type(units) is not int or not 0<=units<=100000 or (meter is None and units!=0) or (meter is not None and units==0):
+        raise ValueError("Invalid reservation units")
+    return {"feature":feature,"action":action,"operation_id":operation_id,
+            "scope_digest":scope,"payload_digest":hashlib.sha256(canonical(payload)).hexdigest(),
+            "meter":meter,"units":units}
+
+def _grant_check(data,envelope,binding):
+    from abenext_engage.engage_license_client import check_grant
+    keys={k:v for k,v in data.get("keys",{}).items() if not k.startswith("test-")}
+    p=check_grant(envelope,keys,_v2_me(data),feature=binding["feature"],action=binding["action"],
+        operation_id=binding["operation_id"],scope=binding["scope_digest"],payload=binding["payload_digest"],
+        current_epoch=data["epoch"])
+    if (p["licence_id"]!=data["licence_id"] or p["customer_id"]!=data["entitlement"]["payload"]["customer_id"]
+            or p["meter"]!=binding["meter"] or p["units"]!=binding["units"]):
+        raise ValueError("Grant reservation mismatch")
+    return p
+
+def reserve_operation(feature,action,operation_id,scope,payload,*,meter=None,units=0):
+    """Request or renew a reserved grant; never retry a started operation."""
+    from abenext_engage.engage_license_client import v2_request
+    binding=_operation_binding(feature,action,operation_id,scope,payload,meter,units)
+    encoded=json.dumps(binding,sort_keys=True,separators=(",",":"))
+    with _v2_lock():
+        require_writable()
+        data=_v2_load()
+        if feature not in data["entitlement"]["payload"]["features"]:raise PermissionError("Feature not entitled")
+        with _operation_db() as db:
+            row=db.execute("SELECT * FROM operations WHERE operation_id=?",(operation_id,)).fetchone()
+            if row and (row["binding"]!=encoded or row["state"]!="reserved"):
+                raise PermissionError("Operation conflict or prior dispatch; reconcile, never repeat")
+            if not row:
+                db.execute("INSERT INTO operations(operation_id,binding,state) VALUES(?,?,'reserved')",(operation_id,encoded))
+        # The journal is durable even if the grant response is lost. Retrying
+        # this request is safe because the central operation ID stays unchanged.
+        body={k:v for k,v in _v2_identity(data).items() if k!="app_version"}
+        body.update({k:v for k,v in binding.items() if k not in ("meter","units") or meter is not None})
+        reply=v2_request("grant",body,data)
+        if reply.get("ok") is not True:
+            if reply.get("entitlement"):
+                _v2_accept(data,reply["entitlement"],data["keys"])
+            raise PermissionError("Central usage grant refused")
+        envelope=reply["grant"]
+        p=_grant_check(data,envelope,binding)
+        with _operation_db() as db:
+            if row and row["envelope"]:
+                previous=json.loads(row["envelope"])["payload"]
+                if (previous["grant_id"],previous["reservation_id"])!=(p["grant_id"],p["reservation_id"]):
+                    raise PermissionError("Central reservation identity changed")
+            db.execute("UPDATE operations SET envelope=? WHERE operation_id=?",(json.dumps(envelope),operation_id))
+        return {"grant_id":p["grant_id"],"expires_at":p["expires_at"]}
+
+def claim_operation(feature,action,operation_id,scope,payload,*,meter=None,units=0):
+    """Immediately before external I/O, verify again and persist a one-use claim.
+    A crash after the claim is uncertain, not permission to dispatch again."""
+    binding=_operation_binding(feature,action,operation_id,scope,payload,meter,units)
+    with _v2_lock():
+        require_writable()
+        data=_v2_load()
+        with _operation_db() as db:
+            row=db.execute("SELECT * FROM operations WHERE operation_id=?",(operation_id,)).fetchone()
+            if not row or row["state"]!="reserved" or json.loads(row["binding"])!=binding or not row["envelope"]:
+                raise PermissionError("Unclaimed exact reservation required")
+            p=_grant_check(data,json.loads(row["envelope"]),binding)
+            db.execute("UPDATE operations SET state='started' WHERE operation_id=?",(operation_id,))
+        return p["grant_id"]
+
+def settle_operation(operation_id,outcome,units_used=None):
+    """Settlement remains available in read-only and after grant expiry.
+    Persist the requested outcome before network I/O; retry settlement, never
+    the external operation. Unknown can later resolve with authenticated evidence."""
+    from abenext_engage.engage_license_client import v2_request
+    if outcome not in ("used","unused","unknown"):raise ValueError("Invalid outcome")
+    if outcome=="used":
+        if type(units_used) is not int or not 0<=units_used<=100000:raise ValueError("Actual usage required")
+    elif units_used is not None:raise ValueError("Unexpected units")
+    with _v2_lock():
+        data=_v2_load()
+        if not data or not data.get("licence_id"):raise PermissionError("Settlement credentials unavailable")
+        with _operation_db() as db:
+            row=db.execute("SELECT * FROM operations WHERE operation_id=?",(operation_id,)).fetchone()
+            if not row or not row["envelope"]:raise ValueError("Unknown grant")
+            if row["state"]=="reserved" and outcome!="unused":raise ValueError("Operation was not claimed")
+            if row["outcome"] and (row["outcome"],row["units_used"])!=(outcome,units_used):
+                if row["outcome"]!="unknown" or row["state"]!="held_for_reconciliation":
+                    raise PermissionError("Conflicting settlement; reconcile prior outcome first")
+            if row["settlement"] and (row["outcome"],row["units_used"])==(outcome,units_used):
+                return json.loads(row["settlement"])
+            grant=json.loads(row["envelope"])["payload"]
+            db.execute("UPDATE operations SET state='settling',outcome=?,units_used=?,settlement=NULL WHERE operation_id=?",(outcome,units_used,operation_id))
+        body={k:v for k,v in _v2_identity(data).items() if k!="app_version"}
+        body.update(grant_id=grant["grant_id"],operation_id=operation_id,outcome=outcome)
+        if units_used is not None:body["units_used"]=units_used
+        reply=v2_request("settle",body,data)
+        expected={"used":"settled","unused":"released","unknown":"held_for_reconciliation"}[outcome]
+        if reply.get("ok") is not True or reply.get("grant_id")!=grant["grant_id"] or reply.get("reservation")!=expected:
+            raise PermissionError("Settlement unconfirmed; retry settlement only")
+        with _operation_db() as db:
+            db.execute("UPDATE operations SET state=?,settlement=? WHERE operation_id=?",(expected,json.dumps(reply),operation_id))
+        return reply
