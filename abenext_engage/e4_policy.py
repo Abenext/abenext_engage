@@ -15,7 +15,7 @@ def validate_knowledge(values):
     if not isinstance(values, dict) or set(values) - set(KNOWLEDGE_FIELDS):
         raise ValueError("Invalid knowledge fields")
     kind, language, status = (values.get(key) for key in ("source_type", "language", "status"))
-    if kind not in SOURCE_TYPES or language not in LANGUAGES or status not in ("Draft", "Ready", "Archived"):
+    if kind not in SOURCE_TYPES or language not in LANGUAGES or status not in ("Draft", "Ready", "Ready for Preview", "Archived"):
         raise ValueError("Invalid knowledge selection")
     return {
         "title": text_value(values.get("title"), 100, True),

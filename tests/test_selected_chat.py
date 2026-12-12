@@ -14,7 +14,7 @@ class Opener:
     def open(self,request,timeout):self.requests.append(request);return Response(self.data)
 class SelectedChatTests(unittest.TestCase):
     def test_session_binding(self):
-        label="TEST-AI-"+"a"*32
+        label="AI-"+"a"*32
         self.assertNotEqual(bound_session(label,"abcdefghij","OpenAI","gpt-realtime","1"),bound_session(label,"abcdefghij","OpenAI","gpt-realtime","2"))
     def test_claude(self):
         config=profile_payload("Anthropic Claude",{"key":"dummy-secret","model":"claude-test","endpoint":""},{})

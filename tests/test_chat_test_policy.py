@@ -13,7 +13,7 @@ spec.loader.exec_module(module)
 
 class ChatTests(unittest.TestCase):
     def setUp(self):
-        self.label="TEST-AI-"+"a"*32
+        self.label="AI-"+"a"*32
         self.source={"name":"abcdef0123","title":"Test","source_type":"FAQ","language":"English",
                      "question":"Code?","content":"Blue seven","status":"Ready for Preview","modified":"revision"}
         self.history={"mode":"AI test","session_label":self.label,"language":"English","knowledge_source":"abcdef0123",

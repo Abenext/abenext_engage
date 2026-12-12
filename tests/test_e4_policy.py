@@ -72,5 +72,6 @@ class E4Tests(unittest.TestCase):
         with self.assertRaises(ValueError):
             validate_knowledge({**record,"content":"<script>"})
         with self.assertRaises(ValueError):
-            validate_query("REAL-001","English","Hello")
+            validate_query("","English","Hello")
         self.assertEqual(validate_query("TEST-001","English","Hello")[2],"Hello")
+        self.assertEqual(validate_query("REAL-001","English","Hello")[0],"REAL-001")

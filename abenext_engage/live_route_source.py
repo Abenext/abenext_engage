@@ -75,7 +75,7 @@ def snapshot():
     knowledge_hash=None
     if flag("abenext_engage_live_knowledge_enabled"):
         from abenext_engage.e4_policy import live_context,KNOWLEDGE_FIELDS
-        filters={"status":"Ready for Preview"}
+        filters={"status":["in",["Ready","Ready for Preview"]]}
         if doc.language!="English + Urdu":
             filters["language"]=["in",[doc.language,"English + Urdu"]]
         rows=frappe.get_all("ABX Engage Knowledge",filters=filters,

@@ -8,8 +8,9 @@ class E2PolicyTests(unittest.TestCase):
                               "reference":"TEST-001","timezone":"Asia/Karachi","status":"Active"})
         self.assertEqual(row["reference"], "TEST-001")
         row["reference"] = "REAL-001"
+        self.assertEqual(validate_record("contacts",row)["reference"],"REAL-001")
         with self.assertRaises(ValueError):
-            validate_record("contacts", row)
+            validate_record("contacts",{**row,"reference":"<script>"})
 
     def test_connect_contact_does_not_duplicate_mobile(self):
         values={"contact_name":"Customer","reference":"CONNECT-"+"a"*64,"timezone":"Asia/Karachi","status":"Active"}

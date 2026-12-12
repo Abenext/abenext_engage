@@ -234,6 +234,7 @@ def v2_status():
     try:
         data=_v2_load() or {}
         state["activated"]=bool(data.get("licence_id"))
+        state["activation_pending"]=bool(data.get("activation_pending"))
         if state["reason"] not in ("invalid_entitlement","no_entitlement"):
             p=data["entitlement"]["payload"]
             state.update(plan=p["plan"],paid_through=p["paid_through"],grace_until=p["grace_until"],meters=p["meters"])
@@ -256,7 +257,7 @@ def guard_request():
             cmd=path[len(prefix):];break
     if not cmd.startswith("abenext_engage."):return
     allowed={"abenext_engage.engage_license_api.v2_activate","abenext_engage.engage_license_api.v2_refresh",
-             "abenext_engage.live_operator_api.end_call","abenext_engage.live_operator_api.disable_live"}
+             "abenext_engage.live_operator_api.end_call","abenext_engage.live_operator_api.stop"}
     if cmd in allowed:return
     if cmd.startswith("abenext_engage.engage_license_api.") and cmd.rsplit(".",1)[-1] in ("configure",):
         frappe.throw("Legacy licence setup retired. Use Licensing v2.",frappe.PermissionError)

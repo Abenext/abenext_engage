@@ -164,7 +164,7 @@ def context_options(agent):
     doc,settings=selected(agent)
     from abenext_engage.e4_api import require_schema,KNOW
     require_schema()
-    filters={"status":"Ready for Preview"}
+    filters={"status":["in",["Ready","Ready for Preview"]]}
     if doc.language!="English + Urdu":
         filters["language"]=["in",[doc.language,"English + Urdu"]]
     rows=frappe.get_all(KNOW,filters=filters,fields=["name","title"],order_by="modified desc, name asc",limit_page_length=101)
