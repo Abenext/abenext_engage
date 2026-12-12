@@ -139,10 +139,10 @@ def preview_exchange(channel,peer,event,question,expected_revision,confirmation=
     gate()
     if not protected_post() or confirmation!="SAVE_FICTIONAL_CHANNEL_EXCHANGE":
         frappe.throw("Explicit fictional exchange authorization required",frappe.PermissionError)
-    from abenext_engage.channel_intake import event,exchange_identity,exchange_lock
+    from abenext_engage.channel_intake import event as normalize_event,exchange_identity,exchange_lock
     from abenext_engage.e4_api import CONV,CF,row
     try:
-        incoming=event(peer,event,question)
+        incoming=normalize_event(peer,event,question)
         data,revision=load(channel)
         if revision!=expected_revision:
             raise ValueError("Configuration changed")
@@ -183,7 +183,7 @@ def preview_ai(channel,peer,event,question,expected_revision,confirmation=None):
         frappe.throw("Protected parallel AI preview authorization required",frappe.PermissionError)
     import subprocess
     from pathlib import Path
-    from abenext_engage.channel_intake import event,exchange_identity,exchange_lock
+    from abenext_engage.channel_intake import event as normalize_event,exchange_identity,exchange_lock
     from abenext_engage.channel_budget import provider_slot,reserve
     from abenext_engage.chat_test_api import selected_profile,EXTRA
     from abenext_engage.common_voice_api import runtime
@@ -191,7 +191,7 @@ def preview_ai(channel,peer,event,question,expected_revision,confirmation=None):
     from abenext_engage.e4_api import CONV,CF,row
     from abenext_engage.usage_policy import token_pair
     try:
-        incoming=event(peer,event,question)
+        incoming=normalize_event(peer,event,question)
         data,revision=load(channel)
         if revision!=expected_revision:
             raise ValueError("Configuration changed")

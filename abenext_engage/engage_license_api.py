@@ -283,15 +283,19 @@ def v2_activate(activation_code):
             body={**_v2_identity(data),"activation_code":activation_code,"frappe_version":str(frappe.__version__)[:40],"timestamp":int(time.time()),"nonce":secrets.token_urlsafe(18)}
             reply=v2_request("activate",body)
             if reply.get("ok") is not True:
-                # Only an explicit negative response confirms that no licence was returned.
-                data.pop("activation_pending",None)
-                _v2_save(data)
-                return {"ok":False,"reason":"Activation not accepted by Central Server"}
+                # Unknown or transient responses cannot prove that a single-use code remains unspent.
+                error=reply.get("error") or {}
+                if error.get("code") in ("ACTIVATION_CODE_INVALID","SITE_MISMATCH","UNKNOWN_PRODUCT","INVALID_REQUEST"):
+                    data.pop("activation_pending",None)
+                    _v2_save(data)
+                return {"ok":False,"reason":"Activation not accepted or unconfirmed. Check licence status before attempting again."}
             licence=reply["licence_id"];secret=reply["signing_secret"]
             if not re.fullmatch(r"ABX-LIC-[0-9]{10}",licence) or not isinstance(secret,str) or not 43<=len(secret)<=128:raise ValueError("Invalid activation credentials")
+            # Keys are fetched from the fixed HTTPS trust endpoint; do not trust arbitrary response key material.
+            keys=v2_trusted_keys(v2_request("keys")["keys"])
             data.pop("activation_pending",None)
             data.update(licence_id=licence,signing_secret=secret)
-            _v2_accept(data,reply["entitlement"],v2_trusted_keys(reply["keys"]))
+            _v2_accept(data,reply["entitlement"],keys)
         return {"ok":True,**vars(offline_state())}
     except Exception:return {"ok":False,"reason":"Activation unconfirmed. Contact Abenext before requesting another code."}
 
@@ -362,7 +366,7 @@ def _operation_binding(feature,action,operation_id,scope,payload,meter,units):
         raise ValueError("Stable operation ID required")
     if not isinstance(scope,str) or not re.fullmatch(r"[0-9a-f]{64}",scope):
         raise ValueError("Scope digest required")
-    if type(units) is not int or not 0<=units<=100000 or (meter is None and units!=0) or (meter is not None and units==0):
+    if type(units) is not int or not 0<=units<=100000 or (meter is None and units!=0) or (meter is not None and units==0 and not (feature=="engage.messages" and action=="receive")):
         raise ValueError("Invalid reservation units")
     return {"feature":feature,"action":action,"operation_id":operation_id,
             "scope_digest":scope,"payload_digest":hashlib.sha256(canonical(payload)).hexdigest(),

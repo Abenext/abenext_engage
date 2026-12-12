@@ -268,7 +268,7 @@ def v2_request(endpoint, body=None, auth=None):
     reply=json.loads(raw)
     message=reply.get("message") if isinstance(reply,dict) else None
     if not isinstance(message,dict):raise ValueError("Invalid licensing response")
-    if not 200<=status<300 and message.get("ok") is not False:
+    if status>=500 or (not 200<=status<300 and message.get("ok") is not False):
         raise ValueError("Unconfirmed licensing response")
     return message
 
