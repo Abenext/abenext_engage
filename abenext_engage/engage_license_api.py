@@ -276,11 +276,19 @@ def v2_activate(activation_code):
         with _v2_lock():
             data=_v2_load()
             if data.get("licence_id"):return {"ok":False,"reason":"Installation already activated; check licence"}
+            if data.get("activation_pending"):return {"ok":False,"reason":"Prior activation outcome unconfirmed. Contact Abenext support before trying again."}
+            data["activation_pending"]=True
+            _v2_save(data)
             body={**_v2_identity(data),"activation_code":activation_code,"frappe_version":str(frappe.__version__)[:40],"timestamp":int(time.time()),"nonce":secrets.token_urlsafe(18)}
             reply=v2_request("activate",body)
-            if reply.get("ok") is not True:return {"ok":False,"reason":"Activation not accepted by Central Server"}
+            if reply.get("ok") is not True:
+                # Only an explicit negative response confirms that no licence was returned.
+                data.pop("activation_pending",None)
+                _v2_save(data)
+                return {"ok":False,"reason":"Activation not accepted by Central Server"}
             licence=reply["licence_id"];secret=reply["signing_secret"]
             if not re.fullmatch(r"ABX-LIC-[0-9]{10}",licence) or not isinstance(secret,str) or not 43<=len(secret)<=128:raise ValueError("Invalid activation credentials")
+            data.pop("activation_pending",None)
             data.update(licence_id=licence,signing_secret=secret)
             _v2_accept(data,reply["entitlement"],v2_trusted_keys(reply["keys"]))
         return {"ok":True,**vars(offline_state())}

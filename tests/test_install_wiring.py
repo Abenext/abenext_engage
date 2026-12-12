@@ -40,9 +40,10 @@ class InstallWiringTests(unittest.TestCase):
         module=importlib.util.module_from_spec(spec)
         with patch.dict(sys.modules,{"frappe":fake,"abenext_engage.provider_credentials":credentials}):
             spec.loader.exec_module(module)
-            with patch.object(module,"_initialize") as encryption, patch.object(module,"_provision_runtime") as runtime, patch.object(module,"attempt_lock",return_value=nullcontext()), patch("abenext_engage.live_artifact_crypto.initialize") as artifact:
+            with patch.object(module,"_initialize") as encryption, patch.object(module,"_initialize_licence") as licence, patch.object(module,"_provision_runtime") as runtime, patch.object(module,"attempt_lock",return_value=nullcontext()), patch("abenext_engage.live_artifact_crypto.initialize") as artifact:
                 module.before_install()
                 encryption.assert_called_once_with()
+                licence.assert_called_once_with()
                 runtime.assert_called_once_with()
                 artifact.assert_called_once_with(Path("/private"))
                 fake.local.request=object()

@@ -70,13 +70,17 @@ def _initialize():
         return {"state":"initialized",**status()}
 
 
+def _initialize_licence():
+    from abenext_engage.engage_license_api import initialize_v2
+    return initialize_v2()
+
+
 def before_install():
     # Frappe invokes this before registering the app and syncing its schema.
     if frappe.session.user!="Administrator" or getattr(frappe.local,"request",None):
         raise RuntimeError("Administrator CLI installation required")
     _initialize()
-    from abenext_engage.engage_license_api import initialize_v2
-    initialize_v2()
+    _initialize_licence()
     _provision_runtime()
     from abenext_engage.provider_credentials import private_dir
     from abenext_engage.live_artifact_crypto import initialize

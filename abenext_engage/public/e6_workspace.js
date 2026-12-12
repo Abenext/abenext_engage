@@ -30,7 +30,7 @@
       id("v2-meters").textContent=Object.entries(d.meters||{}).map(([k,v])=>k+": "+v.remaining+" remaining").join(" · ")||"—";
       id("v2-access").textContent=["active","grace"].includes(d.state)?"Enabled by entitlement":"Read-only";
       msg.textContent=d.renew_reminder?"Renew your subscription before grace ends.":d.needs_refresh?"Licence refresh due.":"Stored licence checked.";
-      loaded=true;
+      loaded=true;window.dispatchEvent(new Event("engage-license-v2-updated"));
     }
     async function load(){render(await licence("v2_status"));}
     async function run(fn){if(busy)return;busy=true;sync();try{await fn();}catch(_){msg.textContent="Request not confirmed. Check licence before retrying.";}finally{busy=false;sync();}}
