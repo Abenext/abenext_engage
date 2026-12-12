@@ -252,7 +252,9 @@ def verify_connection(channel,expected_revision,confirmation=None):
             if revision!=expected_revision:
                 return {"verified":False,"reason":"Configuration changed; reload first.","live_enabled":False}
             links(data)
-            result=verify(data)
+            from abenext_engage.engage_license_api import licensed_provider_call
+            import uuid
+            result=licensed_provider_call("engage.provider_verification",str(uuid.uuid4()),channel,{"channel":channel,"account":data["account"],"revision":revision},lambda:verify(data),action="sync",meter=None,units=0,confirmed=lambda r:r.get("verified") is True)
             if load(channel)[1]!=revision:
                 return {"verified":False,"reason":"Configuration changed during verification.","live_enabled":False}
             return {**result,"live_enabled":False}
@@ -289,7 +291,9 @@ def test_send(channel,expected_revision,confirmation=None):
             links(data)
             approved=frappe.conf.get("abenext_engage_channel_test_recipients")
             recipient=recipient_for(channel,approved,data["account"])
-            if not verify(data).get("verified"):
+            from abenext_engage.engage_license_api import licensed_provider_call
+            import uuid
+            if not licensed_provider_call("engage.provider_verification",str(uuid.uuid4()),channel,{"channel":channel,"account":data["account"],"revision":revision},lambda:verify(data),action="sync",meter=None,units=0,confirmed=lambda r:r.get("verified") is True).get("verified"):
                 return {"accepted":False,"reason":"Saved account identity could not be verified."}
             key=attempt_key(channel,data["account"],recipient)
             marker=private/("engage-channel-send-"+key+".attempt")
@@ -300,7 +304,9 @@ def test_send(channel,expected_revision,confirmation=None):
                     stream.write("reserved\n")
                     stream.flush()
                     os.fsync(stream.fileno())
-            result=send_once(data,recipient,page_id=approved[channel]["page_id"] if channel=="instagram" else None)
+            from abenext_engage.channel_send import TEXT
+            page_id=approved[channel]["page_id"] if channel=="instagram" else None
+            result=licensed_provider_call("engage.messages",["test-send",key],channel,{"channel":channel,"account":data["account"],"recipient":recipient,"page_id":page_id,"text":TEXT,"revision":revision},lambda:send_once(data,recipient,page_id=page_id),action="send",meter="messages.count",units=1,confirmed=lambda r:r.get("accepted") is True)
             return {**result,"live_enabled":False}
     except FileExistsError:
         return {"accepted":False,"reason":"Test attempt already reserved. Reconcile provider history; no resend.","live_enabled":False}
@@ -388,7 +394,9 @@ def staging_whatsapp_reply(confirmation=None,approval_digest=None):
                     "answer":plan["answer"],"external_dispatches":0}
         if approval_digest!=digest:
             raise PermissionError("Review the exact reply and recipient before sending")
-        if not verify(data).get("verified"):
+        from abenext_engage.engage_license_api import licensed_provider_call
+        import uuid
+        if not licensed_provider_call("engage.provider_verification",str(uuid.uuid4()),"whatsapp",{"channel":"whatsapp","account":data["account"],"revision":revision},lambda:verify(data),action="sync",meter=None,units=0,confirmed=lambda r:r.get("verified") is True).get("verified"):
             raise PermissionError("Provider account identity unconfirmed")
         if load("whatsapp")[1]!=revision or links(data)[1].modified!=source.modified:
             raise PermissionError("Saved route or source changed")
@@ -397,4 +405,4 @@ def staging_whatsapp_reply(confirmation=None,approval_digest=None):
         # Persist a one-shot claim before network I/O. No automatic retry, including uncertainty.
         event=hashlib.sha256(json.dumps(["whatsapp-reply",data["account"],plan["event_id"]],separators=(",",":")).encode()).hexdigest()[:32]
         reserve(private,event,read_cipher,store_cipher)
-        return send_once(data,plan["recipient"],reply_plan=plan)
+        return licensed_provider_call("engage.messages",["reviewed-whatsapp-reply",event],"whatsapp",{"account":data["account"],"revision":revision,"plan":plan},lambda:send_once(data,plan["recipient"],reply_plan=plan),action="send",meter="messages.count",units=1,confirmed=lambda r:r.get("accepted") is True)
