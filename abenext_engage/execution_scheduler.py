@@ -4,6 +4,8 @@ from abenext_engage.execution_api import enabled,process_due
 
 
 def tick():
+    from abenext_engage.engage_license_api import offline_state
+    if offline_state().state=="read_only":return
     # Internal follow-up creation is independently opt-in; simulation stays isolated.
     from abenext_engage.e2_api import auto_followups_tick
     result=auto_followups_tick()

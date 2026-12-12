@@ -291,7 +291,38 @@ def require_writable():
 @frappe.whitelist(methods=["GET"])
 def v2_status():
     require_admin()
-    return vars(offline_state())
+    state=vars(offline_state())
+    try:
+        data=_v2_load() or {}
+        state["activated"]=bool(data.get("licence_id"))
+        if state["reason"] not in ("invalid_entitlement","no_entitlement"):
+            p=data["entitlement"]["payload"]
+            state.update(plan=p["plan"],paid_through=p["paid_through"],grace_until=p["grace_until"],meters=p["meters"])
+    except Exception:pass
+    return state
+
+def guard_document(doc,method=None):
+    """Only Engage business documents; no ERPNext/Frappe changes."""
+    if str(doc.doctype).startswith("ABX Engage "):
+        require_writable()
+
+def guard_request():
+    """Block Engage RPC mutation before the whitelisted handler is invoked."""
+    request=getattr(frappe.local,"request",None)
+    if request is None:return
+    cmd=str((getattr(frappe.local,"form_dict",None) or {}).get("cmd") or "")
+    path=str(getattr(request,"path",""))
+    for prefix in ("/api/method/","/api/v2/method/","/api/v1/method/"):
+        if path.startswith(prefix):
+            cmd=path[len(prefix):];break
+    if not cmd.startswith("abenext_engage."):return
+    allowed={"abenext_engage.engage_license_api.v2_activate","abenext_engage.engage_license_api.v2_refresh",
+             "abenext_engage.live_operator_api.end_call","abenext_engage.live_operator_api.disable_live"}
+    if cmd in allowed:return
+    if cmd.startswith("abenext_engage.engage_license_api.") and cmd.rsplit(".",1)[-1] in ("configure","verify","approve_route"):
+        frappe.throw("Legacy licence setup retired. Use Licensing v2.",frappe.PermissionError)
+    if str(request.method).upper() not in ("GET","HEAD","OPTIONS"):
+        require_writable()
 
 @frappe.whitelist(methods=["POST"])
 def v2_activate(activation_code):
@@ -334,4 +365,5 @@ def refresh_v2(force=False):
 def v2_refresh():
     require_admin()
     if not protected_post():frappe.throw("Protected refresh required",frappe.PermissionError)
-    return refresh_v2(force=True)
+    refresh_v2(force=True)
+    return v2_status()

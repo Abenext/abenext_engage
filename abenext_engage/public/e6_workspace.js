@@ -9,6 +9,35 @@
     if(!response.ok||result.exc||result.exception||!("message" in result))throw Error("Request failed");
     return result.message;
   }
+  if(id("engage-licensing")){
+    const form=id("v2-activate-form"),code=id("v2-activation-code"),activate=id("v2-activate"),refresh=id("v2-refresh"),msg=id("v2-license-status");
+    let busy=false,loaded=false,activated=false;
+    function sync(){code.disabled=activate.disabled=busy||!loaded||activated||!csrf;refresh.disabled=busy||!loaded||!csrf;}
+    async function licence(method,body){
+      const opts={credentials:"same-origin",cache:"no-store",redirect:"error",headers:{"Accept":"application/json"}};
+      if(body){opts.method="POST";opts.headers["Content-Type"]="application/json";opts.headers["X-Frappe-CSRF-Token"]=csrf;opts.body=JSON.stringify(body);}
+      const r=await fetch("/api/method/abenext_engage.engage_license_api."+method,opts),d=await r.json();
+      if(!r.ok||!d.message)throw Error("Request not confirmed");
+      return d.message;
+    }
+    function render(d){
+      activated=d.activated===true||d.ok===true;
+      const state={active:"Active",grace:"Grace period",read_only:"Read-only"}[d.state]||"Not verified";
+      id("v2-license-state").textContent=id("v2-entitlement").textContent=state;
+      id("v2-license-reason").textContent=(d.reason||"").replaceAll("_"," ");
+      id("v2-plan").textContent=d.plan||"—";
+      id("v2-paid-through").textContent=d.paid_through?"Paid through "+d.paid_through+(d.renew_reminder?" · Renew by "+d.grace_until:""):"";
+      id("v2-meters").textContent=Object.entries(d.meters||{}).map(([k,v])=>k+": "+v.remaining+" remaining").join(" · ")||"—";
+      id("v2-access").textContent=["active","grace"].includes(d.state)?"Enabled by entitlement":"Read-only";
+      msg.textContent=d.renew_reminder?"Renew your subscription before grace ends.":d.needs_refresh?"Licence refresh due.":"Stored licence checked.";
+      loaded=true;
+    }
+    async function load(){render(await licence("v2_status"));}
+    async function run(fn){if(busy)return;busy=true;sync();try{await fn();}catch(_){msg.textContent="Request not confirmed. Check licence before retrying.";}finally{busy=false;sync();}}
+    form.addEventListener("submit",e=>{e.preventDefault();if(activate.disabled)return;run(async()=>{try{const d=await licence("v2_activate",{activation_code:code.value.trim()});if(!d.ok){msg.textContent=d.reason||"Activation not confirmed.";return;}await load();}finally{code.value="";}});});
+    refresh.addEventListener("click",()=>run(async()=>render(await licence("v2_refresh",{}))));
+    run(load);return;
+  }
   const form=id("e6-form");
   if(form){
     const fields={workspace_name:id("e6-name"),default_language:id("e6-language"),default_timezone:id("e6-timezone"),company_name:id("e6-company-name"),company_website:id("e6-company-website"),company_country:id("e6-company-country"),support_email:id("e6-support-email")};
@@ -112,7 +141,7 @@
       health("runtime",runtime.ready===true?"ready":"attention",runtime.ready===true?"Ready":runtime.version_match===false?"Version mismatch":"Setup required",runtime.ready===true?"No action required. Packages verified.":"Server administrator: check private runtime and dependencies.");
       health("media",media.service_reachable&&media.version_match?"ready":"attention",media.service_reachable?(media.version_match?"Connected":"Version mismatch"):"Not connected",media.service_reachable&&media.version_match?"Service reachable. Calling requires separate authorization.":media.service_reachable?"Server administrator: restart the matching media service.":media.deployment_plan_prepared?"Deployment plan prepared. Server administrator must install and verify the service.":"Server administrator: prepare the media service.");
       health("authorization",auth.stop_requested?"attention":auth.live_enabled?"ready":"locked",auth.stop_requested?"Stopped":auth.live_enabled?"Authorized":"Locked",auth.live_enabled&&!auth.stop_requested?(auth.dispatch_available?"Dispatch available.":"Dispatch not available."):"Review license and call permissions in Voice Studio.");
-      health("license",auth.central_grant_active?"ready":"attention",auth.central_grant_active?"Verified":license.credentials_saved?"Verification pending":license.trust_configured?"Credentials required":"Not configured",auth.central_grant_active?"Central grant active.":license.credentials_saved?"Verify the saved route in Voice Studio.":license.trust_configured?"Enter license credentials in Voice Studio.":"Administrator: configure trusted central server.");
+      health("license",["active","grace"].includes(license.state)?"ready":"attention",({active:"Active",grace:"Grace period",read_only:"Read-only"})[license.state]||"Not verified","Open Licensing to activate or refresh the subscription.");
     }catch(_){supportReport=null;id("e6-update-report").disabled=true;id("e6-update-match").textContent="Not verified";delete id("e6-update-match").dataset.match;id("e6-update-match").dataset.tone="neutral";status.textContent="Checks unavailable. No readiness result verified.";for(const k of ["runtime","media","authorization","license"])health(k,"unknown","Not verified","Refresh checks before continuing.");}
     finally{id("e6-refresh").disabled=false;id("e6-refresh").removeAttribute("aria-busy");}
   }
