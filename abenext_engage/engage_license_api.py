@@ -510,10 +510,17 @@ def reconcile_live_usage():
     """Authenticated carrier observations only. No external dispatch or new grant."""
     from abenext_engage.live_call_ledger import Ledger
     ledger=Ledger(private_dir())
-    if not ledger.path.exists():return {"reconciled":0}
     with _operation_db() as db:
-        ops=[dict(r) for r in db.execute("SELECT operation_id,state,outcome,units_used FROM operations WHERE operation_id LIKE 'engage-call:%' AND state IN ('started','settling','held_for_reconciliation') ORDER BY rowid LIMIT 100")]
+        pending=[dict(r) for r in db.execute("SELECT operation_id,outcome,units_used FROM operations WHERE state='settling' ORDER BY rowid LIMIT 100")]
     count=0
+    for op in pending:
+        try:
+            settle_operation(op["operation_id"],op["outcome"],op["units_used"])
+            count+=1
+        except Exception:continue
+    if not ledger.path.exists():return {"reconciled":count}
+    with _operation_db() as db:
+        ops=[dict(r) for r in db.execute("SELECT operation_id,state,outcome,units_used FROM operations WHERE operation_id LIKE 'engage-call:%' AND state IN ('started','held_for_reconciliation') ORDER BY rowid LIMIT 100")]
     for op in ops:
         req=op["operation_id"][len("engage-call:"):]
         with ledger.transaction() as db:

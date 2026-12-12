@@ -97,8 +97,9 @@ def run_preview(language,confirmation=None):
         # Consume the authorization before network access; no automatic retry.
         arm_path().unlink()
         try:
-            result=subprocess.run([str(python),str(script)],input=json.dumps({"key":key,"settings":settings,"language":language}),
-                text=True,stdout=subprocess.PIPE,stderr=subprocess.DEVNULL,timeout=40,check=True)
+            from abenext_engage.engage_license_api import licensed_provider_call, confirmed_ai_process
+            result=licensed_provider_call("engage.voice_preview",["isolated-voice",str(time.time_ns())],"isolated-preview",{"settings":settings,"language":language},lambda:subprocess.run([str(python),str(script)],input=json.dumps({"key":key,"settings":settings,"language":language}),
+                text=True,stdout=subprocess.PIPE,stderr=subprocess.DEVNULL,timeout=40,check=True),confirmed=confirmed_ai_process)
             turns=check_output(json.loads(result.stdout))
         except Exception:
             return {"verified":False,"reason":"Audio test not confirmed; reconcile charges before rearming"}

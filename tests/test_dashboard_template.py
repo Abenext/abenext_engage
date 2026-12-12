@@ -104,7 +104,7 @@ class DashboardTests(unittest.TestCase):
         for text in ("Engage", "Dashboard", "Disabled on this site", "Access unverified", "Pending verification"):
             self.assertIn(text, html)
         self.assertEqual(html.count(' disabled title='), 4)
-        self.assertIn("engage.css?v=0.1.122", html)
+        self.assertIn("engage.css?v=0.1.161", html)
         self.assertNotIn('id="agent-form"', html)
         self.assertNotIn('id="provider-dialog"', html)
         self.assertIn("No simulated call counts", html)
@@ -255,13 +255,16 @@ class DashboardTests(unittest.TestCase):
             self.assertEqual(html.count('aria-current="page"'), 1)
 
     def test_central_route_approval_controls(self):
-        html=self.render("engage_studio")
+        html=self.render("engage_licensing")
         for control in ("live-license-approve","live-license-consent","live-license-charge"):
             self.assertIn('id="'+control+'" disabled',html)
         api=(ROOT/"abenext_engage/engage_license_api.py").read_text()
         self.assertIn("APPROVE_SIGNED_CENTRAL_ROUTE",api)
-        self.assertIn("if route[\"agent\"]!=agent or route[\"digest\"]!=route_digest:",api)
-        self.assertIn("grant=fetch_grant",api)
+        self.assertIn('if (route["agent"],route["digest"])!=(agent,route_digest):',api)
+        self.assertIn("require_writable()",api)
+        self.assertIn("claim_operation(*args",api)
+        self.assertNotIn("grant=fetch_grant",api)
+        self.assertNotIn('id="live-license-secret"',html)
 
     def test_outgoing_and_callback_share_contact_master(self):
         html=self.render("engage_studio")
@@ -315,7 +318,7 @@ class DashboardTests(unittest.TestCase):
 
     def test_direct_callback_from_existing_lists(self):
         for page in ("engage_commitments","engage_followups"):
-            self.assertIn("e2_workspace.js?v=0.1.122&amp;ui=14",self.render(page))
+            self.assertIn("e2_workspace.js?v=0.1.150&amp;ui=15",self.render(page))
         js=(ROOT/"abenext_engage/public/e2_workspace.js").read_text()
         api=(ROOT/"abenext_engage/execution_api.py").read_text()
         self.assertIn("Schedule AI Callback",js)
@@ -329,7 +332,7 @@ class DashboardTests(unittest.TestCase):
 
     def test_contact_number_policy_feedback(self):
         for page in ("engage_contacts","engage_commitments","engage_followups","engage_reviews"):
-            self.assertIn("e2_workspace.js?v=0.1.122&amp;ui=14",self.render(page))
+            self.assertIn("e2_workspace.js?v=0.1.150&amp;ui=15",self.render(page))
         js=(ROOT/"abenext_engage/public/e2_workspace.js").read_text()
         self.assertIn('mobilePolicy(id("e2-mobile_number"))',js)
         self.assertIn('mobilePolicy(id("e2-contact-new-mobile"))',js)
@@ -372,11 +375,11 @@ class DashboardTests(unittest.TestCase):
         for page,kind in (("knowledge","knowledge"),("chat","chat"),("conversations","history")):
             html=self.render("engage_"+page)
             self.assertIn('data-e4-page="'+kind+'"',html)
-            self.assertIn("e4_workspace.js?v=0.1.122",html)
+            self.assertIn("e4_workspace.js?v=0.1.152",html)
             self.assertEqual(html.count('aria-current="page"'),1)
             self.assertNotIn('id="provider-dialog"',html)
         self.assertIn("Offline retrieval · Not AI",self.render("engage_chat"))
-        self.assertIn("Ready for Preview",self.render("engage_knowledge"))
+        self.assertIn("<option>Ready</option>",self.render("engage_knowledge"))
 
     def test_e5_pages(self):
         for page in ("reports","billing","plans","licensing"):
@@ -437,8 +440,8 @@ class DashboardTests(unittest.TestCase):
     def test_phase8_controls(self):
         self.assertIn('id="e4-import" type="file"',self.render('engage_knowledge'))
         html=self.render('engage_chat')
-        self.assertIn('id="ai-chat-form" hidden',html)
-        self.assertIn('id="ai-chat-send" type="submit" disabled',html)
+        self.assertIn('id="channel-form" autocomplete="off" hidden',html)
+        self.assertIn('id="channel-ai-exchange" type="button" class="studio-reset" disabled',html)
         self.assertIn('Offline retrieval · Not AI',html)
 
     def test_usage_review_and_calculator(self):
@@ -542,7 +545,7 @@ class DashboardTests(unittest.TestCase):
         for field in ("chat-channels","channel-type","channel-agent","channel-source","channel-save","channel-test"):
             self.assertIn('id="'+field+'"',html)
         self.assertIn('id="channel-token" type="password"',html)
-        self.assertIn('chat_channels.js?v=0.1.122',html)
+        self.assertIn('chat_channels.js?v=0.1.154',html)
         self.assertNotIn('id="chat-channels"',self.render("engage_studio"))
 
     def test_channel_exchange_controls(self):
@@ -610,13 +613,13 @@ class DashboardTests(unittest.TestCase):
         self.assertIn('input[type="checkbox"]:focus-visible',css)
         self.assertIn('@media(forced-colors:active)',css)
         for page in ("engage","engage_studio","engage_chat","engage_providers","engage_ai_settings","engage_onboarding"):
-            self.assertIn("engage.css?v=0.1.122",self.render(page))
+            self.assertIn("engage.css?v=0.1.161",self.render(page))
 
     def test_installation_gui_controls(self):
         html=self.render("engage_studio")
         for field in ("gui-check-run","gui-check-status","gui-check-results"):
             self.assertEqual(html.count('id="'+field+'"'),1)
-        self.assertIn("gui_check.js?v=0.1.122",html)
+        self.assertIn("gui_check.js?v=0.1.142",html)
         self.assertNotIn('id="studio-telephone-wizard"',html)
         self.assertNotIn('id="studio-telephone-test"',html)
 
@@ -647,7 +650,7 @@ class DashboardTests(unittest.TestCase):
         for n in range(1,5):
             self.assertEqual(html.count('id="live-step-'+str(n)+'"'),1)
         self.assertNotIn('class="engage-call-stages"',html)
-        safety=html.split('class="engage-live-safety"',1)[1].split('<script',1)[0]
+        safety=html.split('class="engage-live-safety engage-live-control-card"',1)[1].split('<script',1)[0]
         self.assertIn('id="live-phone-end-call"',safety)
         self.assertIn('id="live-operator-stop"',safety)
         self.assertEqual(html.count('id="live-phone-save"'),1)

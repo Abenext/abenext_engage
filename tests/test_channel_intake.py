@@ -42,4 +42,5 @@ class IntakeTests(unittest.TestCase):
             with exchange_lock(directory,first[0]):
                 with self.assertRaises(BlockingIOError):
                     with exchange_lock(directory,first[0]):pass
-        with self.assertRaises(ValueError):fictional_event("real-peer","TEST-1","Hello")
+        self.assertEqual(fictional_event("real-peer","TEST-1","Hello")["peer"],"real-peer")
+        with self.assertRaises(ValueError):fictional_event("<unsafe>","TEST-1","Hello")

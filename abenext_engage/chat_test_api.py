@@ -104,8 +104,9 @@ def ask(session_label,language,question,source_id,confirmation=None):
             return {"verified":False,"reason":"Source, session or credential validation failed"}
         arm_path().unlink()
         try:
-            result=subprocess.run([str(python),str(script)],input=json.dumps({"key":key,"payload":payload}),
-                    text=True,stdout=subprocess.PIPE,stderr=subprocess.DEVNULL,timeout=35,check=True)
+            from abenext_engage.engage_license_api import licensed_provider_call, confirmed_ai_process
+            result=licensed_provider_call("engage.chat_preview",["isolated-chat",session_label,len(history)+1],str(source_id),payload,lambda:subprocess.run([str(python),str(script)],input=json.dumps({"key":key,"payload":payload}),
+                    text=True,stdout=subprocess.PIPE,stderr=subprocess.DEVNULL,timeout=35,check=True),confirmed=confirmed_ai_process)
             data=json.loads(result.stdout)
             if data.get("verified") is not True:
                 raise ValueError("Unconfirmed")
