@@ -23,17 +23,18 @@ from abenext_engage.gemini_telephone_session import connection
 from abenext_engage.live_phone_policy import permits
 
 class Production:
-    def __init__(self,private,site,source):
+    def __init__(self,private,site,source,*,claim_call=None):
         self.private=Path(private)
         self.site=site
         self.source=source
+        self.claim_call=claim_call
         self.ledger=Ledger(private)
         self.route=None
         self.expiry=0
         self.serving=False
         self.refresh_lock=asyncio.Lock()
-        self.carrier=Carrier(self.ledger,self.current,self.original)
-        self.flow=CallFlow(self.ledger,self.current,self.validator)
+        self.carrier=Carrier(self.ledger,self.current,self.original,claim_call=self.claim_call)
+        self.flow=CallFlow(self.ledger,self.current,self.validator,claim_call=self.claim_call)
     def disabled(self):
         return stopped(self.private) or time.time()>=self.expiry
     async def current(self):
@@ -67,7 +68,7 @@ class Production:
         from starlette.routing import Route
         from abenext_engage.live_runtime_policy import HEALTH_PATH,production_health
         app=create_app(self.ledger,self.current,self.validator,lambda r:connection(r["ai_key"]),self.summary,
-                       stop_check=lambda: not self.serving or self.disabled(),call_stop_check=self.ledger.end_requested)
+                       stop_check=lambda: not self.serving or self.disabled(),call_stop_check=self.ledger.end_requested,claim_call=self.claim_call)
         async def health(request):
             return JSONResponse(production_health(self.site,__version__,self.serving and not self.disabled()),headers={"Cache-Control":"no-store"})
         app.router.routes=[Route(HEALTH_PATH,health)]+[r for r in app.routes if r.path!=HEALTH_PATH]
@@ -105,7 +106,7 @@ class Production:
                 latest=await self.current()
                 if not self.serving or latest["digest"]!=r["digest"] or (scheduled and not callback_route_allowed(latest)):raise PermissionError("Route changed")
                 return latest
-            carrier=Carrier(self.ledger,exact,self.original)
+            carrier=Carrier(self.ledger,exact,self.original,claim_call=self.claim_call,purpose=data.get("purpose"))
             return await CallFlow(self.ledger,exact,self.validator).outgoing(data["request"],data["number"],data["confirmation"],carrier=carrier,**({"purpose":data["purpose"]} if scheduled else {}))
         if action=="end" and set(data)=={"action","request","confirmation"} and data["confirmation"]=="END_KNOWN_LIVE_CALL":
             await asyncio.to_thread(self.ledger.request_end,data["request"])
@@ -164,6 +165,19 @@ def broker(private,site,*,standby=False):
 async def serve(private,site,port,*,standby=False,central_standby=False):
     import uvicorn
     source=broker(private,site,**({"standby":True} if standby else {}))
+    if standby:raise PermissionError("Local licensing authority retired; use central v2")
+    async def claim_call(request,direction,route_digest,number,purpose):
+        bench=private.parents[2]
+        script=Path(__file__).resolve().with_name("live_route_broker.py")
+        proc=await asyncio.create_subprocess_exec(str(bench/"env/bin/python"),str(script),"--sites",str(bench/"sites"),"--site",site,"--claim-call",stdin=asyncio.subprocess.PIPE,stdout=asyncio.subprocess.PIPE,stderr=asyncio.subprocess.DEVNULL)
+        try:
+            raw,_=await asyncio.wait_for(proc.communicate(json.dumps({"request":request,"direction":direction,"route_digest":route_digest,"number":number,"purpose":purpose}).encode()),20)
+            if proc.returncode!=0 or len(raw)>4096 or json.loads(raw).get("claimed") is not True:raise PermissionError("Central call grant not confirmed")
+        finally:
+            if proc.returncode is None:
+                proc.kill()
+                await proc.wait()
+
     if standby and central_standby:raise PermissionError("Choose one standby mode")
     if standby:
         if site!="abenext.com":raise PermissionError("Standby is restricted to the owner site")
@@ -177,9 +191,9 @@ async def serve(private,site,port,*,standby=False,central_standby=False):
             result=await source()
             if result["route"].get("authorization_mode")!="central":raise PermissionError("Central signed authorization required")
             return result
-        runtime=Production(private,site,central_source)
+        runtime=Production(private,site,central_source,claim_call=claim_call)
     else:
-        runtime=Production(private,site,source)
+        runtime=Production(private,site,source,claim_call=claim_call)
         # Default production startup still requires current authorization.
         await runtime.current()
     path=directory(private,True)/"control.sock"

@@ -75,6 +75,8 @@ def before_install():
     if frappe.session.user!="Administrator" or getattr(frappe.local,"request",None):
         raise RuntimeError("Administrator CLI installation required")
     _initialize()
+    from abenext_engage.engage_license_api import initialize_v2
+    initialize_v2()
     _provision_runtime()
     from abenext_engage.provider_credentials import private_dir
     from abenext_engage.live_artifact_crypto import initialize

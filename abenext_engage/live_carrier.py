@@ -16,10 +16,12 @@ from abenext_engage.live_call_ledger import CALL_SID,REQUEST,DIGEST,TERMINAL
 from abenext_engage.live_media_service import origin
 
 class Carrier:
-    def __init__(self,ledger,load_authorized_route,load_original_route,*,opener=None):
+    def __init__(self,ledger,load_authorized_route,load_original_route,*,opener=None,claim_call=None,purpose=None):
         self.ledger=ledger
         self.load=load_authorized_route
         self.original=load_original_route
+        self.claim_call=claim_call
+        self.purpose=purpose
         self.opener=opener or urllib.request.build_opener(urllib.request.ProxyHandler({}),NoRedirect(),urllib.request.HTTPSHandler(context=ssl.create_default_context()))
 
     def _credentials(self,route):
@@ -79,6 +81,8 @@ class Carrier:
         form={"To":number,"From":route["calling_number"],"Twiml":kw["twiml"],"Timeout":20,
               "TimeLimit":options["max_seconds"],"Record":"false","StatusCallback":kw["status_callback"],
               "StatusCallbackMethod":"POST","StatusCallbackEvent":"completed"}
+        if self.claim_call is not None:
+            await self.claim_call(request,"outgoing",expected_digest,number,self.purpose)
         row=await asyncio.to_thread(self._request,route,None,form)
         if self._peer(route,row)!=("outgoing",number):raise ValueError("Carrier peer mismatch")
         return row["sid"]

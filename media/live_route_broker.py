@@ -11,6 +11,7 @@ def main():
     p.add_argument("--sites",required=True,type=Path)
     p.add_argument("--site",required=True)
     p.add_argument("--local-standby",action="store_true")
+    p.add_argument("--claim-call",action="store_true")
     a=p.parse_args()
     if sys.stdout.isatty():raise RuntimeError("Internal pipe required")
     from abenext_engage.live_runtime_policy import site_name
@@ -28,7 +29,14 @@ def main():
                 from abenext_engage.live_renewal import enabled
                 if not enabled():raise PermissionError("Explicit local standby opt-in required")
             from abenext_engage.live_route_source import authorized
-            result=authorized()
+            if a.claim_call:
+                raw=sys.stdin.buffer.read(16385)
+                if len(raw)>16384:raise ValueError("Internal request too large")
+                data=json.loads(raw)
+                if set(data)!={"request","direction","route_digest","number","purpose"}:raise ValueError("Exact claim required")
+                from abenext_engage.engage_license_api import claim_live_call
+                result=claim_live_call(**data)
+            else:result=authorized()
         finally:frappe.destroy()
     sys.stdout.write(json.dumps(result,separators=(",",":"),ensure_ascii=True))
 if __name__=="__main__":

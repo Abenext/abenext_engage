@@ -10,8 +10,7 @@ from abenext_engage.agent_api import require_admin
 from abenext_engage.live_authorization_policy import canonical
 from abenext_engage.live_runtime_policy import site_name
 from abenext_engage.live_phone_api import load
-from abenext_engage.engage_license_api import binding,config,load_auth
-from abenext_engage.engage_license_client import fetch_grant
+from abenext_engage.engage_license_api import binding
 from abenext_engage.common_voice_api import selected
 from abenext_engage.provider_credentials import private_dir
 from abenext_engage.live_admission import stopped
@@ -149,41 +148,25 @@ def readiness():
     except Exception:return {"ready":False,"live_enabled":False,"reason":"Save the live agent, configuration and approved consent voice first."}
 
 def authorized():
+    import time
+    from abenext_engage.engage_license_api import require_writable, _v2_load
     require_admin()
-    mode=local.authority(frappe.conf.get("abenext_engage_live_authority"))
+    require_writable()
+    if local.authority(frappe.conf.get("abenext_engage_live_authority"))!="central":
+        raise PermissionError("Central licensing v2 required; local licence authority retired")
     if not flag("abenext_engage_live_runtime_enabled") or stopped(private_dir()):
-        raise PermissionError("Production runtime requires explicit owner enablement")
+        raise PermissionError("Explicit owner enablement required")
     load_key(private_dir())
     site,route,acceptance=snapshot()
-    approved=frappe.conf.get("abenext_engage_live_owner_acceptance")
-    if mode==local.MODE:
-        from abenext_engage.live_renewal import effective_until
-        until=effective_until(acceptance)
-        consent_flag=("abenext_engage_live_local_urdu_consent_confirmed" if route.get("consent_audio") else "abenext_engage_live_local_english_consent_confirmed")
-        if not flag(consent_flag):
-            raise PermissionError("Owner must approve the consent audio and confirm recipient understanding")
-        expiry=local.authorize(site,route["settings"],acceptance,approved,until)
-        if (snapshot()!=(site,route,acceptance) or stopped(private_dir())
-                or not flag("abenext_engage_live_runtime_enabled")
-                or local.authority(frappe.conf.get("abenext_engage_live_authority"))!=mode
-                or frappe.conf.get("abenext_engage_live_owner_acceptance")!=approved
-                or effective_until(acceptance)!=until
-                or not flag(consent_flag)):
-            raise PermissionError("Local approval or route changed")
-        return {"route":{**route,"authorized":True,"authorization_mode":mode},"expires":expiry}
-
-    if not flag("abenext_engage_grant_check_enabled") or approved!=acceptance:
-        raise PermissionError("Central grant checks and exact owner acceptance required")
-    central,public=config()
-    auth=load_auth()
-    grant=fetch_grant(central,public,auth,site,route["digest"],route["settings"])
-    if (snapshot()!=(site,route,acceptance) or config()!=(central,public) or load_auth()!=auth
-            or stopped(private_dir()) or not flag("abenext_engage_live_runtime_enabled")
-            or not flag("abenext_engage_grant_check_enabled")
-            or local.authority(frappe.conf.get("abenext_engage_live_authority"))!="central"
-            or frappe.conf.get("abenext_engage_live_owner_acceptance")!=acceptance):
-        raise PermissionError("Route changed during authorization")
-    import datetime as dt
-    expiry=dt.datetime.fromisoformat(grant["expires"]).timestamp()
+    if frappe.conf.get("abenext_engage_live_owner_acceptance")!=acceptance:
+        raise PermissionError("Exact route approval required")
+    data=_v2_load()
+    features=set(data["entitlement"]["payload"]["features"])
+    for direction in ("incoming","outgoing"):
+        if route["settings"][direction] and "engage.calls_"+direction not in features:
+            raise PermissionError("Call direction not entitled")
+    expiry=min(time.time()+60,data["entitlement"]["payload"]["offline_valid_until"])
+    if expiry<=time.time() or snapshot()!=(site,route,acceptance) or stopped(private_dir()):
+        raise PermissionError("Route or entitlement changed")
     return {"route":{**route,"authorized":True,"authorization_mode":"central",
-                     "central_callback_entitled":route.get("callback_dispatch_allowed") is True and "outgoing" in grant["directions"]},"expires":expiry}
+                     "central_callback_entitled":route.get("callback_dispatch_allowed") is True and "engage.calls_outgoing" in features},"expires":expiry}

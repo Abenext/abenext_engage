@@ -61,10 +61,11 @@ def prompt(route,artifacts=False):
     return tostring(root,encoding="unicode")
 
 class CallFlow:
-    def __init__(self,ledger,load_authorized_route,validator_factory):
+    def __init__(self,ledger,load_authorized_route,validator_factory,*,claim_call=None):
         self.ledger=ledger
         self.load=load_authorized_route
         self.validator=validator_factory
+        self.claim_call=claim_call
 
     async def route(self):
         route=await asyncio.wait_for(self.load(),5)
@@ -102,6 +103,9 @@ class CallFlow:
         if not result["new"]:
             return hangup()
         await asyncio.to_thread(self.ledger.bind,x["request"],x["sid"])
+        if self.claim_call is not None:
+            try:await self.claim_call(x["request"],"incoming",r["digest"],x["number"],None)
+            except Exception:return hangup()
         return response
 
     async def consent(self,raw,signature,artifacts=False):

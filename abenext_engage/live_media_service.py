@@ -182,7 +182,7 @@ def live_setup(route):
         config["setup"].pop("outputAudioTranscription",None)
     return config
 
-def create_app(ledger,load_authorized_route,validator_factory,connect_ai,summary_provider=None,*,stop_check=None,call_stop_check=None):
+def create_app(ledger,load_authorized_route,validator_factory,connect_ai,summary_provider=None,*,stop_check=None,call_stop_check=None,claim_call=None):
     """Persistent ASGI app with injectable dependencies; no implicit live enablement.
 
     load_authorized_route must check live entitlement, operator stop switch,
@@ -199,7 +199,7 @@ def create_app(ledger,load_authorized_route,validator_factory,connect_ai,summary
     from abenext_engage.live_artifact_worker import finalize_media,summary_tick
     from abenext_engage.live_admission import stopped,guarded_relay
     stop_check=stop_check if stop_check is not None else lambda: stopped(ledger.private)
-    flow=CallFlow(ledger,load_authorized_route,validator_factory)
+    flow=CallFlow(ledger,load_authorized_route,validator_factory,claim_call=claim_call)
 
     async def form(request):
         if request.url.query or request.headers.get("content-type","").split(";")[0].strip().lower()!="application/x-www-form-urlencoded":

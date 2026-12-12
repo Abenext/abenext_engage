@@ -48,10 +48,8 @@ def status(agent):
     require_admin()
     result={"central_configured":False,"credentials_saved":False,"route_digest":None,"live_enabled":False}
     try:
-        central,_=config()
-        result.update(central_configured=True,central_origin=central)
-        load_auth()
-        result["credentials_saved"]=True
+        result.update(central_configured=True,central_origin="https://abenext.com")
+        result["credentials_saved"]=offline_state().state in ("active","grace")
     except Exception:pass
     try:
         from abenext_engage.live_route_source import snapshot
@@ -75,122 +73,63 @@ def status(agent):
     return result
 
 @frappe.whitelist(methods=["POST"])
-def configure(agent,api_key,api_secret,confirmation=None):
+def configure(agent,api_key=None,api_secret=None,confirmation=None):
     require_admin()
-    if not protected_post() or confirmation!="SAVE_ENGAGE_CENTRAL_CREDENTIALS":
-        frappe.throw("Protected licensing setup required",frappe.PermissionError)
-    try:
-        central,public=config()
-        data={**credentials(api_key,api_secret),"origin":central,"public_key_hash":hashlib.sha256(decode(public,32)).hexdigest()}
-        from frappe.utils.password import encrypt
-        with attempt_lock(private_dir()):
-            store_cipher(path(),encrypt(json.dumps(data,separators=(",",":"))))
-            if load_auth()!=credentials(api_key,api_secret):raise ValueError("Read-back mismatch")
-        return {"saved":True,**status(agent)}
-    except Exception:
-        return {"saved":False,"reason":"Configure the trusted Central Server origin and public key locally; verify credentials and storage.","live_enabled":False}
+    return {"saved":False,"reason":"Legacy credentials retired. Activate in Licensing.","live_enabled":False}
 
 @frappe.whitelist(methods=["POST"])
 def verify(agent,confirmation=None):
     require_admin()
     if not protected_post() or confirmation!="VERIFY_ENGAGE_GRANT":
-        frappe.throw("Protected grant check required",frappe.PermissionError)
+        frappe.throw("Protected route check required",frappe.PermissionError)
     try:
-        if type(frappe.conf.get("abenext_engage_grant_check_enabled")) is not int or frappe.conf.get("abenext_engage_grant_check_enabled")!=1:
-            raise ValueError("Operator grant-check authorization absent")
-        from abenext_engage.live_operator_api import stopped
+        require_writable()
+        from abenext_engage.live_route_source import snapshot
         from abenext_engage.live_runtime_api import local_health
-        from abenext_engage.live_artifact_crypto import load_key
-        with attempt_lock(private_dir()):
-            from abenext_engage.live_route_source import snapshot
-            site,route,acceptance=snapshot()
-            if route["agent"]!=agent:raise ValueError("Saved route changed")
-            central,public=config()
-            grant=fetch_grant(central,public,load_auth(),site,route["digest"],route["settings"])
-            if snapshot()!=(site,route,acceptance) or config()!=(central,public):raise ValueError("Route or trust changed")
-            health=local_health()
-            load_key(private_dir())
-            checks={"signed_grant":True,"route_matches":True,"limits_match":True,
-                    "media_reachable":health["service_reachable"],"media_version_matches":health["version_match"],
-                    "artifact_key":True,"stop_not_requested":not stopped(),
-                    "production_route_loader_accepted":frappe.conf.get("abenext_engage_live_owner_acceptance")==acceptance,"provider_acceptance":False}
-        return {"verified":True,"expires":grant["expires"],"checks":checks,"live_enabled":False,
-                "reason":"Signed grant verified for this saved route. Production acceptance remains locked."}
-    except Exception:
-        return {"verified":False,"live_enabled":False,"reason":"Grant check not confirmed. Check central authorization, trusted key, credentials and current route approval."}
-
+        site,route,acceptance=snapshot()
+        if route["agent"]!=agent:raise PermissionError("Route changed")
+        features=set(_v2_load()["entitlement"]["payload"]["features"])
+        for direction in ("incoming","outgoing"):
+            if route["settings"][direction] and "engage.calls_"+direction not in features:
+                raise PermissionError("Direction not entitled")
+        health=local_health()
+        return {"verified":True,"checks":{"signed_entitlement":True,"route_matches":True,
+            "media_reachable":health["service_reachable"],"media_version_matches":health["version_match"]},
+            "reason":"Entitlement verified. Every call still needs an individual usage grant."}
+    except Exception:return {"verified":False,"reason":"Check current licence, saved route and service health."}
 
 @frappe.whitelist(methods=["POST"])
 def approve_route(agent,route_digest,confirmation=None,consent_accepted=False,charges_accepted=False):
-    """Approve the exact signed central route; never bypass trust or persistent stop."""
     require_admin()
     if not protected_post() or confirmation!="APPROVE_SIGNED_CENTRAL_ROUTE" or consent_accepted is not True or charges_accepted is not True:
         frappe.throw("Explicit route, disclosure and charges approval required",frappe.PermissionError)
     try:
-        from abenext_engage.live_local_authority import authority
-        from abenext_engage.live_route_source import snapshot,flag
+        from abenext_engage.live_route_source import snapshot
         from abenext_engage.live_operator_api import stopped,runtime_state
         from abenext_engage.live_runtime_api import local_health
         from abenext_engage.live_artifact_crypto import load_key
         from abenext_engage.live_call_ledger import Ledger
         from frappe.installer import update_site_config
+        from abenext_engage.live_local_authority import authority
         with attempt_lock(private_dir()):
-            if authority(frappe.conf.get("abenext_engage_live_authority"))!="central" or not flag("abenext_engage_grant_check_enabled") or stopped():
-                raise PermissionError("Current central authorization required")
+            require_writable()
+            if authority(frappe.conf.get("abenext_engage_live_authority"))!="central" or stopped():
+                raise PermissionError("Central mode and operator permission required")
             health=local_health()
-            if not (health["service_reachable"] and health["version_match"] and health["mode"]=="production"):
-                raise PermissionError("Matching production service required")
+            if not (health["service_reachable"] and health["version_match"] and health["mode"]=="production"):raise PermissionError("Matching media service required")
             load_key(private_dir())
-            if Ledger(private_dir()).active_calls():
-                raise PermissionError("Active or uncertain calls require reconciliation")
+            if Ledger(private_dir()).active_calls():raise PermissionError("Reconcile prior calls")
             site,route,acceptance=snapshot()
-            if route["agent"]!=agent or route["digest"]!=route_digest:
-                raise ValueError("Route changed; review again")
-            central,public=config()
-            auth=load_auth()
-            grant=fetch_grant(central,public,auth,site,route_digest,route["settings"])
-            if snapshot()!=(site,route,acceptance) or config()!=(central,public) or load_auth()!=auth or stopped():
-                raise PermissionError("Route or trust changed")
-            # Approval is bound to exact settings and signed grant. No local-owner fallback.
+            if (route["agent"],route["digest"])!=(agent,route_digest):raise PermissionError("Route changed")
+            features=set(_v2_load()["entitlement"]["payload"]["features"])
+            if any(route["settings"][d] and "engage.calls_"+d not in features for d in ("incoming","outgoing")):raise PermissionError("Direction not entitled")
             update_site_config("abenext_engage_live_owner_acceptance",acceptance)
             update_site_config("abenext_engage_live_runtime_enabled",1)
-        return {"approved":True,"live_enabled":runtime_state().get("live_enabled") is True,
-                "expires":grant["expires"],"reason":"Exact route approved. Refresh runtime status before calling; no outgoing call was started."}
-    except Exception:
-        return {"approved":False,"reason":"Approval not confirmed. Review signed grant, disclosure, service health and active calls."}
-
+        return {"approved":True,"live_enabled":runtime_state().get("live_enabled") is True,"reason":"Exact route approved. Each call requires its own grant."}
+    except Exception:return {"approved":False,"reason":"Approval not confirmed. Check licence, consent and media health."}
 
 def staging_grant_check(confirmation=None):
-    """CLI-only real central handshake, with no activation or provider traffic."""
-    require_admin()
-    if (getattr(frappe.local,"request",None) or str(frappe.local.site).lower().rstrip(".")=="abenext.com"
-            or confirmation!="VERIFY_STAGING_CENTRAL_GRANT"
-            or type(frappe.conf.get("abenext_engage_grant_check_enabled")) is not int
-            or frappe.conf.get("abenext_engage_grant_check_enabled")!=1):
-        raise PermissionError("Explicit staging CLI grant verification required")
-    from abenext_engage.live_phone_policy import defaults
-    from abenext_engage.live_authorization_policy import check_settings
-    site=str(frappe.local.site)
-    central,public=config()
-    auth=load_auth()
-    digest=hashlib.sha256(("abenext-engage-staging-check:"+site).encode()).hexdigest()
-    minimum={**defaults(),"daily_calls":1,"max_seconds":30}
-    grant=fetch_grant(central,public,auth,site,digest,minimum)
-    if config()!=(central,public) or load_auth()!=auth:
-        raise PermissionError("Trust changed")
-    options=defaults()
-    options["max_seconds"]=grant["max_seconds"]
-    options["daily_calls"]=grant["max_daily_calls"]
-    check_settings(grant,options)
-    try:
-        check_settings(grant,{**options,"max_seconds":grant["max_seconds"]+1})
-    except ValueError:
-        pass
-    else:raise RuntimeError("Over-limit settings accepted")
-    return {"signed_grant_verified":True,"site":site,"directions":grant["directions"],
-            "max_daily_calls":grant["max_daily_calls"],"max_seconds":grant["max_seconds"],
-            "expires":grant["expires"],"over_limit_rejected":True,
-            "activation_changed":False,"external_calls":0}
+    raise PermissionError("Legacy route grant retired; use official v2 fixtures")
 
 
 # V2 site state, independent of old route-grant credentials. No network access
@@ -240,7 +179,7 @@ def _v2_me(data):
     import re
     from abenext_engage.engage_license_client import Installation
     site=str(frappe.local.site)
-    if not re.fullmatch(r"(?=.{1,253}$)([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\\.)+[a-z][a-z0-9-]{0,61}[a-z0-9]",site):
+    if not re.fullmatch(r"(?=.{1,253}$)([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z][a-z0-9-]{0,61}[a-z0-9]",site):
         raise ValueError("Public site domain required")
     return Installation("abenext_engage",site,data["installation_id"])
 
@@ -319,7 +258,7 @@ def guard_request():
     allowed={"abenext_engage.engage_license_api.v2_activate","abenext_engage.engage_license_api.v2_refresh",
              "abenext_engage.live_operator_api.end_call","abenext_engage.live_operator_api.disable_live"}
     if cmd in allowed:return
-    if cmd.startswith("abenext_engage.engage_license_api.") and cmd.rsplit(".",1)[-1] in ("configure","verify","approve_route"):
+    if cmd.startswith("abenext_engage.engage_license_api.") and cmd.rsplit(".",1)[-1] in ("configure",):
         frappe.throw("Legacy licence setup retired. Use Licensing v2.",frappe.PermissionError)
     if str(request.method).upper() not in ("GET","HEAD","OPTIONS"):
         require_writable()
@@ -543,3 +482,42 @@ def licensed_provider_call(feature, identity, scope, payload, invoke, *, action=
 def confirmed_ai_process(result):
     data=json.loads(result.stdout)
     return isinstance(data,dict) and data.get("verified") is True
+
+def claim_live_call(request,direction,route_digest,number,purpose=None):
+    from abenext_engage.live_route_source import authorized
+    from abenext_engage.live_call_ledger import REQUEST
+    from abenext_engage.live_phone_policy import permits
+    if direction not in ("incoming","outgoing") or not REQUEST.fullmatch(request) or not request.startswith("in:" if direction=="incoming" else "out:"):
+        raise ValueError("Exact call identity required")
+    r=authorized()["route"]
+    if r["digest"]!=route_digest or not permits(r["settings"],direction,number):raise PermissionError("Exact entitled route required")
+    if purpose is not None and not r.get("central_callback_entitled"):raise PermissionError("Callback not entitled")
+    args=("engage.calls_"+direction,"receive" if direction=="incoming" else "call","engage-call:"+request,route_digest,{"request":request,"direction":direction,"route":route_digest,"number":number,"purpose":purpose,"max_seconds":r["settings"]["max_seconds"]})
+    reserve_operation(*args,meter="telephony.seconds",units=r["settings"]["max_seconds"])
+    claim_operation(*args,meter="telephony.seconds",units=r["settings"]["max_seconds"])
+    return {"claimed":True}
+
+def reconcile_live_usage():
+    """Authenticated carrier observations only. No external dispatch or new grant."""
+    from abenext_engage.live_call_ledger import Ledger
+    ledger=Ledger(private_dir())
+    if not ledger.path.exists():return {"reconciled":0}
+    with _operation_db() as db:
+        ops=[dict(r) for r in db.execute("SELECT operation_id,state,outcome,units_used FROM operations WHERE operation_id LIKE 'engage-call:%' AND state IN ('started','settling','held_for_reconciliation') ORDER BY rowid LIMIT 100")]
+    count=0
+    for op in ops:
+        req=op["operation_id"][len("engage-call:"):]
+        with ledger.transaction() as db:
+            row=db.execute("SELECT a.state,a.sid,a.terminal,o.duration_seconds FROM attempts a LEFT JOIN live_carrier_observation o ON o.request=a.request WHERE a.request=?",(req,)).fetchone()
+        if not row:continue
+        try:
+            if op["state"]=="settling":settle_operation(op["operation_id"],op["outcome"],op["units_used"])
+            elif row["state"]=="terminal" and row["duration_seconds"] is not None:
+                settle_operation(op["operation_id"],"used",row["duration_seconds"])
+            elif row["state"]=="terminal" or (row["state"]=="uncertain" and not row["sid"]):
+                if op["state"]=="held_for_reconciliation":continue
+                settle_operation(op["operation_id"],"unknown")
+            else:continue
+            count+=1
+        except Exception:continue
+    return {"reconciled":count}
