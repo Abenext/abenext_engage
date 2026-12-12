@@ -191,3 +191,147 @@ def staging_grant_check(confirmation=None):
             "max_daily_calls":grant["max_daily_calls"],"max_seconds":grant["max_seconds"],
             "expires":grant["expires"],"over_limit_rejected":True,
             "activation_changed":False,"external_calls":0}
+
+
+# V2 site state, independent of old route-grant credentials. No network access
+# during offline evaluation. Atomic encrypted file storage, with monotonic state.
+def _v2_path():
+    return private_dir()/"engage-licensing-v2.enc"
+
+def _v2_lock():
+    import os,fcntl
+    from contextlib import contextmanager
+    @contextmanager
+    def held():
+        fd=os.open(private_dir()/"engage-licensing-v2.lock",os.O_CREAT|os.O_RDWR|os.O_NOFOLLOW,0o600)
+        with os.fdopen(fd,"a") as stream:
+            fcntl.flock(stream,fcntl.LOCK_EX)
+            yield
+    return held()
+
+def _v2_load():
+    import os,stat
+    from frappe.utils.password import decrypt
+    try:
+        fd=os.open(_v2_path(),os.O_RDONLY|os.O_NOFOLLOW|os.O_NONBLOCK)
+    except FileNotFoundError:return None
+    with os.fdopen(fd,"rb") as stream:
+        st=os.fstat(stream.fileno())
+        if not stat.S_ISREG(st.st_mode) or st.st_uid!=os.getuid() or st.st_mode&0o077 or st.st_size>524288:
+            raise ValueError("Unsafe licensing state")
+        data=json.loads(decrypt(stream.read(524289).decode("ascii")))
+    if not isinstance(data,dict):raise ValueError("Invalid licensing state")
+    return data
+
+def _v2_save(data):
+    import os,tempfile
+    from frappe.utils.password import encrypt
+    raw=encrypt(json.dumps(data,separators=(",",":"),sort_keys=True)).encode("ascii")
+    if len(raw)>524288:raise ValueError("Licensing state too large")
+    fd,tmp=tempfile.mkstemp(prefix=".engage-licensing-v2-",dir=private_dir())
+    try:
+        with os.fdopen(fd,"wb") as stream:
+            stream.write(raw);stream.flush();os.fsync(stream.fileno())
+        os.replace(tmp,_v2_path())
+    finally:
+        if os.path.exists(tmp):os.unlink(tmp)
+
+def _v2_me(data):
+    import re
+    from abenext_engage.engage_license_client import Installation
+    site=str(frappe.local.site)
+    if not re.fullmatch(r"(?=.{1,253}$)([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\\.)+[a-z][a-z0-9-]{0,61}[a-z0-9]",site):
+        raise ValueError("Public site domain required")
+    return Installation("abenext_engage",site,data["installation_id"])
+
+def initialize_v2():
+    import uuid
+    with _v2_lock():
+        data=_v2_load()
+        if data is None:
+            data={"installation_id":str(uuid.uuid4()),"last_seen_issued_at":0,"epoch":0}
+            _v2_me(data)
+            _v2_save(data)
+        return data["installation_id"]
+
+def _v2_identity(data):
+    from abenext_engage import __version__
+    me=_v2_me(data)
+    return {"product":me.product,"site_domain":me.site_domain,"installation_id":me.installation_id,"app_version":__version__}
+
+def _v2_accept(data,envelope,keys):
+    import time
+    from abenext_engage.engage_license_client import verify_envelope,evaluate_entitlement
+    p=verify_envelope(envelope,keys,"entitlement")
+    me=_v2_me(data)
+    if (p["product"],p["site_domain"],p["installation_id"],p["aud"],p["licence_id"])!=(me.product,me.site_domain,me.installation_id,me.installation_id,data["licence_id"]):
+        raise ValueError("Entitlement identity mismatch")
+    if p["issued_at"]<data.get("last_seen_issued_at",0) or p["revocation_epoch"]<data.get("epoch",0):
+        raise ValueError("Stale entitlement")
+    if p["issued_at"]>time.time()+300 or not p["issued_at"]<=p["refresh_after"]<=p["offline_valid_until"]<=p["issued_at"]+7*86400:
+        raise ValueError("Invalid entitlement lifetime")
+    if p["state"] not in ("active","grace","read_only"):raise ValueError("Invalid entitlement state")
+    evaluate_entitlement(envelope,keys,me,last_seen_issued_at=data.get("last_seen_issued_at",0))
+    data.update(entitlement=envelope,keys=keys,last_seen_issued_at=p["issued_at"],epoch=p["revocation_epoch"])
+    _v2_save(data)
+
+def offline_state():
+    from abenext_engage.engage_license_client import evaluate_entitlement,LicenceState
+    try:
+        data=_v2_load()
+        if not data:return LicenceState("read_only","no_entitlement",True,False,0)
+        keys={k:v for k,v in data.get("keys",{}).items() if not k.startswith("test-")}
+        return evaluate_entitlement(data.get("entitlement"),keys,_v2_me(data),last_seen_issued_at=data.get("last_seen_issued_at",0))
+    except Exception:return LicenceState("read_only","invalid_entitlement",True,False,0)
+
+def require_writable():
+    if offline_state().state=="read_only":
+        frappe.throw("Abenext Engage licence is read-only. Check licence or renew.",frappe.PermissionError)
+
+@frappe.whitelist(methods=["GET"])
+def v2_status():
+    require_admin()
+    return vars(offline_state())
+
+@frappe.whitelist(methods=["POST"])
+def v2_activate(activation_code):
+    require_admin()
+    if not protected_post():frappe.throw("Protected activation required",frappe.PermissionError)
+    import re,time,secrets
+    from abenext_engage.engage_license_client import v2_request,v2_trusted_keys
+    if not isinstance(activation_code,str) or not re.fullmatch(r"ABX-ENGA-(?:[0-9A-HJKMNP-TV-Z]{4}-){2}[0-9A-HJKMNP-TV-Z]{4}",activation_code):
+        return {"ok":False,"reason":"Invalid Engage activation code"}
+    try:
+        initialize_v2()
+        with _v2_lock():
+            data=_v2_load()
+            if data.get("licence_id"):return {"ok":False,"reason":"Installation already activated; check licence"}
+            body={**_v2_identity(data),"activation_code":activation_code,"frappe_version":str(frappe.__version__)[:40],"timestamp":int(time.time()),"nonce":secrets.token_urlsafe(18)}
+            reply=v2_request("activate",body)
+            if reply.get("ok") is not True:return {"ok":False,"reason":"Activation not accepted by Central Server"}
+            licence=reply["licence_id"];secret=reply["signing_secret"]
+            if not re.fullmatch(r"ABX-LIC-[0-9]{10}",licence) or not isinstance(secret,str) or not 43<=len(secret)<=128:raise ValueError("Invalid activation credentials")
+            data.update(licence_id=licence,signing_secret=secret)
+            _v2_accept(data,reply["entitlement"],v2_trusted_keys(reply["keys"]))
+        return {"ok":True,**vars(offline_state())}
+    except Exception:return {"ok":False,"reason":"Activation unconfirmed. Contact Abenext before requesting another code."}
+
+def refresh_v2(force=False):
+    from abenext_engage.engage_license_client import v2_request,v2_trusted_keys
+    if not force and not offline_state().needs_refresh:return vars(offline_state())
+    try:
+        with _v2_lock():
+            data=_v2_load()
+            if not data or not data.get("licence_id"):return vars(offline_state())
+            reply=v2_request("entitlement",_v2_identity(data),data)
+            if reply.get("entitlement"):
+                keys=v2_trusted_keys(v2_request("keys")["keys"])
+                _v2_accept(data,reply["entitlement"],keys)
+    except Exception:pass # Keep last valid signed state on network failure.
+    return vars(offline_state())
+
+@frappe.whitelist(methods=["POST"])
+def v2_refresh():
+    require_admin()
+    if not protected_post():frappe.throw("Protected refresh required",frappe.PermissionError)
+    return refresh_v2(force=True)
