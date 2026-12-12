@@ -219,7 +219,8 @@ def preview_ai(channel,peer,event,question,expected_revision,confirmation=None):
                 # Persist the reservation before the external request. Uncertain attempts are never retried.
                 from abenext_engage.provider_credentials import read_cipher,store_cipher
                 reserve(private,name,read_cipher,store_cipher)
-                completed=subprocess.run([str(runtime()),str(script)],input=json.dumps({"config":config,"payload":payload,"instructions":str(doc.instructions or "")[:4000]},ensure_ascii=False),text=True,stdout=subprocess.PIPE,stderr=subprocess.DEVNULL,timeout=35,check=True)
+                from abenext_engage.engage_license_api import licensed_provider_call, confirmed_ai_process
+                completed=licensed_provider_call("engage.chat_preview",name,str(current['agent']),{ "payload":payload,"provider":config["provider"],"instructions":str(doc.instructions or "")[:4000]},lambda: subprocess.run([str(runtime()),str(script)],input=json.dumps({"config":config,"payload":payload,"instructions":str(doc.instructions or "")[:4000]},ensure_ascii=False),text=True,stdout=subprocess.PIPE,stderr=subprocess.DEVNULL,timeout=35,check=True),confirmed=confirmed_ai_process)
                 result=json.loads(completed.stdout)
                 if result.get("verified") is not True:
                     raise ValueError("Provider result unconfirmed")

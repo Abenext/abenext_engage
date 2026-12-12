@@ -1,3 +1,4 @@
+import hashlib
 """Administrator-only bounded microphone preview. No persisted audio or transcript."""
 import base64
 import json
@@ -141,7 +142,8 @@ def send(agent,audio,confirmation=None,knowledge=None,history=None,context_confi
                 from abenext_engage.deepgram_turn_policy import validate_configuration
                 validate_configuration(payload["model"],payload["voice"],payload["language"])
             store_cipher(cooldown_path(),str(time.time()))
-            result=subprocess.run([str(runtime()),str(script)],input=json.dumps(payload),text=True,stdout=subprocess.PIPE,stderr=subprocess.DEVNULL,timeout=40,check=True)
+            from abenext_engage.engage_license_api import licensed_provider_call, confirmed_ai_process
+            result=licensed_provider_call("engage.voice_preview",[agent,hashlib.sha256(audio.encode()).hexdigest()],str(agent),{k:v for k,v in payload.items() if k in ("model","voice","language","greeting","instructions","audio","provider")},lambda: subprocess.run([str(runtime()),str(script)],input=json.dumps(payload),text=True,stdout=subprocess.PIPE,stderr=subprocess.DEVNULL,timeout=40,check=True),confirmed=confirmed_ai_process)
             data=json.loads(result.stdout)
             from abenext_engage.voice_preview_policy import check_output
             if data.get("verified") is not True:

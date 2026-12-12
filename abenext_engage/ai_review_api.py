@@ -68,7 +68,8 @@ def generate(call_log,agent,confirmation=None):
                 stream.flush()
                 os.fsync(stream.fileno())
             store_cipher(cooldown_path(),str(time.time()))
-            result=subprocess.run([str(runtime()),str(script)],input=json.dumps({"config":config,"payload":request,"instructions":"Review the fictional transcript only; no external actions."},ensure_ascii=False),text=True,stdout=subprocess.PIPE,stderr=subprocess.DEVNULL,timeout=35,check=True)
+            from abenext_engage.engage_license_api import licensed_provider_call, confirmed_ai_process
+            result=licensed_provider_call("engage.call_review",[call_log,agent],str(agent),request,lambda: subprocess.run([str(runtime()),str(script)],input=json.dumps({"config":config,"payload":request,"instructions":"Review the fictional transcript only; no external actions."},ensure_ascii=False),text=True,stdout=subprocess.PIPE,stderr=subprocess.DEVNULL,timeout=35,check=True),confirmed=confirmed_ai_process)
             data=json.loads(result.stdout)
             if data.get("verified") is not True:
                 raise ValueError("Review unconfirmed")

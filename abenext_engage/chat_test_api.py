@@ -195,7 +195,8 @@ def ask_selected(agent,session_label,language,question,source_id,confirmation=No
             return {"verified":False,"reason":"Agent, source, session or runtime validation failed. Start a new conversation if settings changed."}
         store_cipher(cooldown_path(),str(time.time()))
         try:
-            result=subprocess.run([str(runtime()),str(script)],input=json.dumps({"config":config,"payload":payload,"instructions":"" if public_mode else str(doc.instructions or "")[:4000]},ensure_ascii=False),text=True,stdout=subprocess.PIPE,stderr=subprocess.DEVNULL,timeout=35,check=True)
+            from abenext_engage.engage_license_api import licensed_provider_call, confirmed_ai_process
+            result=licensed_provider_call("engage.chat_preview",[label,len(history)+1],str(agent),{ "payload":payload,"provider":config["provider"],"instructions":"" if public_mode else str(doc.instructions or "")[:4000]},lambda: subprocess.run([str(runtime()),str(script)],input=json.dumps({"config":config,"payload":payload,"instructions":"" if public_mode else str(doc.instructions or "")[:4000]},ensure_ascii=False),text=True,stdout=subprocess.PIPE,stderr=subprocess.DEVNULL,timeout=35,check=True),confirmed=confirmed_ai_process)
             data=json.loads(result.stdout)
             if data.get("verified") is not True:raise ValueError("Unconfirmed response")
             answer=answer_text(data["answer"])

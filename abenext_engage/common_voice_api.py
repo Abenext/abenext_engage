@@ -99,7 +99,8 @@ def run(agent,confirmation=None):
             if not python.is_file() or not script.is_file():
                 return {"verified":False,"reason":"Private audio runtime unavailable"}
             store_cipher(cooldown_path(),str(time.time()))
-            result=subprocess.run([str(python),str(script)],input=json.dumps(payload),text=True,stdout=subprocess.PIPE,stderr=subprocess.DEVNULL,timeout=40,check=True)
+            from abenext_engage.engage_license_api import licensed_provider_call, confirmed_ai_process
+            result=licensed_provider_call("engage.voice_preview",[agent,str(time.time_ns())],str(agent),{k:v for k,v in payload.items() if k!="key"},lambda: subprocess.run([str(python),str(script)],input=json.dumps(payload),text=True,stdout=subprocess.PIPE,stderr=subprocess.DEVNULL,timeout=40,check=True),confirmed=confirmed_ai_process)
             turns=check_output(json.loads(result.stdout))
         return {"verified":True,"audio":turns[0],"provider":provider}
     except Exception:

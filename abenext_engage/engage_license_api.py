@@ -513,3 +513,33 @@ def settle_operation(operation_id,outcome,units_used=None):
         with _operation_db() as db:
             db.execute("UPDATE operations SET state=?,settlement=? WHERE operation_id=?",(expected,json.dumps(reply),operation_id))
         return reply
+
+
+def licensed_provider_call(feature, identity, scope, payload, invoke, *, action="ai_draft", meter="ai.units", units=1, confirmed=None):
+    """Internal adapter boundary. Hash operation identity and payload locally.
+    One proposed AI unit per provider invocation; registry approval is required.
+    Never repeat a claimed operation, even when its response or settlement is lost.
+    """
+    from abenext_engage.engage_license_client import canonical, scope_digest
+    operation_id="engage:"+hashlib.sha256(canonical([feature,identity])).hexdigest()
+    binding=(feature,action,operation_id,scope_digest("engage",scope),payload)
+    reserve_operation(*binding,meter=meter,units=units)
+    claim_operation(*binding,meter=meter,units=units)
+    try:
+        result=invoke()
+        known=confirmed(result) if confirmed else False
+    except BaseException:
+        try:settle_operation(operation_id,"unknown")
+        except Exception:pass
+        raise
+    # A result validator must independently confirm provider acceptance.
+    # Settlement failure does not authorize retrying the external operation.
+    try:
+        if known:settle_operation(operation_id,"used",units)
+        else:settle_operation(operation_id,"unknown")
+    except Exception:pass
+    return result
+
+def confirmed_ai_process(result):
+    data=json.loads(result.stdout)
+    return isinstance(data,dict) and data.get("verified") is True
