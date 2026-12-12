@@ -45,10 +45,12 @@ def run(config,payload,opener=None,*,live=False,commitment=False):
     if not parts or any(not isinstance(x.get("text"),str) or x.get("thought") for x in parts):
         raise ValueError("Unexpected response")
     answer="".join(x["text"] for x in parts)
+    from abenext_engage.usage_policy import gemini_token_pair
+    usage=gemini_token_pair(data.get("usageMetadata"))
     if commitment:
         if not answer or len(answer)>6000:raise ValueError("Commitment review limit")
-        return {"verified":True,"answer":answer}
-    return {"verified":True,"answer":draft(answer)}
+        return {"verified":True,"answer":answer,"usage":usage}
+    return {"verified":True,"answer":draft(answer),"usage":usage}
 
 if __name__=="__main__":
     try:

@@ -454,6 +454,7 @@ def settle_operation(operation_id,outcome,units_used=None):
             if row["settlement"] and (row["outcome"],row["units_used"])==(outcome,units_used):
                 return json.loads(row["settlement"])
             grant=json.loads(row["envelope"])["payload"]
+            if outcome=="used" and units_used>grant["units"]:raise ValueError("Usage exceeds reservation; reconcile with central server")
             db.execute("UPDATE operations SET state='settling',outcome=?,units_used=?,settlement=NULL WHERE operation_id=?",(outcome,units_used,operation_id))
         body={k:v for k,v in _v2_identity(data).items() if k!="app_version"}
         body.update(grant_id=grant["grant_id"],operation_id=operation_id,outcome=outcome)
@@ -467,12 +468,18 @@ def settle_operation(operation_id,outcome,units_used=None):
         return reply
 
 
-def licensed_provider_call(feature, identity, scope, payload, invoke, *, action="ai_draft", meter="ai.units", units=1, confirmed=None):
+def licensed_provider_call(feature, identity, scope, payload, invoke, *, action="ai_draft", meter="ai.units", units=None, confirmed=None):
     """Internal adapter boundary. Hash operation identity and payload locally.
-    One proposed AI unit per provider invocation; registry approval is required.
+    Reserve a conservative usage allowance before dispatch, then settle only
+    verified token usage. Missing or excess usage remains held for reconciliation.
     Never repeat a claimed operation, even when its response or settlement is lost.
     """
     from abenext_engage.engage_license_client import canonical, scope_digest
+    from abenext_engage.usage_policy import ai_units_from_result
+    if units is None:
+        if meter!="ai.units":raise ValueError("Explicit non-AI reservation required")
+        # Admission allowance, not a charge or guaranteed provider token ceiling.
+        units=128 if feature=="engage.voice_preview" else 64
     operation_id="engage:"+hashlib.sha256(canonical([feature,identity])).hexdigest()
     binding=(feature,action,operation_id,scope_digest("engage",scope),payload)
     reserve_operation(*binding,meter=meter,units=units)
@@ -487,7 +494,8 @@ def licensed_provider_call(feature, identity, scope, payload, invoke, *, action=
     # A result validator must independently confirm provider acceptance.
     # Settlement failure does not authorize retrying the external operation.
     try:
-        if known:settle_operation(operation_id,"used",units)
+        actual=ai_units_from_result(json.loads(result.stdout)) if known and meter=="ai.units" else units if known else None
+        if actual is not None and actual<=units:settle_operation(operation_id,"used",actual)
         else:settle_operation(operation_id,"unknown")
     except Exception:pass
     return result

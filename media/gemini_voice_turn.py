@@ -64,7 +64,8 @@ async def run(p):
                         output.extend(base64.b64decode(blob["data"],validate=True))
                         if len(output)>MAX_PCM:raise ValueError("Output limit")
                 if c.get("turnComplete"):
-                    return {"verified":True,"audio":wav_base64(bytes(output)),"input_text":"".join(inp)[:4000],"output_text":"".join(out)[:4000]}
+                    from abenext_engage.usage_policy import gemini_token_pair
+                    return {"verified":True,"usage":gemini_token_pair(event.get("usageMetadata")),"audio":wav_base64(bytes(output)),"input_text":"".join(inp)[:4000],"output_text":"".join(out)[:4000]}
             raise ValueError("Incomplete response")
 
 if __name__=="__main__":

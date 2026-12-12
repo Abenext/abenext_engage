@@ -126,3 +126,35 @@ def estimate(currency,voice_minutes,voice_rate,input_tokens,input_rate,output_to
     return {"currency":currency,"voice_estimate":fmt(parts[0]),"input_estimate":fmt(parts[1]),
             "output_estimate":fmt(parts[2]),"total_estimate":fmt(sum(parts)),
             "mode":"Illustrative blended rates only","actual_charges":None,"commercial_enabled":False}
+
+
+def gemini_token_pair(value):
+    """Use provider-reported total, including billed thinking tokens, never estimate."""
+    if not isinstance(value,dict):return None
+    prompt=value.get("promptTokenCount")
+    total=value.get("totalTokenCount")
+    candidates=value.get("candidatesTokenCount")
+    if any(type(n) is not int or n<0 for n in (prompt,total,candidates)):
+        return None
+    if total<prompt+candidates:return None
+    return token_pair({"input_tokens":prompt,"output_tokens":total-prompt,"total_tokens":total})
+
+
+def ai_units_for_responses(values):
+    """Registry: ceil((input+output)/1000), minimum 1 for each request.
+    No usage evidence, incomplete batches or malformed reports mean unknown.
+    """
+    if not isinstance(values,list) or not 1<=len(values)<=MAX_RESPONSES:return None
+    pairs=[token_pair(v) for v in values]
+    if any(p is None for p in pairs):return None
+    return sum(max(1,(p["input_tokens"]+p["output_tokens"]+999)//1000) for p in pairs)
+
+
+def ai_units_from_result(result):
+    if not isinstance(result,dict) or result.get("verified") is not True:return None
+    if "turns" in result:
+        turns=result["turns"]
+        usage=result.get("usage_responses")
+        if not isinstance(turns,list) or not isinstance(usage,list) or len(turns)!=len(usage):return None
+        return ai_units_for_responses(usage)
+    return ai_units_for_responses([result.get("usage")])

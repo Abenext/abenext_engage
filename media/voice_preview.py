@@ -18,7 +18,7 @@ async def receive(ws):
     return event
 
 
-async def dialogue(ws,settings,language):
+async def dialogue(ws,settings,language,usage=None):
     await ws.send(json.dumps(session_event(settings)))
     for _ in range(32):
         event=await receive(ws)
@@ -53,6 +53,9 @@ async def dialogue(ws,settings,language):
                 response=event["response"]
                 if not response_id or response.get("id")!=response_id or response.get("status")!="completed":
                     raise RuntimeError("Incomplete response")
+                if usage is not None:
+                    from abenext_engage.usage_policy import token_pair
+                    usage.append(token_pair(response.get("usage")))
                 turns.append(wav_base64(bytes(pcm)))
                 break
         else:
@@ -60,7 +63,7 @@ async def dialogue(ws,settings,language):
     return turns
 
 
-async def check(key,settings,language):
+async def check(key,settings,language,usage=None):
     from websockets.asyncio.client import connect
 
     class FixedOriginConnect(connect):
@@ -71,7 +74,7 @@ async def check(key,settings,language):
         async with FixedOriginConnect("wss://api.openai.com/v1/realtime?"+urlencode({"model":settings["realtime_model"]}),
                 additional_headers={"Authorization":"Bearer "+key},proxy=None,
                 open_timeout=10,close_timeout=3,max_size=262144) as ws:
-            return await dialogue(ws,settings,language)
+            return await dialogue(ws,settings,language,usage)
 
 
 def main():
@@ -80,8 +83,9 @@ def main():
         if len(raw)>4096:
             raise ValueError("Input too large")
         payload=json.loads(raw)
-        turns=asyncio.run(check(validate_key(payload["key"]),validate_settings(payload["settings"]),validate_language(payload["language"])))
-        result={"verified":True,"turns":turns}
+        usage=[]
+        turns=asyncio.run(check(validate_key(payload["key"]),validate_settings(payload["settings"]),validate_language(payload["language"]),usage))
+        result={"verified":True,"turns":turns,"usage_responses":usage}
     except Exception:
         result={"verified":False}
     print(json.dumps(result))

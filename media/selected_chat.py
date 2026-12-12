@@ -9,7 +9,7 @@ sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
 from abenext_engage.gemini_policy import NoRedirect
 from abenext_engage.local_gateway_policy import validate_gateway,chat_request,chat_result
 from abenext_engage.chat_test_policy import answer_text
-from abenext_engage.usage_policy import token_pair
+from abenext_engage.usage_policy import token_pair,gemini_token_pair
 from media.speech_pair_turn import post
 from media.chat_test import check
 
@@ -59,7 +59,7 @@ def run(config,payload,instructions,opener=None):
             suffix="\n\nProvider search references:\n"+"\n".join(links)
             text=text[:max(0,2000-len(suffix))]+suffix
         raw=reply.get("usageMetadata") or {}
-        usage=token_pair({"input_tokens":raw.get("promptTokenCount"),"output_tokens":raw.get("candidatesTokenCount"),"total_tokens":raw.get("totalTokenCount")})
+        usage=gemini_token_pair(raw)
     elif provider=="Anthropic Claude":
         request={"model":config["model"],"max_tokens":256,"system":system,"messages":[{"role":"user","content":data}],"stream":False}
         reply=json.loads(post(opener,"https://api.anthropic.com/v1/messages",{"x-api-key":config["key"],"anthropic-version":"2023-06-01"},json.dumps(request).encode(),"application/json",131072))
