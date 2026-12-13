@@ -519,19 +519,6 @@
 </div></details>
 </details>{% elif workspace_page == "providers" %}<section class="studio provider-directory" id="voice-providers" data-provider-view="{{ 'setup' if provider_setup_page | default(false) else 'list' }}" aria-labelledby="voice-directory-title">
 <div class="studio-heading"><div class="card-icon">{{ icon('phone') }}</div><div><div class="section-kicker">PROVIDER DIRECTORY</div><h2 id="voice-directory-title">{{ "Provider connection setup" if provider_setup_page | default(false) else "Voice Providers" }}</h2><p>{{ "Select a provider, save connection details and verify account access." if provider_setup_page | default(false) else "Manage saved provider connections." }}</p></div><span class="status-pill">Draft configuration</span></div>
-{% if not provider_setup_page | default(false) %}
-<div id="engage-connect-channels" class="studio" aria-labelledby="connect-channel-title">
-  <h3 id="connect-channel-title">Shared communication channels</h3>
-  <p class="studio-help">Select existing Abenext Connect channels without copying credentials. Selection is for review only; shared dispatch is not available.</p>
-  <div class="directory-filter">
-    <div class="studio-field"><label for="connect-customer">Customer</label><select id="connect-customer" disabled><option value="">Loading customers…</option></select></div>
-    <div class="studio-field"><label for="connect-company">Company</label><select id="connect-company" disabled><option value="">Select company</option></select></div>
-    <div class="studio-field"><label for="connect-channel">Shared number / channel</label><select id="connect-channel" disabled><option value="">Select shared channel</option></select></div>
-  </div>
-  <p id="connect-channel-status" class="studio-help" role="status" aria-live="polite">Checking Connect…</p>
-</div>
-<script src="/assets/abenext_engage/engage_connect_channels.js?rev={{ engage_asset_revision | default('unverified', true) | e }}" defer></script>
-{% endif %}
 <div id="provider-list-view"{% if provider_setup_page | default(false) %} hidden{% endif %}><div class="provider-list-toolbar"><div><p class="studio-help" id="provider-list-status" role="status">Loading drafts…</p></div><div class="provider-row-actions"><button type="button" id="provider-refresh" class="studio-reset">Refresh List</button><button type="button" id="provider-new" class="directory-open">+ Add Provider</button></div></div>
 <input id="provider-list-search" type="search" aria-label="Filter connections" placeholder="Search..." class="provider-compact-search">
 <div class="provider-table-wrap"><table class="provider-table"><thead><tr><th>Connection name</th><th>Provider</th><th>Country / Region</th><th>Type</th><th>Status</th><th>Action</th></tr></thead><tbody id="provider-list-body"></tbody></table></div><p id="provider-delete-feedback" class="studio-help" role="status" aria-live="polite"></p></div>
