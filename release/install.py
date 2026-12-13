@@ -65,14 +65,14 @@ def main():
         p.error("Media port must be unprivileged")
     if a.deploy_standby and (not a.confirm_client_preview or a.stage_media_port is not None):
         p.error("Standby deployment requires client preview mode and automatic port selection")
-    if a.deploy_standby and os.geteuid() == 0:
+    if not a.check and os.geteuid() == 0:
         p.error("Run as bench owner, not root")
     bench = Path(a.bench).resolve(strict=True)
     archive = Path(sys.argv[0]).absolute()
     apps, sites = bench / "apps", bench / "sites"
     site = sites / a.site
     python = bench / "env/bin/python"
-    if a.site.lower().rstrip(".") == "abenext.com" or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9.-]*", a.site) or site.is_symlink() or not (site / "site_config.json").is_file():
+    if a.site.lower().rstrip(".") == "abenext.com" or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9.-]*", a.site) or ".." in a.site or site.is_symlink() or not (site / "site_config.json").is_file():
         raise ValueError("Explicit existing test site required")
     if apps.is_symlink() or sites.is_symlink() or archive.is_symlink() or archive.resolve() != apps / NAME:
         raise ValueError("Upload the exact archive into bench/apps")
@@ -193,6 +193,7 @@ def main():
                 if n.startswith(APP + "/") and sha((apps / n).read_bytes()) != sha(value):
                     raise RuntimeError("Installed source mismatch")
             if a.deploy_standby:
+                cmd("bench", "--site", a.site, "execute", "abenext_engage.install_setup.prepare_media", "--kwargs", '{"confirmation":"AUTHORIZED_ENGAGE_INSTALL_MAINTENANCE"}')
                 log("Deploying standby media; administrator sudo approval required")
                 subprocess.run([str(venv / "bin/python"), str(apps / APP / "release/deploy_media.py"),
                                 "--bench", str(bench), "--site", a.site, "--nginx-config", a.nginx_config,
