@@ -160,12 +160,20 @@ def _v2_load():
             raise ValueError("Unsafe licensing state")
         data=json.loads(decrypt(stream.read(524289).decode("ascii")))
     if not isinstance(data,dict):raise ValueError("Invalid licensing state")
+    if data.get("licence_id") and "signing_secret" not in data:
+        from abenext_engage.licensing_credentials import load_secret
+        data["signing_secret"]=load_secret()
     return data
 
 def _v2_save(data):
     import os,tempfile
     from frappe.utils.password import encrypt
-    raw=encrypt(json.dumps(data,separators=(",",":"),sort_keys=True)).encode("ascii")
+    state=dict(data)
+    secret=state.pop("signing_secret",None)
+    if secret is not None:
+        from abenext_engage.licensing_credentials import store_secret
+        store_secret(secret)
+    raw=encrypt(json.dumps(state,separators=(",",":"),sort_keys=True)).encode("ascii")
     if len(raw)>524288:raise ValueError("Licensing state too large")
     fd,tmp=tempfile.mkstemp(prefix=".engage-licensing-v2-",dir=private_dir())
     try:
@@ -273,6 +281,8 @@ def v2_activate(activation_code):
     if not isinstance(activation_code,str) or not re.fullmatch(r"ABX-ENGA-(?:[0-9A-HJKMNP-TV-Z]{4}-){2}[0-9A-HJKMNP-TV-Z]{4}",activation_code):
         return {"ok":False,"reason":"Invalid Engage activation code"}
     try:
+        from abenext_engage.licensing_credentials import require_password_field
+        require_password_field()
         initialize_v2()
         with _v2_lock():
             data=_v2_load()
@@ -291,10 +301,12 @@ def v2_activate(activation_code):
                 return {"ok":False,"reason":"Activation not accepted or unconfirmed. Check licence status before attempting again."}
             licence=reply["licence_id"];secret=reply["signing_secret"]
             if not re.fullmatch(r"ABX-LIC-[0-9]{10}",licence) or not isinstance(secret,str) or not 43<=len(secret)<=128:raise ValueError("Invalid activation credentials")
-            # Keys are fetched from the fixed HTTPS trust endpoint; do not trust arbitrary response key material.
+            # Persist returned credentials before any further network request.
+            # A lost keys response must not lose a spent activation code.
+            data.update(licence_id=licence,signing_secret=secret)
+            _v2_save(data)
             keys=v2_trusted_keys(v2_request("keys")["keys"])
             data.pop("activation_pending",None)
-            data.update(licence_id=licence,signing_secret=secret)
             _v2_accept(data,reply["entitlement"],keys)
         return {"ok":True,**vars(offline_state())}
     except Exception:return {"ok":False,"reason":"Activation unconfirmed. Contact Abenext before requesting another code."}
@@ -309,6 +321,7 @@ def refresh_v2(force=False):
             reply=v2_request("entitlement",_v2_identity(data),data)
             if reply.get("entitlement"):
                 keys=v2_trusted_keys(v2_request("keys")["keys"])
+                data.pop("activation_pending",None)
                 _v2_accept(data,reply["entitlement"],keys)
     except Exception:pass # Keep last valid signed state on network failure.
     return vars(offline_state())

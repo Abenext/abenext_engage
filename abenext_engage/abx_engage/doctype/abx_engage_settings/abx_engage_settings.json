@@ -11,7 +11,8 @@
     "company_name",
     "company_website",
     "company_country",
-    "support_email"
+    "support_email",
+    "licensing_signing_secret"
   ],
   "fields": [
     {
@@ -59,6 +60,16 @@
       "label": "Support Email",
       "fieldtype": "Data",
       "length": 140
+    },
+    {
+      "fieldname": "licensing_signing_secret",
+      "label": "Central Licensing Signing Secret",
+      "fieldtype": "Password",
+      "hidden": 1,
+      "read_only": 1,
+      "no_copy": 1,
+      "print_hide": 1,
+      "report_hide": 1
     }
   ],
   "permissions": [],

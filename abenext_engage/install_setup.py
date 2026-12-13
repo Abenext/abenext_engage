@@ -151,7 +151,9 @@ def ensure_ready(confirmation=None):
         frappe.throw("Administrator installation maintenance required",frappe.PermissionError)
     if confirmation!="AUTHORIZED_ENGAGE_INSTALL_MAINTENANCE":
         raise RuntimeError("Explicit maintenance authorization required")
-    return _initialize()
+    result=_initialize()
+    _initialize_licence()
+    return result
 
 
 def runtime_health():
