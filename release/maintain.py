@@ -17,9 +17,14 @@ def main():
     p.add_argument("--commit",required=True)
     p.add_argument("--confirm-maintenance",action="store_true")
     p.add_argument("--enable-client-preview",action="store_true")
+    p.add_argument("--deploy-standby",action="store_true",help="Apply approved media and HTTPS standby deployment")
+    p.add_argument("--nginx-config",default="/etc/nginx/conf.d/frappe-bench.conf")
+    p.add_argument("--restart-bench",action="store_true",help="Explicitly authorize restarting every service on this bench")
     a=p.parse_args()
     if not a.confirm_maintenance or not re.fullmatch(r"[0-9a-f]{40}",a.commit) or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9.-]*",a.site):
         raise ValueError("Explicit maintenance and exact committed revision required")
+    if os.geteuid()==0 or a.site.lower().rstrip(".")=="abenext.com" or ".." in a.site:
+        raise PermissionError("Run as bench owner for a client site only")
     bench=Path(a.bench).resolve(strict=True)
     app=bench/"apps"/APP
     site=bench/"sites"/a.site
@@ -52,7 +57,12 @@ def main():
         report=json.loads(capture("bench","--site",a.site,"execute","abenext_engage.gui_check.server_check").splitlines()[-1])
         if report.get("passed") is not True:
             raise RuntimeError("GUI structural checks failed; retain backup and inspect before restart: "+json.dumps(report,sort_keys=True))
-        cmd("bench","restart")
-        print("PASS: installation maintenance and structural checks. Open Voice Studio and Run GUI Checks. No live call tested.")
+        if a.deploy_standby:
+            cmd(python,app/"release/deploy_media.py","--bench",bench,"--site",a.site,"--nginx-config",a.nginx_config,"--apply-standby")
+        if a.restart_bench:
+            cmd("bench","restart")
+        else:
+            print("Shared bench restart not performed. Administrator must coordinate worker reload before acceptance.",flush=True)
+        print("PASS: maintenance and structural checks; runtime acceptance still required. Open Voice Studio and Run GUI Checks. No live call tested.")
 if __name__=="__main__":
     main()
