@@ -228,7 +228,12 @@ def offline_state():
         data=_v2_load()
         if not data:return LicenceState("read_only","no_entitlement",True,False,0)
         keys={k:v for k,v in data.get("keys",{}).items() if not k.startswith("test-")}
-        return evaluate_entitlement(data.get("entitlement"),keys,_v2_me(data),last_seen_issued_at=data.get("last_seen_issued_at",0))
+        state=evaluate_entitlement(data.get("entitlement"),keys,_v2_me(data),last_seen_issued_at=data.get("last_seen_issued_at",0))
+        if state.state in ("active","grace"):
+            p=data["entitlement"]["payload"]
+            if p["licence_id"]!=data.get("licence_id") or state.revocation_epoch<data.get("epoch",0):
+                return LicenceState("read_only","invalid_entitlement",True,False,0)
+        return state
     except Exception:return LicenceState("read_only","invalid_entitlement",True,False,0)
 
 def require_writable():
@@ -267,6 +272,8 @@ def guard_request():
     allowed={"abenext_engage.engage_license_api.v2_activate","abenext_engage.engage_license_api.v2_refresh",
              "abenext_engage.live_operator_api.end_call","abenext_engage.live_operator_api.stop"}
     if cmd in allowed:return
+    if cmd=="abenext_engage.live_operator_api.renew_authorization":
+        frappe.throw("Legacy owner renewal retired; refresh central licence instead.",frappe.PermissionError)
     if cmd.startswith("abenext_engage.engage_license_api.") and cmd.rsplit(".",1)[-1] in ("configure",):
         frappe.throw("Legacy licence setup retired. Use Licensing v2.",frappe.PermissionError)
     if str(request.method).upper() not in ("GET","HEAD","OPTIONS"):
@@ -391,6 +398,8 @@ def _grant_check(data,envelope,binding):
     p=check_grant(envelope,keys,_v2_me(data),feature=binding["feature"],action=binding["action"],
         operation_id=binding["operation_id"],scope=binding["scope_digest"],payload=binding["payload_digest"],
         current_epoch=data["epoch"])
+    import time
+    if p["expires_at"]<=time.time():raise PermissionError("Grant expired; renew the same reserved operation ID")
     if (p["licence_id"]!=data["licence_id"] or p["customer_id"]!=data["entitlement"]["payload"]["customer_id"]
             or p["meter"]!=binding["meter"] or p["units"]!=binding["units"]):
         raise ValueError("Grant reservation mismatch")
@@ -519,7 +528,7 @@ def confirmed_ai_process(result):
 
 def claim_live_call(request,direction,route_digest,number,purpose=None):
     from abenext_engage.live_route_source import authorized
-    from abenext_engage.live_call_ledger import REQUEST
+    from abenext_engage.live_call_ledger import REQUEST,Ledger
     from abenext_engage.live_phone_policy import permits
     if direction not in ("incoming","outgoing") or not REQUEST.fullmatch(request) or not request.startswith("in:" if direction=="incoming" else "out:"):
         raise ValueError("Exact call identity required")
@@ -529,6 +538,7 @@ def claim_live_call(request,direction,route_digest,number,purpose=None):
     args=("engage.calls_"+direction,"receive" if direction=="incoming" else "call","engage-call:"+request,route_digest,{"request":request,"direction":direction,"route":route_digest,"number":number,"purpose":purpose,"max_seconds":r["settings"]["max_seconds"]})
     reserve_operation(*args,meter="telephony.seconds",units=r["settings"]["max_seconds"])
     claim_operation(*args,meter="telephony.seconds",units=r["settings"]["max_seconds"])
+    Ledger(private_dir()).mark_central_claim(request,route_digest)
     return {"claimed":True}
 
 def reconcile_live_usage():
@@ -542,6 +552,15 @@ def reconcile_live_usage():
         try:
             settle_operation(op["operation_id"],op["outcome"],op["units_used"])
             count+=1
+        except Exception:continue
+    import time
+    with _operation_db() as db:
+        abandoned=[dict(r) for r in db.execute("SELECT operation_id,envelope FROM operations WHERE state='started' AND operation_id NOT LIKE 'engage-call:%' ORDER BY rowid LIMIT 100")]
+    for op in abandoned:
+        try:
+            if time.time()>=json.loads(op["envelope"])["payload"]["expires_at"]+300:
+                settle_operation(op["operation_id"],"unknown")
+                count+=1
         except Exception:continue
     if not ledger.path.exists():return {"reconciled":count}
     with _operation_db() as db:

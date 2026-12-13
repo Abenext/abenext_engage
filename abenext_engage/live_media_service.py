@@ -286,6 +286,8 @@ def create_app(ledger,load_authorized_route,validator_factory,connect_ai,summary
                 raise ValueError("Route changed during handshake")
             stage="media_ticket"
             request=await asyncio.to_thread(ledger.claim_media,token,sid,route["digest"])
+            if claim_call is not None:
+                await asyncio.to_thread(ledger.require_central_claim,request,route["digest"])
             purpose=await asyncio.to_thread(ledger.consume_callback_purpose,request)
             if purpose is not None:
                 import json

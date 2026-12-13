@@ -83,6 +83,9 @@ class Carrier:
               "StatusCallbackMethod":"POST","StatusCallbackEvent":"completed"}
         if self.claim_call is not None:
             await self.claim_call(request,"outgoing",expected_digest,number,self.purpose)
+            await asyncio.to_thread(self.ledger.require_central_claim,request,expected_digest)
+            fresh=await asyncio.wait_for(self.load(),5)
+            if fresh!=route:raise PermissionError("Route changed after central claim")
         row=await asyncio.to_thread(self._request,route,None,form)
         if self._peer(route,row)!=("outgoing",number):raise ValueError("Carrier peer mismatch")
         return row["sid"]

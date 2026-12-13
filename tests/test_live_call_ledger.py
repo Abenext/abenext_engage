@@ -18,6 +18,23 @@ class LiveLedgerTests(unittest.TestCase):
         return self.ledger.reserve("out:"+format(i,"032x"),digest,"outgoing","+12025550101",self.config,now=now or self.now)
     def key(self,i): return "out:"+format(i,"032x")
     def sid(self,i): return "CA"+format(i,"032x")
+    def test_central_claim_required_and_durable(self):
+        self.reserve(1)
+        with self.assertRaises(Denied):
+            self.ledger.require_central_claim(self.key(1),"a"*64)
+        with self.assertRaises(Denied):
+            self.ledger.mark_central_claim(self.key(1),"b"*64)
+        self.ledger.mark_central_claim(self.key(1),"a"*64)
+        self.ledger=Ledger(self.tmp.name)
+        self.ledger.require_central_claim(self.key(1),"a"*64)
+        with self.assertRaises(Denied):
+            self.ledger.require_central_claim(self.key(1),"b"*64)
+        self.ledger.bind(self.key(1),self.sid(1))
+        self.ledger.require_central_claim(self.key(1),"a"*64)
+        self.ledger.finish(self.key(1),self.sid(1),"completed")
+        with self.assertRaises(Denied):
+            self.ledger.require_central_claim(self.key(1),"a"*64)
+
     def test_duplicate_and_restart(self):
         self.assertTrue(self.reserve(1)["new"])
         self.ledger=Ledger(self.tmp.name)

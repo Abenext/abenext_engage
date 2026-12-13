@@ -43,7 +43,7 @@ class Production:
             try:
                 response=await self.source()
                 route=response["route"];expiry=response["expires"]
-                if route.get("authorization_mode","central") not in ("central","local-owner") or (route.get("authorization_mode")=="local-owner" and self.site!="abenext.com") or route.get("authorized") is not True or route["public_origin"]!="https://"+self.site or not time.time()<expiry<=time.time()+300 or stopped(self.private):
+                if route.get("authorization_mode","central")!="central" or route.get("authorized") is not True or route["public_origin"]!="https://"+self.site or not time.time()<expiry<=time.time()+300 or stopped(self.private):
                     raise PermissionError("Verified exact short-lived route required")
                 await asyncio.to_thread(self.ledger.archive_route,route)
                 self.route=route;self.expiry=expiry

@@ -105,13 +105,17 @@ class CallFlow:
         await asyncio.to_thread(self.ledger.bind,x["request"],x["sid"])
         if self.claim_call is not None:
             try:await self.claim_call(x["request"],"incoming",r["digest"],x["number"],None)
-            except Exception:return hangup()
+            except Exception:
+                await asyncio.to_thread(self.ledger.uncertain,x["request"])
+                return hangup()
         return response
 
     async def consent(self,raw,signature,artifacts=False):
         r=await self.route()
         form=self.signed(r,ARTIFACTS if artifacts else CONSENT,raw,signature)
         row=await asyncio.to_thread(self.match,r,form)
+        if self.claim_call is not None:
+            await asyncio.to_thread(self.ledger.require_central_claim,row["request"],r["digest"])
         if form.get("Digits")!="1":
             return hangup()
         options=r["settings"]

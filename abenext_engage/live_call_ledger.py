@@ -65,6 +65,7 @@ class Ledger:
                 terminal TEXT, created TEXT NOT NULL)""")
             db.execute("CREATE INDEX IF NOT EXISTS attempts_day ON attempts(day)")
             db.execute("CREATE TABLE IF NOT EXISTS carrier_dispatch (request TEXT PRIMARY KEY REFERENCES attempts(request))")
+            db.execute("CREATE TABLE IF NOT EXISTS central_call_claim (request TEXT PRIMARY KEY REFERENCES attempts(request), digest TEXT NOT NULL)")
             db.execute("CREATE TABLE IF NOT EXISTS live_callback_context (request TEXT PRIMARY KEY REFERENCES attempts(request), payload BLOB NOT NULL)")
             db.execute("CREATE TABLE IF NOT EXISTS live_route_archive (digest TEXT PRIMARY KEY, payload BLOB NOT NULL)")
             db.execute("CREATE TABLE IF NOT EXISTS live_end_requests (request TEXT PRIMARY KEY REFERENCES attempts(request))")
@@ -124,6 +125,21 @@ class Ledger:
                 from abenext_engage.live_artifact_crypto import seal
                 db.execute("INSERT INTO live_callback_context VALUES(?,?)",(request,seal(self.private,request,"callback_purpose",purpose.encode("utf-8"))))
             return {"new":True,"state":"reserved"}
+
+    def mark_central_claim(self,request,digest):
+        """Only the internal broker may mark a successfully claimed v2 operation."""
+        with self.transaction() as db:
+            row=db.execute("SELECT digest,state FROM attempts WHERE request=?",(request,)).fetchone()
+            if not row or row["digest"]!=digest or row["state"] not in ("reserved","submitted"):
+                raise Denied("Exact active call required")
+            db.execute("INSERT INTO central_call_claim(request,digest) VALUES(?,?)",(request,digest))
+
+    def require_central_claim(self,request,digest):
+        with self.transaction() as db:
+            row=db.execute("""SELECT a.state FROM central_call_claim c JOIN attempts a
+                ON a.request=c.request WHERE c.request=? AND c.digest=? AND a.digest=?""",(request,digest,digest)).fetchone()
+            if not row or row["state"] not in ("reserved","submitted"):
+                raise Denied("Confirmed central call claim required")
 
     def consume_callback_purpose(self,request):
         """Only the one-use, consented media claim can read callback context."""
