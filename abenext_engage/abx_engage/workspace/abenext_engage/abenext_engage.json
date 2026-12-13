@@ -1,0 +1,38 @@
+{
+  "doctype": "Workspace",
+  "name": "Abenext Engage",
+  "label": "Abenext Engage",
+  "title": "Abenext Engage",
+  "module": "ABX Engage",
+  "public": 1,
+  "is_hidden": 0,
+  "icon": "headphones",
+  "sequence_id": 99,
+  "content": "[{\"id\":\"engagehead\",\"type\":\"header\",\"data\":{\"text\":\"<span class=\\\"h4\\\">Abenext Engage</span>\",\"col\":12}},{\"id\":\"engagehome\",\"type\":\"shortcut\",\"data\":{\"shortcut_name\":\"Engage Dashboard\",\"col\":4}},{\"id\":\"engagelic\",\"type\":\"shortcut\",\"data\":{\"shortcut_name\":\"Licensing\",\"col\":4}}]",
+  "shortcuts": [
+    {
+      "label": "Engage Dashboard",
+      "type": "URL",
+      "url": "/engage",
+      "color": "Grey"
+    },
+    {
+      "label": "Licensing",
+      "type": "URL",
+      "url": "/engage_licensing",
+      "color": "Grey"
+    }
+  ],
+  "roles": [
+    {
+      "role": "System Manager"
+    }
+  ],
+  "charts": [],
+  "links": [],
+  "number_cards": [],
+  "quick_lists": [],
+  "custom_blocks": [],
+  "owner": "Administrator",
+  "modified_by": "Administrator"
+}
