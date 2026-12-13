@@ -641,7 +641,7 @@ body.engage-workspace #turn-health-status{margin:7px 0 10px 58px;padding:9px 11p
 
 /* Voice Studio: compact dashboard, six-stage navigation and contextual notes. */
 #voice-studio .vs-panel-hidden,#voice-studio .vs-note-source,#voice-studio .vs-diagnostic-source,#voice-studio .vs-diag-body[hidden]{display:none!important}
-#voice-studio .vs-progress{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));padding:18px 12px;margin:0 0 16px;border:1px solid #dfe5ec;border-radius:12px;background:#fff;box-shadow:0 3px 12px #14243e08}
+#voice-studio .vs-progress{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));padding:18px 12px;margin:0 0 16px;border:1px solid #dfe5ec;border-radius:12px;background:#fff;box-shadow:0 3px 12px #14243e08}
 #voice-studio .vs-progress-step{position:relative;isolation:isolate;display:flex;flex-direction:column;align-items:center;gap:8px;background:transparent;border:0;padding:0 4px;color:#334155;font:600 12px/1.35 system-ui,sans-serif;cursor:pointer;min-width:0}
 #voice-studio .vs-progress-step:not(:last-child)::after{content:"";position:absolute;z-index:-1;top:16px;left:50%;width:100%;height:2px;background:#cbd5e1}
 #voice-studio .vs-progress-marker{display:grid;place-items:center;width:34px;height:34px;border:2px solid #b9c5d2;border-radius:50%;background:#fff;font-size:14px;font-weight:800;color:#64748b}
@@ -854,3 +854,8 @@ body.engage-workspace .engage-process[data-horizontal-progress="1"] .engage-proc
 @media(max-width:1150px){body.engage-workspace .engage-dashboard-status-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:650px){body.engage-workspace .engage-horizontal-circle{width:28px;height:28px;font-size:12px}body.engage-workspace .engage-horizontal-step:not(.engage-horizontal-last)::after{top:13px}body.engage-workspace .engage-process[data-horizontal-progress="1"] .engage-process-step{padding-left:35px}body.engage-workspace .engage-process[data-horizontal-progress="1"] .engage-process-marker{left:-35px;width:26px;height:26px;font-size:12px}}
 @media(max-width:520px){body.engage-workspace .engage-dashboard-status-grid{grid-template-columns:1fr}}
+
+/* Voice Studio: keep the selected step distinct from completed checks. */
+#voice-studio .vs-progress-step[aria-current=step] .vs-progress-marker{outline:3px solid #f3c7d6;outline-offset:3px}
+#voice-studio .vs-progress-name{text-align:center;overflow-wrap:anywhere}
+#voice-studio #voice-workflow>.engage-process-step[open]>summary{box-shadow:inset 3px 0 var(--cta,#c30b49)}
