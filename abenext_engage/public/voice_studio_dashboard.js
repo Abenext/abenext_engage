@@ -69,43 +69,57 @@ function init(){
  const voiceBody=make("div","vs-voice-consent");
  if(commonLabel){voiceBody.append(commonLabel);for(const n of Array.from(commonLabel.childNodes))if(n!==commonConsent)n.remove();commonLabel.append(document.createTextNode(" Authorize voice check and provider charges."));}
  if(commonAudio)voiceBody.append(commonAudio);
- row(1,"AI Voice Check","Verify the agent's voice with a short sample.","♫",[commonRun,id("common-voice-stop"),id("common-voice-replay")],voiceBody,()=>txt(commonNote,id("common-voice-status")));
+ row(6,"AI Voice Check","Verify the agent's voice with a short sample.","♫",[commonRun,id("common-voice-stop"),id("common-voice-replay")],voiceBody,()=>txt(commonNote,id("common-voice-status")));
  const media=id("turn-rtp-test"),mediaParent=media.parentElement;
- row(2,"Telephone Media Check","Check local telephone media and signaling.","☎",[media],null,()=>txt(id("turn-rtp-status"),id("turn-route-status"),id("turn-health-status")));
+ row(7,"Telephone Media Check","Check local telephone media and signaling.","☎",[media],null,()=>txt(id("turn-rtp-status"),id("turn-route-status"),id("turn-health-status")));
  const gui=id("studio-gui-check"),guiRun=id("gui-check-run");
- row(3,"Browser & Server Checks","Verify browser controls, assets and server services.","▣",[guiRun],null,()=>txt(gui.querySelector("p.studio-help:not([id])"),id("gui-check-status"),id("gui-check-results")));
+ row(8,"Browser & Server Checks","Verify browser controls, assets and server services.","▣",[guiRun],null,()=>txt(gui.querySelector("p.studio-help:not([id])"),id("gui-check-status"),id("gui-check-results")));
  const setup=id("live-step-1"),setupButton=id("live-phone-check");
- row(4,"Live Setup Check","Validate the saved voice provider and AI agent route.","⇄",[setupButton],null,()=>txt(id("live-phone-status"),id("live-phone-results")));
+ row(9,"Live Setup Check","Validate the saved voice provider and AI agent route.","⇄",[setupButton],null,()=>txt(id("live-phone-status"),id("live-phone-results")));
  const runtime=id("live-step-3"),renewal=id("live-renewal-panel"),refresh=id("live-renewal-refresh"),runtimeBody=make("div","vs-runtime-body");
  runtimeBody.hidden=true;runtimeBody.append(renewal,id("live-phone-results"));
  const runtimeToggle=button("Details",()=>{runtimeBody.hidden=!runtimeBody.hidden;runtimeToggle.setAttribute("aria-expanded",String(!runtimeBody.hidden));});runtimeToggle.setAttribute("aria-expanded","false");
- row(5,"Runtime Status","Review media service and current live authorization.","▤",[refresh,runtimeToggle],runtimeBody,()=>txt(id("live-renewal-message"),id("live-renewal-scope")));
+ row(10,"Runtime Status","Review media service and current live authorization.","▤",[refresh,runtimeToggle],runtimeBody,()=>txt(id("live-renewal-message"),id("live-renewal-scope")));
  const lab=id("studio-speech-lab");
- row(6,"Speech-to-Speech Lab","Isolated operator voice environment.","≋",[],null,()=>txt(lab));
+ row(11,"Speech-to-Speech Lab","Isolated operator voice environment.","≋",[],null,()=>txt(lab));
  // Retain source status elements in the DOM for existing JS, but present details only on demand.
  for(const el of [common,mediaParent,id("turn-route-status"),id("turn-rtp-status"),id("turn-health-status"),gui,setup,runtime,lab])el?.classList.add("vs-diagnostic-source");
  // Existing live_phone.js requires its original step markers and state labels; only visibility changes.
  const progress=make("nav","vs-progress");progress.setAttribute("aria-label","Voice Studio progress");
  const stages=[
-   {name:"AI Agent",panels:["voice-step-agent"]},
-   {name:"Voice",panels:["voice-step-mic","voice-step-preview"]},
-   {name:"Call Policy",panels:["live-step-2"]},
-   {name:"Call Test",panels:["live-step-4"]},
-   {name:"Live Setup",panels:[]},
-   {name:"Ready",panels:[]}
+   {name:"AI Agent",panel:"voice-step-agent"},
+   {name:"Microphone",panel:"voice-step-mic"},
+   {name:"AI Conversation",panel:"voice-step-preview"},
+   {name:"Call Policy",panel:"live-step-2"},
+   {name:"Call Test",panel:"live-step-4"}
  ];
  let active=0;
  function choose(index,scroll=false){
-   active=index;write("active",index);
-   stages.forEach((stage,i)=>{for(const key of stage.panels){const el=id(key);el.classList.toggle("vs-panel-hidden",i!==index);if(i!==index)el.open=false;}stage.button.setAttribute("aria-current",i===index?"step":"false");});
-   flow.classList.toggle("vs-panel-hidden",index>=4);
-   if(index<4){const list=stages[index].panels.map(id);if(!list.some(x=>x.open))list[0].open=true;if(scroll)flow.scrollIntoView({block:"nearest",behavior:"smooth"});}
-   else{if(index===5){runtimeBody.hidden=false;runtimeToggle.setAttribute("aria-expanded","true");}if(scroll)rows[index===4?3:4].article.scrollIntoView({block:"center",behavior:"smooth"});}
+   active=index;write("active-v4",index);
+   stages.forEach((stage,i)=>{
+     const el=id(stage.panel);
+     el.classList.remove("vs-panel-hidden");
+     if(i!==index)el.open=false;
+     stage.button.setAttribute("aria-current",i===index?"step":"false");
+   });
+   const panel=id(stages[index].panel);
+   panel.open=true;
+   if(scroll)panel.scrollIntoView({block:"nearest",behavior:"smooth"});
    paint();
  }
  for(const [i,stage] of stages.entries()){
    const b=button("",()=>choose(i,true),"vs-progress-step"),marker=make("span","vs-progress-marker",String(i+1));
    b.append(marker,make("span","vs-progress-name",stage.name));stage.button=b;stage.marker=marker;progress.append(b);
+   const panel=id(stage.panel);
+   panel.addEventListener("toggle",()=>{
+     if(!panel.open)return;
+     active=i;write("active-v4",i);
+     stages.forEach((other,j)=>{
+       if(j!==i)id(other.panel).open=false;
+       other.button.setAttribute("aria-current",j===i?"step":"false");
+     });
+     paint();
+   });
  }
  flow.before(progress);
  const track=[["mic","mic-start"],["conversation","turn-stop"],["voice","common-voice-run"],["media","turn-rtp-test"],["gui","gui-check-run"]];
@@ -116,8 +130,8 @@ function init(){
    const policy=id("live-step-2")?.dataset.state==="done",route=setup.dataset.state==="done",runtimeReady=id("live-renewal-state").textContent==="Authorized · Online"&&runtime.dataset.state==="done";
    const voiceDone=m.state==="success"&&v.state==="success";
    const callDone=false; // No existing successful end-to-end call acceptance event is emitted.
-   const values=[!!agent.value,voiceDone,policy,callDone,route,runtimeReady];
-   stages.forEach((stage,i)=>{const complete=values[i];stage.button.dataset.state=complete?"done":i===active?"current":"pending";stage.marker.textContent=complete?"✓":String(i+1);stage.button.title=i===1&&voiceDone&&(m.last||v.last)?"Voice checks last passed in this browser; retest if settings or device changed.":stage.name;});
+   const values=[!!agent.value,m.state==="success",v.state==="success",policy,callDone];
+   stages.forEach((stage,i)=>{const complete=values[i];stage.button.dataset.state=complete?"done":i===active?"current":"pending";stage.marker.textContent=String(i+1);stage.button.title=((i===1&&m.state==="success"&&m.last)||(i===2&&v.state==="success"&&v.last))?"Voice checks last passed in this browser; retest if settings or device changed.":stage.name;});
    const names=[["voice",commonRun],["media",media],["gui",guiRun]];
    names.forEach(([key,el],i)=>{const o=outcome(key,el);setBadge(i,o.state,o.state==="success"?(o.last?"Last passed":"Passed"):o.state==="error"?(o.last?"Last failed":"Failed"):o.state==="working"?"Checking…":"Not run");if(o.at)rows[i].status.title="Last check: "+new Date(o.at).toLocaleString();else rows[i].status.removeAttribute("title");});
    const routeState=setup.dataset.state;setBadge(3,route?"success":routeState==="error"?"error":routeState==="running"?"working":"pending",route?"Route checked":routeState==="error"?"Review":routeState==="running"?"Checking…":"Pending");
@@ -131,7 +145,7 @@ function init(){
  agent.addEventListener("change",()=>{if(agent.value)write("agent",agent.value);paint();});
  function restoreAgent(){if(agent.value)return;const last=read("agent");if(typeof last==="string"&&Array.from(agent.options).some(o=>o.value===last)){agent.value=last;agent.dispatchEvent(new Event("change"));}}
  new MutationObserver(()=>{restoreAgent();paint();}).observe(agent,{childList:true});
- restoreAgent();const savedStage=read("active");choose(Number.isInteger(savedStage)&&savedStage>=0&&savedStage<stages.length?savedStage:0);paint();
+ restoreAgent();const savedStage=read("active-v4");choose(Number.isInteger(savedStage)&&savedStage>=0&&savedStage<stages.length?savedStage:0);paint();
 }
 if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",init,{once:true});else init();
 })();
