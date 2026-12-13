@@ -55,12 +55,18 @@ def main():
     p.add_argument("--commit", required=True)
     p.add_argument("--check", action="store_true")
     p.add_argument("--stage-media-port", type=int, help="Verify transient locked listener and generate central standby plan")
+    p.add_argument("--deploy-standby", action="store_true", help="Apply site-specific media deployment with administrator sudo approval")
+    p.add_argument("--nginx-config", default="/etc/nginx/conf.d/frappe-bench.conf")
     mode=p.add_mutually_exclusive_group()
     mode.add_argument("--confirm-isolated-test", action="store_true")
     mode.add_argument("--confirm-client-preview", action="store_true")
     a = p.parse_args()
     if a.stage_media_port is not None and not 1024 <= a.stage_media_port <= 65535:
         p.error("Media port must be unprivileged")
+    if a.deploy_standby and (not a.confirm_client_preview or a.stage_media_port is not None):
+        p.error("Standby deployment requires client preview mode and automatic port selection")
+    if a.deploy_standby and os.geteuid() == 0:
+        p.error("Run as bench owner, not root")
     bench = Path(a.bench).resolve(strict=True)
     archive = Path(sys.argv[0]).absolute()
     apps, sites = bench / "apps", bench / "sites"
@@ -186,6 +192,11 @@ def main():
             for n, value in files.items():
                 if n.startswith(APP + "/") and sha((apps / n).read_bytes()) != sha(value):
                     raise RuntimeError("Installed source mismatch")
+            if a.deploy_standby:
+                log("Deploying standby media; administrator sudo approval required")
+                subprocess.run([str(venv / "bin/python"), str(apps / APP / "release/deploy_media.py"),
+                                "--bench", str(bench), "--site", a.site, "--nginx-config", a.nginx_config,
+                                "--apply-standby"], cwd=bench, check=True, timeout=600)
             log("VERIFIED: installer and server GUI structural checks passed; authenticated browser and live call acceptance pending")
             if archive.is_symlink() or sha(archive.read_bytes()) != a.sha256.lower():
                 raise RuntimeError("Archive changed; cleanup refused")
