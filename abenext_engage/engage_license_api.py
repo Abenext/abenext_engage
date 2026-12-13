@@ -477,14 +477,16 @@ def settle_operation(operation_id,outcome,units_used=None):
             if row["settlement"] and (row["outcome"],row["units_used"])==(outcome,units_used):
                 return json.loads(row["settlement"])
             grant=json.loads(row["envelope"])["payload"]
-            if outcome=="used" and units_used>grant["units"]:raise ValueError("Usage exceeds reservation; reconcile with central server")
+            # Central caps the charge at the reserved units; report actual observed usage.
             db.execute("UPDATE operations SET state='settling',outcome=?,units_used=?,settlement=NULL WHERE operation_id=?",(outcome,units_used,operation_id))
         body={k:v for k,v in _v2_identity(data).items() if k!="app_version"}
         body.update(grant_id=grant["grant_id"],operation_id=operation_id,outcome=outcome)
         if units_used is not None:body["units_used"]=units_used
         reply=v2_request("settle",body,data)
         expected={"used":"settled","unused":"released","unknown":"held_for_reconciliation"}[outcome]
-        if reply.get("ok") is not True or reply.get("grant_id")!=grant["grant_id"] or reply.get("reservation")!=expected:
+        expected_charge=min(units_used,grant["units"]) if outcome=="used" else 0
+        if (reply.get("ok") is not True or reply.get("grant_id")!=grant["grant_id"] or reply.get("reservation")!=expected
+                or type(reply.get("units_charged")) is not int or reply["units_charged"]!=expected_charge):
             raise PermissionError("Settlement unconfirmed; retry settlement only")
         with _operation_db() as db:
             db.execute("UPDATE operations SET state=?,settlement=? WHERE operation_id=?",(expected,json.dumps(reply),operation_id))
@@ -494,7 +496,7 @@ def settle_operation(operation_id,outcome,units_used=None):
 def licensed_provider_call(feature, identity, scope, payload, invoke, *, action="ai_draft", meter="ai.units", units=None, confirmed=None):
     """Internal adapter boundary. Hash operation identity and payload locally.
     Reserve a conservative usage allowance before dispatch, then settle only
-    verified token usage. Missing or excess usage remains held for reconciliation.
+    verified token usage. Missing usage remains held for reconciliation; Central caps confirmed charges.
     Never repeat a claimed operation, even when its response or settlement is lost.
     """
     from abenext_engage.engage_license_client import canonical, scope_digest
@@ -518,7 +520,7 @@ def licensed_provider_call(feature, identity, scope, payload, invoke, *, action=
     # Settlement failure does not authorize retrying the external operation.
     try:
         actual=ai_units_from_result(result if isinstance(result,dict) else json.loads(result.stdout)) if known and meter=="ai.units" else units if known else None
-        if actual is not None and actual<=units:settle_operation(operation_id,"used",actual)
+        if actual is not None:settle_operation(operation_id,"used",actual)
         else:settle_operation(operation_id,"unknown")
     except Exception:pass
     return result
