@@ -35,6 +35,7 @@ ERRORS={
     "incomplete":"Provider turn was incomplete.",
     "provider_response":"Provider response not confirmed.",
     "runtime":"Private runtime or adapter execution failed.",
+    "usage_authorization":"Operation authorization denied. Check Central Licensing feature entitlement, available AI units and operation reservation status.",
     "runtime_timeout":"Private audio runtime exceeded its request deadline.",
     "validation":"Microphone request or configuration validation failed."
 }
@@ -152,7 +153,11 @@ def send(agent,audio,confirmation=None,knowledge=None,history=None,context_confi
             return {"verified":True,"audio":data["audio"],"input_text":str(data.get("input_text",""))[:4000],"output_text":str(data.get("output_text",""))[:4000],"retry_after":cooldown_seconds()}
     except subprocess.TimeoutExpired:
         return failure("runtime_timeout")
-    except (subprocess.SubprocessError,OSError):
+    except PermissionError:
+        return failure("usage_authorization")
+    except subprocess.CalledProcessError:
+        return failure("runtime")
+    except OSError:
         return failure("runtime")
     except ValueError:
         return failure("validation")
