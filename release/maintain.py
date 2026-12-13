@@ -8,6 +8,7 @@ import os
 from pathlib import Path
 import re
 import subprocess
+from update_policy import journal, new_journal, validate_scope
 
 APP="abenext_engage"
 def main():
@@ -40,29 +41,47 @@ def main():
         fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
         if capture("git","rev-parse","HEAD",cwd=app)!=a.commit or capture("git","status","--porcelain",cwd=app):
             raise ValueError("Clean exact committed checkout required")
-        installed=json.loads(capture("bench","--site",a.site,"execute","frappe.get_installed_apps").splitlines()[-1])
-        if APP not in installed:
-            raise ValueError("Existing installation required; use verified ZIP for fresh preview")
+        installed_by_site={}
+        for entry in sorted((bench/"sites").iterdir()):
+            if not (entry/"site_config.json").is_file():
+                continue
+            if entry.is_symlink() or (entry/"site_config.json").is_symlink():
+                raise ValueError("Cannot safely inspect shared site")
+            installed_by_site[entry.name]=json.loads(capture("bench","--site",entry.name,"execute","frappe.get_installed_apps").splitlines()[-1])
+            if not isinstance(installed_by_site[entry.name],list):
+                raise ValueError("Cannot determine site application inventory")
+        validate_scope(a.site,installed_by_site)
         framework=capture(python,"-c","import frappe; print(frappe.__version__)").splitlines()[-1]
         if framework.split(".")[0] not in ("15","16"):
             raise ValueError("Frappe v15/v16 required")
-        cmd("bench","--site",a.site,"backup","--with-files")
-        cmd(python,"-m","pip","install","--no-deps","-e",app)
-        for method in ("ensure_ready","ensure_runtime","prepare_media"):
-            cmd("bench","--site",a.site,"execute","abenext_engage.install_setup."+method,"--kwargs",'{"confirmation":"AUTHORIZED_ENGAGE_INSTALL_MAINTENANCE"}')
-        if a.enable_client_preview:
-            cmd("bench","--site",a.site,"execute","abenext_engage.install_setup.enable_client_preview","--kwargs",'{"confirmation":"AUTHORIZED_ENGAGE_CLIENT_PREVIEW"}')
-        cmd("bench","build","--app",APP)
-        cmd("bench","--site",a.site,"clear-cache")
-        report=json.loads(capture("bench","--site",a.site,"execute","abenext_engage.gui_check.server_check").splitlines()[-1])
-        if report.get("passed") is not True:
-            raise RuntimeError("GUI structural checks failed; retain backup and inspect before restart: "+json.dumps(report,sort_keys=True))
-        if a.deploy_standby:
-            cmd(python,app/"release/deploy_media.py","--bench",bench,"--site",a.site,"--nginx-config",a.nginx_config,"--apply-standby")
-        if a.restart_bench:
-            cmd("bench","restart")
-        else:
-            print("Shared bench restart not performed. Administrator must coordinate worker reload before acceptance.",flush=True)
-        print("PASS: maintenance and structural checks; runtime acceptance still required. Open Voice Studio and Run GUI Checks. No live call tested.")
+        recovery=new_journal(site/"private")
+        journal(recovery,"begin",site=a.site,commit=a.commit)
+        print("Recovery journal:",recovery,flush=True)
+        try:
+            cmd("bench","--site",a.site,"backup","--with-files")
+            journal(recovery,"backup_completed")
+            cmd(python,"-m","pip","install","--no-deps","-e",app)
+            for method in ("ensure_ready","ensure_runtime","prepare_media"):
+                cmd("bench","--site",a.site,"execute","abenext_engage.install_setup."+method,"--kwargs",'{"confirmation":"AUTHORIZED_ENGAGE_INSTALL_MAINTENANCE"}')
+            if a.enable_client_preview:
+                cmd("bench","--site",a.site,"execute","abenext_engage.install_setup.enable_client_preview","--kwargs",'{"confirmation":"AUTHORIZED_ENGAGE_CLIENT_PREVIEW"}')
+            cmd("bench","build","--app",APP)
+            cmd("bench","--site",a.site,"clear-cache")
+            report=json.loads(capture("bench","--site",a.site,"execute","abenext_engage.gui_check.server_check").splitlines()[-1])
+            if report.get("passed") is not True:
+                raise RuntimeError("GUI structural checks failed; retain backup and inspect before restart: "+json.dumps(report,sort_keys=True))
+            journal(recovery,"structural_checks_passed")
+            if a.deploy_standby:
+                cmd(python,app/"release/deploy_media.py","--bench",bench,"--site",a.site,"--nginx-config",a.nginx_config,"--apply-standby")
+            if a.restart_bench:
+                cmd("bench","restart")
+            else:
+                print("Shared bench restart not performed. Administrator must coordinate worker reload before acceptance.",flush=True)
+            print("PASS: maintenance and structural checks; runtime acceptance still required. Open Voice Studio and Run GUI Checks. No live call tested.")
+            journal(recovery,"maintenance_completed",restart_requested=a.restart_bench,live_acceptance=False)
+        except BaseException as exc:
+            journal(recovery,"failed",error_type=type(exc).__name__)
+            print("Maintenance incomplete; retain backup and journal. Do not restore the database automatically.",flush=True)
+            raise
 if __name__=="__main__":
     main()
