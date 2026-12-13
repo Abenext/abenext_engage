@@ -81,6 +81,8 @@ def deploy(bench, site, *, apply=False, nginx_config="/etc/nginx/conf.d/frappe-b
     if os.geteuid() == 0:
         raise PermissionError("Run as the bench owner; sudo is explicit")
     bench = Path(bench).resolve(strict=True)
+    from abenext_engage.live_runtime_policy import site_name
+    site_name(site)
     if site == "abenext.com" or site != site.lower():
         raise ValueError("Exact client hostname required")
     root = bench / "sites" / site
@@ -97,6 +99,8 @@ def deploy(bench, site, *, apply=False, nginx_config="/etc/nginx/conf.d/frappe-b
     with os.fdopen(os.open(bench / "sites/.abenext-engage-deploy.lock",
                           os.O_CREAT | os.O_RDWR | os.O_NOFOLLOW, 0o600), "a") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        if apply:
+            subprocess.run(["sudo", "-v"], check=True, timeout=120)
         sudo("true")
         nginx = Path(sudo("readlink", "-f", "--", nginx_config).strip())
         sudo("test", "-f", nginx)
@@ -145,8 +149,8 @@ def deploy(bench, site, *, apply=False, nginx_config="/etc/nginx/conf.d/frappe-b
             if read_root(nginx) != original:
                 raise RuntimeError("Nginx configuration changed concurrently")
             if candidate != original:
-                replace_config(nginx, candidate)
                 changed = True
+                replace_config(nginx, candidate)
                 sudo("nginx", "-t")
                 sudo("systemctl", "reload", "nginx")
             health(site, port, __version__, public=True)
@@ -156,9 +160,11 @@ def deploy(bench, site, *, apply=False, nginx_config="/etc/nginx/conf.d/frappe-b
             errors = []
             if changed:
                 try:
-                    if read_root(nginx) != candidate:
+                    current = read_root(nginx)
+                    if current not in (original, candidate):
                         raise RuntimeError("Concurrent nginx change; manual recovery required")
-                    replace_config(nginx, original)
+                    if current == candidate:
+                        replace_config(nginx, original)
                     sudo("nginx", "-t")
                     sudo("systemctl", "reload", "nginx")
                 except Exception as exc:
