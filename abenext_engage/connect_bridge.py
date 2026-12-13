@@ -2,11 +2,35 @@
 import frappe
 
 
-@frappe.whitelist(methods=["GET"])
-def channels(company_scope):
+def _available():
     if frappe.session.user != "Administrator":
         frappe.throw("Administrator required", frappe.PermissionError)
-    if "abenext_connect" not in frappe.get_installed_apps():
+    return "abenext_connect" in frappe.get_installed_apps()
+
+
+@frappe.whitelist(methods=["GET"])
+def customers():
+    if not _available():
+        return []
+    from abenext_connect.customer_api import customers as source
+    return [{"name": r["name"], "label": r["customer_name"]} for r in source() if r.get("enabled") == 1]
+
+
+@frappe.whitelist(methods=["GET"])
+def companies(customer):
+    if not _available():
+        return []
+    if not isinstance(customer, str) or not customer or len(customer) > 140:
+        frappe.throw("Explicit Connect customer required", frappe.ValidationError)
+    if customer not in {r["name"] for r in customers()}:
+        frappe.throw("Active Connect customer required", frappe.PermissionError)
+    from abenext_connect.customer_api import companies as source
+    return [{"name": r["name"], "label": r["company_name"]} for r in source(customer) if r.get("enabled") == 1]
+
+
+@frappe.whitelist(methods=["GET"])
+def channels(company_scope):
+    if not _available():
         return {"available": False, "channels": [], "dispatch_enabled": False}
     if not isinstance(company_scope, str) or not company_scope.strip() or len(company_scope) > 140:
         frappe.throw("Explicit Connect company scope required", frappe.ValidationError)
