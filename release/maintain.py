@@ -1,5 +1,6 @@
 """Operator maintenance for an existing committed Engage Git checkout.
-No git pull, no arbitrary code download, no schema migration or call activation.
+Optional exact locally fetched fast-forward update. No arbitrary download,
+schema migration or call activation.
 """
 import argparse
 import fcntl
@@ -17,6 +18,7 @@ def main():
     p.add_argument("--site",required=True)
     p.add_argument("--commit",required=True)
     p.add_argument("--confirm-maintenance",action="store_true")
+    p.add_argument("--update-from",help="Exact current commit; target --commit must already be fetched and be a descendant")
     p.add_argument("--enable-client-preview",action="store_true")
     p.add_argument("--deploy-standby",action="store_true",help="Apply approved media and HTTPS standby deployment")
     p.add_argument("--nginx-config",default="/etc/nginx/conf.d/frappe-bench.conf")
@@ -39,8 +41,19 @@ def main():
         subprocess.run([str(x) for x in args],cwd=bench,check=True,timeout=1800)
     with os.fdopen(os.open(bench/"sites/.abenext-engage-install.lock",os.O_CREAT|os.O_RDWR|os.O_NOFOLLOW,0o600),"a") as lock:
         fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
-        if capture("git","rev-parse","HEAD",cwd=app)!=a.commit or capture("git","status","--porcelain",cwd=app):
-            raise ValueError("Clean exact committed checkout required")
+        current=capture("git","rev-parse","HEAD",cwd=app)
+        if capture("git","status","--porcelain",cwd=app):
+            raise ValueError("Clean checkout required")
+        if a.update_from:
+            from update_policy import revision
+            revision(a.update_from)
+            if current!=a.update_from:
+                raise ValueError("Current revision differs from approved source")
+            if capture("git","rev-parse","--verify",a.commit+"^{commit}",cwd=app)!=a.commit:
+                raise ValueError("Target commit must already be fetched")
+            subprocess.run(["git","merge-base","--is-ancestor",current,a.commit],cwd=app,check=True,timeout=60)
+        elif current!=a.commit:
+            raise ValueError("Exact committed checkout required")
         installed_by_site={}
         for entry in sorted((bench/"sites").iterdir()):
             if not (entry/"site_config.json").is_file():
@@ -55,11 +68,17 @@ def main():
         if framework.split(".")[0] not in ("15","16"):
             raise ValueError("Frappe v15/v16 required")
         recovery=new_journal(site/"private")
-        journal(recovery,"begin",site=a.site,commit=a.commit)
+        journal(recovery,"begin",site=a.site,commit=a.commit,previous_commit=current)
         print("Recovery journal:",recovery,flush=True)
         try:
             cmd("bench","--site",a.site,"backup","--with-files")
             journal(recovery,"backup_completed")
+            if a.update_from and current!=a.commit:
+                journal(recovery,"checkout_update_started")
+                subprocess.run(["git","merge","--ff-only",a.commit],cwd=app,check=True,timeout=120)
+                if capture("git","rev-parse","HEAD",cwd=app)!=a.commit:
+                    raise RuntimeError("Updated checkout mismatch")
+                journal(recovery,"checkout_updated")
             cmd(python,"-m","pip","install","--no-deps","-e",app)
             for method in ("ensure_ready","ensure_runtime","prepare_media"):
                 cmd("bench","--site",a.site,"execute","abenext_engage.install_setup."+method,"--kwargs",'{"confirmation":"AUTHORIZED_ENGAGE_INSTALL_MAINTENANCE"}')
