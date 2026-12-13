@@ -446,6 +446,7 @@ def claim_operation(feature,action,operation_id,scope,payload,*,meter=None,units
     with _v2_lock():
         require_writable()
         data=_v2_load()
+        if feature not in data["entitlement"]["payload"]["features"]:raise PermissionError("Feature no longer entitled")
         with _operation_db() as db:
             row=db.execute("SELECT * FROM operations WHERE operation_id=?",(operation_id,)).fetchone()
             if not row or row["state"]!="reserved" or json.loads(row["binding"])!=binding or not row["envelope"]:
@@ -623,3 +624,10 @@ def licensed_live_summary(request,route_digest):
     result=licensed_provider_call("engage.call_review",["live-summary",request],route_digest,
         {"payload":payload,"commitment":commitment},invoke,confirmed=lambda r:r.get("verified") is True)
     return {"verified":result.get("verified") is True,"answer":result.get("answer")}
+
+
+def licensed_verification(scope,payload,invoke,confirmed):
+    """One explicit metadata read; unmetered but still requires an approved grant."""
+    import uuid
+    return licensed_provider_call("engage.provider_verification",str(uuid.uuid4()),scope,payload,invoke,
+        action="sync",meter=None,units=0,confirmed=confirmed)

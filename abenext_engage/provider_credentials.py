@@ -142,6 +142,7 @@ def test(name,confirmation):
         except Exception:
             return {"state":"Unverified","reason":"Credentials unavailable or invalid"}
         try:
-            return account_read(sid,token)
+            from abenext_engage.engage_license_api import licensed_verification
+            return licensed_verification("isolated-twilio-account",{"connection":name,"account":sid},lambda:account_read(sid,token),lambda r:r.get("state")=="Account access verified")
         except Exception:
             return {"state":"Unverified","reason":"Account read failed"}

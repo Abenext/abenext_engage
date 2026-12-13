@@ -74,7 +74,8 @@ def verify(confirmation=None):
             return {"verified":False,"state":"Unverified","reason":"Save a Gemini model selection first"}
         with attempt_lock(private_dir()):
             from abenext_engage.ai_verification import record
-            result=model_read(load(),settings["realtime_model"])
+            from abenext_engage.engage_license_api import licensed_verification
+            result=licensed_verification("gemini-model",{"model":settings["realtime_model"]},lambda:model_read(load(),settings["realtime_model"]),lambda r:r.get("verified") is True)
             return record(path(),settings,result)
     except Exception:
         return {"verified":False,"state":"Unverified","reason":"Protected key or model access unavailable"}

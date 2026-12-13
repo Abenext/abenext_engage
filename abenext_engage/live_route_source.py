@@ -165,6 +165,8 @@ def authorized():
     for direction in ("incoming","outgoing"):
         if route["settings"][direction] and "engage.calls_"+direction not in features:
             raise PermissionError("Call direction not entitled")
+    if route["settings"]["automatic_summary"] and "engage.call_review" not in features:
+        raise PermissionError("Automatic review not entitled")
     expiry=min(time.time()+60,data["entitlement"]["payload"]["offline_valid_until"])
     if expiry<=time.time() or snapshot()!=(site,route,acceptance) or stopped(private_dir()):
         raise PermissionError("Route or entitlement changed")

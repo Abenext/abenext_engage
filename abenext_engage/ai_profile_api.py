@@ -85,7 +85,8 @@ def verify(provider,confirmation=None):
             return {"verified":False,"state":"Unverified","reason":"Save selected provider first"}
         with attempt_lock(private_dir()):
             from abenext_engage.ai_verification import record
-            result=read_account(provider,load(provider)["key"])
+            from abenext_engage.engage_license_api import licensed_verification
+            result=licensed_verification("ai-profile",{"provider":provider},lambda:read_account(provider,load(provider)["key"]),lambda r:r.get("verified") is True)
             return record(path(provider),{"provider":provider},result)
     except Exception:
         return {"verified":False,"state":"Unverified","reason":"Protected profile or account access unavailable"}

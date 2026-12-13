@@ -76,9 +76,10 @@ def test(settings,confirmation):
         try:
             key=validate_key(decrypt(read_cipher(key_path())))
             # Key travels only in stdin, never arguments, env, logs or HTTP request.
-            result=subprocess.run([str(python),str(script)],
+            from abenext_engage.engage_license_api import licensed_verification,confirmed_ai_process
+            result=licensed_verification("openai-session",settings,lambda:subprocess.run([str(python),str(script)],
                 input=json.dumps({"key":key,"settings":settings}),text=True,
-                stdout=subprocess.PIPE,stderr=subprocess.DEVNULL,timeout=35,check=True)
+                stdout=subprocess.PIPE,stderr=subprocess.DEVNULL,timeout=35,check=True),confirmed_ai_process)
             verified=json.loads(result.stdout).get("verified") is True
         except Exception:
             verified=False
