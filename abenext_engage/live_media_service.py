@@ -182,7 +182,7 @@ def live_setup(route):
         config["setup"].pop("outputAudioTranscription",None)
     return config
 
-def create_app(ledger,load_authorized_route,validator_factory,connect_ai,summary_provider=None,*,stop_check=None,call_stop_check=None,claim_call=None):
+def create_app(ledger,load_authorized_route,validator_factory,connect_ai,summary_provider=None,*,stop_check=None,call_stop_check=None,claim_call=None,licensed_summary=False):
     """Persistent ASGI app with injectable dependencies; no implicit live enablement.
 
     load_authorized_route must check live entitlement, operator stop switch,
@@ -233,7 +233,7 @@ def create_app(ledger,load_authorized_route,validator_factory,connect_ai,summary
                     if ledger.path.exists():
                         await asyncio.to_thread(ledger.purge_expired)
                     if summary_provider is not None and not stop_check():
-                        await summary_tick(ledger,load_authorized_route,summary_provider)
+                        await summary_tick(ledger,load_authorized_route,summary_provider,licensed=licensed_summary)
                 except Exception:
                     pass
                 await asyncio.sleep(15)

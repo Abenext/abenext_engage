@@ -56,19 +56,28 @@ class Production:
     def validator(self,route):
         from twilio.request_validator import RequestValidator
         return RequestValidator(route["auth_token"])
-    async def summary(self,route,transcript):
-        from gemini_review import run
-        config={"model":route["summary_model"],"key":route["ai_key"]}
-        payload={"model":route["summary_model"],"language":route["language"],"transcript":transcript}
-        result=await asyncio.to_thread(run,config,payload,live=True,**({"commitment":True} if route.get("commitment_drafts") is True else {}))
-        if not result.get("verified"):raise ValueError("Summary not confirmed")
-        return result["answer"]
+    async def summary(self,route,transcript,*,request):
+        # The bench broker reads the exact reserved transcript from local encrypted
+        # storage and obtains the central grant before provider access.
+        bench=self.private.parents[2]
+        script=Path(__file__).resolve().with_name("live_route_broker.py")
+        proc=await asyncio.create_subprocess_exec(str(bench/"env/bin/python"),str(script),"--sites",str(bench/"sites"),"--site",self.site,"--summarize",stdin=asyncio.subprocess.PIPE,stdout=asyncio.subprocess.PIPE,stderr=asyncio.subprocess.DEVNULL)
+        try:
+            raw,_=await asyncio.wait_for(proc.communicate(json.dumps({"request":request,"route_digest":route["digest"]}).encode()),45)
+            if proc.returncode!=0 or len(raw)>32768:raise PermissionError("Licensed summary not confirmed")
+            result=json.loads(raw)
+            if result.get("verified") is not True:raise ValueError("Summary not confirmed")
+            return result["answer"]
+        finally:
+            if proc.returncode is None:
+                proc.kill()
+                await proc.wait()
     def app(self):
         from starlette.responses import JSONResponse
         from starlette.routing import Route
         from abenext_engage.live_runtime_policy import HEALTH_PATH,production_health
         app=create_app(self.ledger,self.current,self.validator,lambda r:connection(r["ai_key"]),self.summary,
-                       stop_check=lambda: not self.serving or self.disabled(),call_stop_check=self.ledger.end_requested,claim_call=self.claim_call)
+                       stop_check=lambda: not self.serving or self.disabled(),call_stop_check=self.ledger.end_requested,claim_call=self.claim_call,licensed_summary=True)
         async def health(request):
             return JSONResponse(production_health(self.site,__version__,self.serving and not self.disabled()),headers={"Cache-Control":"no-store"})
         app.router.routes=[Route(HEALTH_PATH,health)]+[r for r in app.routes if r.path!=HEALTH_PATH]

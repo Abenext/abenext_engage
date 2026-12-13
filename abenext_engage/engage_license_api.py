@@ -494,7 +494,7 @@ def licensed_provider_call(feature, identity, scope, payload, invoke, *, action=
     # A result validator must independently confirm provider acceptance.
     # Settlement failure does not authorize retrying the external operation.
     try:
-        actual=ai_units_from_result(json.loads(result.stdout)) if known and meter=="ai.units" else units if known else None
+        actual=ai_units_from_result(result if isinstance(result,dict) else json.loads(result.stdout)) if known and meter=="ai.units" else units if known else None
         if actual is not None and actual<=units:settle_operation(operation_id,"used",actual)
         else:settle_operation(operation_id,"unknown")
     except Exception:pass
@@ -549,3 +549,45 @@ def reconcile_live_usage():
             count+=1
         except Exception:continue
     return {"reconciled":count}
+
+
+def licensed_live_summary(request,route_digest):
+    """Internal broker entry only. Re-read the exact consented reserved artifact.
+    Never accept transcript, model, credentials or settlement claims from a browser.
+    """
+    import time
+    from abenext_engage.live_route_source import authorized
+    from abenext_engage.live_call_ledger import Ledger,REQUEST,DIGEST
+    from abenext_engage.live_artifact_crypto import unseal
+    from media.gemini_review import run
+    if not isinstance(request,str) or not REQUEST.fullmatch(request) or not isinstance(route_digest,str) or not DIGEST.fullmatch(route_digest):
+        raise ValueError("Exact reserved call required")
+    route=authorized()["route"]
+    if route["digest"]!=route_digest or route["settings"]["automatic_summary"] is not True:
+        raise PermissionError("Current approved summary route required")
+    ledger=Ledger(private_dir())
+    with ledger.transaction() as db:
+        row=db.execute("""SELECT b.transcript,b.expires FROM attempts a JOIN live_artifacts b
+            ON a.request=b.request WHERE a.request=? AND a.digest=? AND a.state='terminal'
+            AND a.terminal='completed' AND b.summary_state='reserved' AND b.expires>?""",
+            (request,route_digest,time.time())).fetchone()
+    if not row:raise PermissionError("Reserved consented summary unavailable")
+    entries=json.loads(unseal(ledger.private,request,"transcript",row["transcript"]))
+    if not isinstance(entries,list) or not 1<=len(entries)<=100:raise ValueError("Transcript unavailable")
+    lines=[]
+    for entry in entries:
+        if entry.get("role") not in ("tester","agent") or not isinstance(entry.get("text"),str) or len(entry["text"])>2000:
+            raise ValueError("Invalid transcript")
+        lines.append(entry["role"]+": "+entry["text"])
+    transcript="\n".join(lines)
+    if not any(x.startswith("tester: ") for x in lines) or len(transcript)>10000 or time.time()>=row["expires"]:
+        raise PermissionError("Transcript unavailable or expired")
+    payload={"model":route["summary_model"],"language":route["language"],"transcript":transcript}
+    commitment=route.get("commitment_drafts") is True
+    def invoke():
+        if time.time()>=row["expires"] or authorized()["route"]!=route:
+            raise PermissionError("Approved summary route or retention changed")
+        return run({"model":route["summary_model"],"key":route["ai_key"]},payload,live=True,commitment=commitment)
+    result=licensed_provider_call("engage.call_review",["live-summary",request],route_digest,
+        {"payload":payload,"commitment":commitment},invoke,confirmed=lambda r:r.get("verified") is True)
+    return {"verified":result.get("verified") is True,"answer":result.get("answer")}

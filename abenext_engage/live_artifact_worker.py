@@ -26,7 +26,7 @@ def finalize_media(ledger,request,options,bridge,relay_ok):
         bridge.transcript if options["transcript"] else None,wav(tracks.get("tester")),wav(tracks.get("agent_sent")),
         options["automatic_summary"] and relay_ok,metrics)
 
-async def summary_tick(ledger,load_route,provider):
+async def summary_tick(ledger,load_route,provider,*,licensed=False):
     route=await asyncio.wait_for(load_route(),5)
     if route.get("authorized") is not True or route["settings"]["automatic_summary"] is not True:
         return False
@@ -46,7 +46,7 @@ async def summary_tick(ledger,load_route,provider):
         if time.time()>=expiry: raise ValueError("Transcript expired")
         current=await asyncio.wait_for(load_route(),5)
         if current.get("authorized") is not True or current["digest"]!=route["digest"]: raise ValueError("Route changed")
-        answer=await asyncio.wait_for(provider(current,"\n".join(lines)),25)
+        answer=await asyncio.wait_for(provider(current,"\n".join(lines),request=request) if licensed else provider(current,"\n".join(lines)),50 if licensed else 25)
         if route.get("commitment_drafts") is True:
             from abenext_engage.live_commitment_policy import encode_review
             if current.get("commitment_drafts") is not True:raise ValueError("Commitment consent scope changed")
