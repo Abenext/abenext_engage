@@ -61,7 +61,7 @@ class DashboardTests(unittest.TestCase):
     def test_shared_three_dot_record_actions(self):
         pages=("engage_providers","engage_agents","engage_history","engage_contacts",
                "engage_reviews","engage_commitments","engage_followups","engage_automation",
-               "engage_queue","engage_execution","engage_knowledge","engage_conversations")
+               "engage_queue","engage_execution","engage_knowledge","engage_channels")
         for page in pages:
             html=self.render(page)
             self.assertIn("engage_lists.js?v=0.1.122&amp;ui=16",html)
@@ -358,7 +358,7 @@ class DashboardTests(unittest.TestCase):
             self.assertEqual(html.count('aria-current="page"'),1)
 
     def test_e4_pages(self):
-        for page,kind in (("knowledge","knowledge"),("chat","chat"),("conversations","history")):
+        for page,kind in (("knowledge","knowledge"),("chat","chat")):
             html=self.render("engage_"+page)
             self.assertIn('data-e4-page="'+kind+'"',html)
             self.assertIn("e4_workspace.js?v=0.1.152",html)
@@ -415,7 +415,7 @@ class DashboardTests(unittest.TestCase):
 
     def test_phase8_controls(self):
         self.assertIn('id="e4-import" type="file"',self.render('engage_knowledge'))
-        html=self.render('engage_chat')
+        html=self.render('engage_channels')
         self.assertIn('id="channel-form" autocomplete="off" hidden',html)
         self.assertIn('id="channel-ai-exchange" type="button" class="studio-reset" disabled',html)
         self.assertIn('id="channel-add" disabled>+ Add Channel',html)
@@ -511,15 +511,23 @@ class DashboardTests(unittest.TestCase):
         self.assertIn('id="e2-call_log"',self.render("engage_reviews"))
 
     def test_messaging_channels_existing_chat(self):
-        html=self.render("engage_chat")
+        html=self.render("engage_channels")
         for field in ("chat-channels","channel-type","channel-agent","channel-source","channel-save","channel-test"):
             self.assertIn('id="'+field+'"',html)
         self.assertIn('id="channel-token" type="password"',html)
         self.assertIn('chat_channels.js?v=0.1.154',html)
         self.assertNotIn('id="chat-channels"',self.render("engage_studio"))
 
-    def test_channel_exchange_controls(self):
+    def test_forms_open_from_a_button_only(self):
         html=self.render("engage_chat")
+        self.assertIn('id="e4-chat-new" disabled>+ New Chat',html)
+        self.assertGreater(html.index('id="e4-chat-form"'),html.index('<dialog class="provider-dialog" id="e4-chat-dialog"'))
+        self.assertNotIn('id="chat-channels"',html)
+        channels=self.render("engage_channels")
+        self.assertGreater(channels.index('id="channel-form"'),channels.index('<dialog id="channel-dialog"'))
+
+    def test_channel_exchange_controls(self):
+        html=self.render("engage_channels")
         for field in ("channel-peer","channel-event","channel-new-event","channel-save-exchange","channel-ai-exchange"):
             self.assertIn('id="'+field+'"',html)
 
@@ -530,10 +538,10 @@ class DashboardTests(unittest.TestCase):
         self.assertNotIn('id="review-ai-panel"',self.render("engage_chat"))
 
     def test_channel_verify_button(self):
-        self.assertIn('id="channel-verify-connection"',self.render("engage_chat"))
+        self.assertIn('id="channel-verify-connection"',self.render("engage_channels"))
 
     def test_channel_isolated_send_control(self):
-        html=self.render("engage_chat")
+        html=self.render("engage_channels")
         self.assertIn('id="channel-test-send" type="button" class="studio-reset" hidden disabled',html)
 
     def test_voice_context_consent_separate_rows(self):

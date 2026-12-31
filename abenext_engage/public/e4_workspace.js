@@ -91,38 +91,40 @@
     });
     refresh("list_knowledge").then(render).catch(()=>{loaded=false;render();});return;
   }
-  if(root.dataset.e4Page==="chat"){
-    const form=id("e4-chat-form"),button=id("e4-ask");
-    button.disabled=true;
-    fetch("/api/method/abenext_engage.e6_api.get_settings",{credentials:"same-origin",cache:"no-store",headers:{"Accept":"application/json"}}).then(async response=>{if(response.ok){const data=await response.json(),language=data.message?.default_language;if(Array.from(id("e4-chat-language").options).some(o=>o.value===language))id("e4-chat-language").value=language;}}).catch(()=>{}).finally(()=>{button.disabled=!csrf;status.textContent=csrf?"Ready.":"Session token unavailable. Reload the page.";});
-    form.addEventListener("submit",async e=>{
-      e.preventDefault();if(busy||!csrf||!form.reportValidity())return;
-      busy=true;button.disabled=true;button.setAttribute("aria-busy","true");
-      const payload={session_label:id("e4-session").value,language:id("e4-chat-language").value,question:id("e4-chat-question").value};
-      id("e4-question-view").textContent=payload.question;id("e4-answer-view").textContent="Looking up reviewed knowledge…";id("e4-match-view").textContent="";id("e4-source-view").textContent="";status.textContent="Looking up…";
-      try{
-        const result=await api("ask",payload);
-        if(!result?.name||typeof result.answer!=="string")throw Error("Unconfirmed");
-        id("e4-answer-view").textContent=result.answer;id("e4-match-view").textContent=result.match_status;id("e4-source-view").textContent=sourceLabel(result);
-        status.textContent="Exchange saved. No AI service or external channel used.";
-        busy=false;button.disabled=false;button.removeAttribute("aria-busy");
-      }catch(_){
-        id("e4-answer-view").textContent="Response not confirmed.";status.textContent="Check Conversation History and reload before retrying.";
-      }
-    });return;
-  }
   const dialog=id("e4-dialog");
   function renderHistory(){
     const query=id("e4-search").value.trim().toLowerCase();
     const matches=rows.filter(r=>[r.session_label,r.question,r.source_title,r.match_status].some(v=>String(v||"").toLowerCase().includes(query)));
     id("e4-rows").replaceChildren();
     matches.forEach(r=>appendRow([r.session_label,r.question,r.match_status,r.source_title,r.creation],"View",()=>{
-      id("e4-history-meta").textContent=r.session_label+" · "+r.language+" · "+(r.mode==="AI test"?"AI preview":r.mode)+" · "+r.match_status+" · "+r.creation;
+      id("e4-history-meta").textContent=r.session_label+" · "+r.language+" · "+(r.mode==="AI test"?"AI":r.mode)+" · "+r.match_status+" · "+r.creation;
       id("e4-question-view").textContent=r.question;id("e4-answer-view").textContent=r.answer;id("e4-source-view").textContent=sourceLabel(r);dialog.showModal();
     }));
-    if(!matches.length)empty(6,loaded?"No matching exchanges.":"History unavailable.");
-    status.textContent=loaded?matches.length+" of "+rows.length+" exchanges"+(truncated?" (latest 100 only)":""):"Conversation history unavailable.";
+    if(!matches.length)empty(6,loaded?"No chats yet.":"Chats unavailable.");
+    status.textContent=loaded?matches.length+" of "+rows.length+" chats"+(truncated?" (latest 100 only)":""):"Chats unavailable. Reload the page.";
   }
   id("e4-search").addEventListener("input",renderHistory);
   refresh("list_conversations").then(renderHistory).catch(()=>{loaded=false;renderHistory();});
+  const chat=id("e4-chat-dialog"),form=id("e4-chat-form"),ask=id("e4-ask"),add=id("e4-chat-new"),note=id("e4-chat-status");
+  let language="";
+  fetch("/api/method/abenext_engage.e6_api.get_settings",{credentials:"same-origin",cache:"no-store",headers:{"Accept":"application/json"}}).then(async response=>{if(response.ok)language=(await response.json()).message?.default_language||"";}).catch(()=>{}).finally(()=>{add.disabled=!csrf;});
+  add.addEventListener("click",()=>{
+    form.reset();if(Array.from(id("e4-chat-language").options).some(o=>o.value===language))id("e4-chat-language").value=language;
+    id("e4-chat-result").hidden=true;note.textContent="";ask.disabled=!csrf;chat.showModal();
+  });
+  for(const key of ["e4-chat-close","e4-chat-cancel"])id(key).addEventListener("click",()=>{if(!busy)chat.close();});
+  chat.addEventListener("cancel",e=>{if(busy)e.preventDefault();});
+  form.addEventListener("submit",async e=>{
+    e.preventDefault();if(busy||!csrf||!form.reportValidity())return;
+    busy=true;ask.disabled=true;ask.setAttribute("aria-busy","true");note.textContent="Looking up…";
+    const payload={session_label:id("e4-session").value,language:id("e4-chat-language").value,question:id("e4-chat-question").value};
+    try{
+      const result=await api("ask",payload);
+      if(!result?.name||typeof result.answer!=="string")throw Error("Unconfirmed");
+      id("e4-chat-asked").textContent=payload.question;id("e4-chat-answer").textContent=result.answer;id("e4-chat-source").textContent=sourceLabel(result);
+      id("e4-chat-result").hidden=false;id("e4-chat-question").value="";note.textContent="Saved. Ask another question or close.";ask.disabled=false;
+      try{await refresh("list_conversations");}catch(_){loaded=false;}renderHistory();
+    }catch(_){note.textContent="Answer not confirmed. Close this and check the list before asking again.";}
+    finally{ask.removeAttribute("aria-busy");busy=false;}
+  });
 })();

@@ -17,13 +17,15 @@ function attachProgress(root,steps,openOnly){
    const b=make("button","engage-horizontal-step"),circle=make("span","engage-horizontal-circle"),name=make("span","engage-horizontal-name");
    b.type="button";name.textContent=step.querySelector("summary .engage-process-copy strong")?.textContent.trim()||"Setup";
    b.append(circle,name);b.addEventListener("click",()=>{if(!step.hidden){openOnly(step);refresh();}});
+   // The bar lists every step; only the chosen one is shown below it.
+   step.querySelector(":scope > summary").addEventListener("click",e=>e.preventDefault());
    nav.append(b);return {step,b,circle};
  });
  function refresh(){
    const shown=entries.filter(x=>!x.step.hidden);
    nav.hidden=shown.length<2;
    let active=shown.find(x=>x.step.open);
-   if(!active&&shown.length){active=shown.find(x=>x.step.dataset.state!=="done")||shown[0];}
+   if(!active&&shown.length){active=shown.find(x=>x.step.dataset.state!=="done")||shown[0];active.step.open=true;}
    entries.forEach(({step,b,circle})=>{
      const visible=!step.hidden,i=shown.findIndex(x=>x.step===step),current=active?.step===step;
      b.hidden=!visible;

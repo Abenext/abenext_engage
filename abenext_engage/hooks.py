@@ -14,3 +14,6 @@ before_install = "abenext_engage.install_setup.before_install"
 # Commercial entitlement enforcement, confined to Engage documents and RPCs.
 before_request = ["abenext_engage.engage_license_api.guard_request"]
 doc_events = {"*": {event: "abenext_engage.engage_license_api.guard_document" for event in ("validate","on_submit","on_cancel","on_trash","before_update_after_submit")}}
+
+# Conversation History is now the list on the Chat page.
+website_redirects = [{"source": "/engage_conversations", "target": "/engage_chat"}]

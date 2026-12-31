@@ -74,10 +74,7 @@ ROUTES = [
     "engage_chat",
     "data-e4-page=\"chat\""
   ],
-  [
-    "engage_conversations",
-    "data-e4-page=\"history\""
-  ],
+  ["engage_channels", "id=\"chat-channels\""],
   [
     "engage_reports",
     "data-e5-page=\"reports\""

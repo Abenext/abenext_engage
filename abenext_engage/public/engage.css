@@ -906,3 +906,11 @@ body.engage-workspace .engage-section-head .studio-help{margin:4px 0 0}
 body.engage-workspace .e4-chat-bubble:empty{display:none}
 #voice-studio #voice-step-agent :is(.studio-form,.studio-preview,.preview-chat){min-height:0}
 #voice-studio #voice-step-agent .studio-grid{align-items:start}
+#voice-studio #voice-workflow>.engage-process-step:not([open]){display:none}
+#voice-studio #voice-workflow>.engage-process-step>summary{cursor:default}
+#voice-studio #voice-workflow>.engage-process-step>summary .engage-process-arrow{display:none}
+#voice-studio .vs-step-nav{display:flex;gap:8px;margin-top:18px;padding-top:14px;border-top:1px solid var(--border)}
+#voice-studio .vs-step-nav .vs-next{margin-inline-start:auto}
+body.engage-workspace .engage-process[data-horizontal-progress="1"] .engage-process-step:not([open]){display:none}
+body.engage-workspace .engage-process[data-horizontal-progress="1"] .engage-process-step>summary{cursor:default}
+body.engage-workspace .engage-process[data-horizontal-progress="1"] .engage-process-step>summary .engage-process-arrow,body.engage-workspace .engage-process[data-horizontal-progress="1"] .engage-process-step::after{display:none!important}

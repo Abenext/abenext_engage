@@ -17,10 +17,21 @@ function init(){
    step.querySelector(".engage-process-marker").textContent=String(i+1);
    const b=make("button","vs-progress-step");b.type="button";
    b.append(make("span","vs-progress-marker",String(i+1)),make("span","vs-progress-name",NAMES[i]||step.querySelector("strong").textContent));
-   b.addEventListener("click",()=>{step.open=true;step.scrollIntoView({block:"nearest",behavior:"smooth"});});
+   b.addEventListener("click",()=>{step.open=true;});
    bar.append(b);return b;
  });
  flow.before(bar);
+ const show=step=>{step.open=true;};
+ steps.forEach((step,i)=>{
+   // The bar already lists every step, so the heading only names the open one.
+   step.querySelector("summary").addEventListener("click",e=>e.preventDefault());
+   step.querySelector("summary").tabIndex=-1;
+   const nav=make("div","vs-step-nav");
+   const go=(label,cls,to)=>{const b=make("button",cls,label);b.type="button";b.addEventListener("click",()=>{show(steps[to]);bar.scrollIntoView({block:"nearest"});});nav.append(b);};
+   if(i>0)go("Back","studio-reset",i-1);
+   if(i<steps.length-1)go("Next: "+NAMES[i+1],"directory-open vs-next",i+1);
+   step.querySelector(":scope > .engage-process-body").append(nav);
+ });
  function paint(){
    // The first step that is not finished is the one to do next. Later steps
    // stay grey until then, even when their own check has already passed.
