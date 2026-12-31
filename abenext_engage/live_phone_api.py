@@ -105,7 +105,7 @@ def report(agent):
             "contact_master_mode":local_contact_mode(),"contact_candidates":contact_candidates(),
             "revision":saved["revision"] if saved else "",
             "other_agent":bool(saved and not same),
-            "reason":"Authorized production service connected. Calls require consent and current route approval." if active else ("Extended duration draft saved; separate long-session disclosure and owner authorization required." if extended else "Saved settings only. Calling starts after the voice service is running and calling is approved under Licensing."),
+            "reason":"Authorized production service connected. Calls require consent and current route approval." if active else ("Extended duration draft saved; separate long-session disclosure and owner authorization required." if extended else "Settings are kept on this site. Turn calling on in step 3."),
             **state}
 
 @frappe.whitelist(methods=["GET"])

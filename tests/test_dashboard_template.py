@@ -27,7 +27,7 @@ class DashboardTests(unittest.TestCase):
         self.assertIn('"commercial_enabled":False',api)
 
     def test_authorization_refresh_preserves_unsaved_policy(self):
-        renewal=(ROOT/"abenext_engage/public/live_renewal.js").read_text()
+        renewal=(ROOT/"abenext_engage/public/go_live.js").read_text()
         phone=(ROOT/"abenext_engage/public/live_phone.js").read_text()
         self.assertIn("engage-live-authorization-refreshed",renewal)
         self.assertIn("engage-live-authorization-refreshed",phone)
@@ -242,9 +242,10 @@ class DashboardTests(unittest.TestCase):
             self.assertEqual(html.count('aria-current="page"'), 1)
 
     def test_central_route_approval_controls(self):
-        html=self.render("engage_licensing")
-        for control in ("live-license-approve","live-license-consent","live-license-charge"):
-            self.assertIn('id="'+control+'" disabled',html)
+        html=self.render("engage_studio")
+        self.assertIn('id="go-live-on" hidden disabled',html)
+        self.assertIn('id="go-live-accept"',html)
+        self.assertNotIn("live-license",self.render("engage_licensing"))
         api=(ROOT/"abenext_engage/engage_license_api.py").read_text()
         self.assertIn("APPROVE_SIGNED_CENTRAL_ROUTE",api)
         self.assertIn('if (route["agent"],route["digest"])!=(agent,route_digest):',api)
@@ -255,7 +256,7 @@ class DashboardTests(unittest.TestCase):
 
     def test_outgoing_and_callback_share_contact_master(self):
         html=self.render("engage_studio")
-        self.assertIn('placeholder="Select a contact" maxlength="16" readonly',html)
+        self.assertIn('id="live-outgoing-number" type="tel" readonly',html)
         js=(ROOT/"abenext_engage/public/live_operator.js").read_text()
         self.assertIn("await loadContacts()",js)
         self.assertIn("contact_id:chosen.contact_id",js)
@@ -273,16 +274,6 @@ class DashboardTests(unittest.TestCase):
         self.assertIn("numbers.readOnly=masterMode",js)
         self.assertIn("approved_contact:masterMode?contact.value",js)
         self.assertIn("Separate owner acceptance is required",js)
-
-    def test_live_renewal_controls(self):
-        html=self.render("engage_studio")
-        self.assertIn('id="live-renewal-panel"',html)
-        self.assertIn('id="live-renewal-confirm" disabled',html)
-        self.assertIn('id="live-renewal-expiry"',html)
-        js=(ROOT/"abenext_engage/public/live_renewal.js").read_text()
-        self.assertIn("RENEW_SAME_OWNER_ROUTE_90_MINUTES",js)
-        self.assertIn("No call is started by renewal.",js)
-        self.assertIn('EngageNotice.confirm(text,"Renew live authorization")',js)
 
     def test_unified_followup_form(self):
         for page in ("engage_followups","engage_commitments"):
@@ -402,8 +393,7 @@ class DashboardTests(unittest.TestCase):
 
     def test_voice_studio_local_and_isolated_controls(self):
         html=self.render('engage_studio')
-        self.assertIn('id="mic-start"',html)
-        self.assertIn('id="mic-playback"',html)
+        self.assertIn('Try the agent first (optional)',html)
         self.assertIn('id="common-voice-run" class="directory-open" disabled',html)
         self.assertNotIn('id="voice-test"',html)
 
@@ -601,17 +591,13 @@ class DashboardTests(unittest.TestCase):
         self.assertIn("if(other!==step)other.open=false",js)
         self.assertIn('document.querySelectorAll(".engage-process")',js)
 
-    def test_live_setup_workflow_and_visible_stop_controls(self):
+    def test_go_live_is_one_step_with_stop_controls(self):
         html=self.render("engage_studio")
-        for n in range(1,5):
-            self.assertEqual(html.count('id="live-step-'+str(n)+'"'),1)
-        self.assertNotIn('class="engage-call-stages"',html)
-        safety=html.split('class="engage-live-safety engage-live-control-card"',1)[1].split('<script',1)[0]
-        self.assertIn('id="live-phone-end-call"',safety)
-        self.assertIn('id="live-operator-stop"',safety)
+        last=html.split('id="live-step-4"',1)[1].split('id="studio-gui-check"',1)[0]
+        for control in ("go-live-on","go-live-off","live-phone-start-outgoing","live-phone-end-call","live-operator-stop"):
+            self.assertEqual(last.count('id="'+control+'"'),1)
+        self.assertIn("asked to agree first",last)
         self.assertEqual(html.count('id="live-phone-save"'),1)
-        js=(ROOT/"abenext_engage/public/engage_workspace.js").read_text()
-        self.assertIn("Voice testing & preview",js)
 
     def test_live_call_controls(self):
         html=self.render("engage_studio")

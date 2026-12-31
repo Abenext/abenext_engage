@@ -11,7 +11,7 @@ class StudioFeedbackTests(unittest.TestCase):
             self.assertIn('class="studio-check-row" for="'+field+'"',html)
         self.assertIn("browser_consent_rows",(ROOT/"public/gui_check.js").read_text())
     def test_explicit_states(self):
-        for name in ("voice_turn.js","gui_check.js","common_voice.js","voice_lab.js"):
+        for name in ("voice_turn.js","gui_check.js","common_voice.js"):
             code=(ROOT/"public"/name).read_text()
             self.assertIn("dataset.testState",code)
             self.assertIn('"working"',code)

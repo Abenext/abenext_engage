@@ -5,6 +5,7 @@
   const byId = id => document.getElementById(id);
   let drafts = [];
   function preview() {
+    if(select.value)byId("studio-status").textContent="";
     const item = drafts.find(d => d.name === select.value);
     byId("studio-name").textContent = item?.agent_name || "No agent selected";
     byId("studio-greeting").textContent = item?.greeting || "Choose an agent to review its greeting.";

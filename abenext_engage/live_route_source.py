@@ -57,8 +57,8 @@ def snapshot():
         raise ValueError("Approved carrier consent voice required")
     model=None
     if settings["automatic_summary"]:
-        from abenext_engage.gemini_review_policy import review_model
-        model=review_model(frappe.conf.get("abenext_engage_gemini_review_model"))
+        from abenext_engage.gemini_review_policy import review_model,MODELS
+        model=review_model(frappe.conf.get("abenext_engage_gemini_review_model") or MODELS[0])
     route={"agent":agent,"revision":saved["revision"],"digest":digest,"settings":settings,
            "public_origin":"https://"+site,"account_sid":carrier["sid"],"auth_token":carrier["token"],
            "calling_number":carrier["calling_number"],"ai_key":gemini_setup.load(),"model":ai["ai_model"],

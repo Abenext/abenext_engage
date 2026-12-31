@@ -4,10 +4,10 @@
 // so the bar, the list and the order can never disagree.
 const id=k=>document.getElementById(k),root=id("voice-studio"),flow=id("voice-workflow"),agent=id("studio-agent");
 if(!root||!flow||!agent)return;
-const NAMES=["AI agent","Microphone","Voice","Conversation","Setup check","Call policy","Permission","Call"];
+const NAMES=["Choose agent","Call settings","Turn on calling"];
 function init(){
  const make=(tag,cls,txt)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(txt!==undefined)e.textContent=txt;return e;};
- const base="engage.voice.studio.v4:";
+ const base="engage.voice.studio.v5:";
  const read=k=>{try{return JSON.parse(localStorage.getItem(base+k)||"null");}catch(_){return null;}};
  const write=(k,v)=>{try{localStorage.setItem(base+k,JSON.stringify(v));}catch(_){}};
  const steps=Array.from(flow.querySelectorAll(":scope > .engage-process-step"));
@@ -21,6 +21,8 @@ function init(){
    bar.append(b);return b;
  });
  flow.before(bar);
+ // Saving the call settings leads straight to the last step.
+ window.addEventListener("engage-live-config-updated",()=>{if(id("live-step-2")?.open)steps[steps.length-1].open=true;});
  const show=step=>{step.open=true;};
  steps.forEach((step,i)=>{
    // The bar already lists every step, so the heading only names the open one.
@@ -29,7 +31,7 @@ function init(){
    const nav=make("div","vs-step-nav");
    const go=(label,cls,to)=>{const b=make("button",cls,label);b.type="button";b.addEventListener("click",()=>{show(steps[to]);bar.scrollIntoView({block:"nearest"});});nav.append(b);};
    if(i>0)go("Back","studio-reset",i-1);
-   if(i<steps.length-1)go("Next: "+NAMES[i+1],"directory-open vs-next",i+1);
+   if(i<steps.length-1&&step.id!=="live-step-2")go("Next: "+NAMES[i+1],"directory-open vs-next",i+1);
    step.querySelector(":scope > .engage-process-body").append(nav);
  });
  function paint(){

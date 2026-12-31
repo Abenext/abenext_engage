@@ -1,0 +1,118 @@
+"""One place to see what is missing, and to turn calling on or off.
+
+Every existing check stays in force: turning on goes through approve_route, and
+the voice service still authorises each call by itself. Nothing here dials.
+"""
+import frappe
+from abenext_engage.agent_api import require_admin
+from abenext_engage.agent_policy import valid_id
+from abenext_engage.gemini_setup import protected_post
+from abenext_engage.provider_credentials import private_dir
+
+RUNTIME="abenext_engage_live_runtime_enabled"
+ACCEPTANCE="abenext_engage_live_owner_acceptance"
+
+
+def _need(text,url=None):
+    return {"text":text,"url":url}
+
+
+def _agent_need(agent):
+    """The first thing missing on the agent itself, in plain words."""
+    doc=frappe.db.get_value("ABX Engage Agent",agent,["provider_connection","ai_provider"],as_dict=True)
+    if not doc:return _need("Choose a saved agent.","/engage_agents")
+    page="/engage_agent_setup?name="+agent
+    if doc.ai_provider!="Google Gemini":return _need("Calls work with Google Gemini. Choose it as this agent's AI provider.",page)
+    if not doc.provider_connection:return _need("Choose a voice provider for this agent.",page)
+    if frappe.db.get_value("ABX Engage Voice Provider",doc.provider_connection,"voice_provider")!="Twilio":
+        return _need("Calls work with Twilio. Choose a Twilio connection for this agent.",page)
+    from abenext_engage.live_phone_api import route
+    try:route(agent)
+    except Exception:return _need("Save the Twilio account details and the Gemini key first.","/engage_providers")
+
+
+def _snapshot_need(exc,settings):
+    reason=str(exc)
+    if reason=="Approved carrier consent voice required":
+        return _need("This agent speaks Urdu. Your server administrator must first choose the voice that reads the consent message to callers.")
+    if reason=="No enabled direction":return _need("Allow incoming or outgoing calls in Call settings.")
+    if settings.get("automatic_summary"):return _need("Turn off the AI summary in Call settings, or ask your server administrator to set its AI model.")
+    return _need("The saved setup could not be confirmed. Save Call settings again.")
+
+
+def _state(agent):
+    from abenext_engage.engage_license_api import offline_state,_v2_load
+    from abenext_engage.live_admission import stopped
+    from abenext_engage.live_call_ledger import Ledger
+    from abenext_engage.live_operator_api import runtime_state
+    from abenext_engage.live_phone_api import load
+    from abenext_engage.live_route_source import snapshot,flag
+    from abenext_engage.live_runtime_api import local_health
+    out={"on":False,"starting":False,"changed":False,"digest":None,"needs":[],"agent_need":None,"incoming_url":None,"outgoing":False}
+    out["agent_need"]=_agent_need(agent)
+    saved=None
+    try:saved=load()
+    except Exception:out["needs"].append(_need("Saved call settings could not be read. Contact your server administrator."))
+    if out["agent_need"]:out["needs"].append(out["agent_need"])
+    elif not saved:out["needs"].append(_need("Save Call settings first."))
+    elif saved["agent"]!=agent:out["needs"].append(_need("Calling is already set up for another agent on this site."))
+    if offline_state().state not in ("active","grace"):out["needs"].append(_need("Activate your licence.","/engage_licensing"))
+    if stopped(private_dir()):out["needs"].append(_need("Calling was stopped with Emergency stop. Your server administrator must clear it."))
+    health=local_health()
+    if not (health["service_reachable"] and health["mode"]=="production"):out["needs"].append(_need("The voice service is not running. Your server administrator starts it once."))
+    elif not health["version_match"]:out["needs"].append(_need("The voice service needs a restart after the update. Ask your server administrator."))
+    if out["agent_need"] or not saved or saved["agent"]!=agent:return out
+    settings=saved["settings"]
+    out["outgoing"]=settings["outgoing"]
+    if settings["incoming"]:out["incoming_url"]="https://"+str(frappe.local.site)+"/engage-live/incoming"
+    try:_site,route,acceptance=snapshot()
+    except Exception as exc:
+        out["needs"].append(_snapshot_need(exc,settings));return out
+    out["digest"]=route["digest"]
+    if offline_state().state in ("active","grace"):
+        features=set(_v2_load(secret=False)["entitlement"]["payload"]["features"])
+        for direction in ("incoming","outgoing"):
+            if settings[direction] and "engage.calls_"+direction not in features:
+                out["needs"].append(_need("Your plan does not include "+direction+" calls.","/engage_licensing"))
+    if flag(RUNTIME):
+        if frappe.conf.get(ACCEPTANCE)==acceptance:
+            runtime=runtime_state()
+            out["on"]=not out["needs"] and runtime.get("live_enabled") is True
+            out["starting"]=not out["needs"] and not out["on"]
+        else:out["changed"]=True
+    if not out["on"] and not out["starting"] and Ledger(private_dir()).active_calls():
+        out["needs"].append(_need("An earlier call has not been confirmed as finished. Check Call History.","/engage_history"))
+    return out
+
+
+@frappe.whitelist(methods=["GET"])
+def status(agent):
+    require_admin()
+    if not valid_id(agent):frappe.throw("Choose a saved agent")
+    return _state(agent)
+
+
+@frappe.whitelist(methods=["POST"])
+def turn_on(agent,digest,accepted=False):
+    require_admin()
+    if not protected_post() or accepted is not True or not valid_id(agent):
+        frappe.throw("Confirm the call settings and charges first",frappe.PermissionError)
+    before=_state(agent)
+    if before["needs"] or not digest or before["digest"]!=digest:
+        return {**before,"done":False}
+    from abenext_engage.engage_license_api import approve_route
+    done=approve_route(agent,digest,"APPROVE_SIGNED_CENTRAL_ROUTE",consent_accepted=True,charges_accepted=True)["approved"]
+    return {**_state(agent),"done":done}
+
+
+@frappe.whitelist(methods=["POST"])
+def turn_off(agent):
+    """Stops new calls. Unlike Emergency stop, it can be turned on again here."""
+    require_admin()
+    if not protected_post() or not valid_id(agent):
+        frappe.throw("Protected request required",frappe.PermissionError)
+    from abenext_engage.e1_policy import attempt_lock
+    from frappe.installer import update_site_config
+    with attempt_lock(private_dir()):
+        update_site_config(RUNTIME,0)
+    return {**_state(agent),"done":True}

@@ -54,15 +54,14 @@ class TestingRelease(unittest.TestCase):
         root=Path(__file__).resolve().parents[1]/"abenext_engage"
         template=(root/"templates/engage/workspace.html").read_text()
         workflow=template.split('id="voice-workflow"',1)[1].split('id="studio-gui-check"',1)[0]
-        numbers=[str(n) for n in range(1,9)]
+        numbers=[str(n) for n in range(1,4)]
         self.assertEqual(re.findall(r'data-voice-step="(\d+)"',workflow),numbers)
         self.assertEqual(re.findall(r'engage-process-marker" aria-hidden="true">(\d+)<',workflow),numbers)
         self.assertEqual(re.findall(r'<details class="engage-process-step" id="([^"]+)"',workflow),
-            ["voice-step-agent","voice-step-mic","voice-step-voice","voice-step-preview","live-step-1","live-step-2","live-step-3","live-step-4"])
+            ["voice-step-agent","live-step-2","live-step-4"])
         self.assertEqual(len(re.findall(r'<details[^>]*\sopen>',workflow)),1)
         for gone in ("studio-speech-lab","turn-rtp-test","studio-diagnostics"):
             self.assertNotIn(gone,template)
-        self.assertIn('/engage_licensing#live-license-panel',template)
         phone=(root/"public/live_phone.js").read_text()
         self.assertIn('if(agent.value&&!busy)check.click()',phone)
         self.assertNotIn('marker").textContent',phone)
