@@ -91,7 +91,7 @@
       }
     });
     if(!matches.length)empty(7,queueReady?"No matching pending follow-ups.":"Loading follow-ups…");
-    if(queueReady)status.textContent=matches.length+" of "+rows.length+" follow-ups · "+queueLabel;
+    if(queueReady)status.textContent=matches.length+" of "+rows.length+" follow-ups"+(queueLabel?" · "+queueLabel:"");
   }
   async function refreshQueue(){
     const request=++previewRequest, selectedRule=rule.value;
@@ -102,7 +102,7 @@
       const result=await api("queue_preview",selectedRule?{rule:selectedRule}:{});
       if(request!==previewRequest)return;
       if(!Array.isArray(result?.rows))throw Error("Invalid response");
-      rows=result.rows;liveCallbacks=result.live_callbacks_enabled===true;queueLabel="as of "+result.as_of_utc+(result.truncated?" · first 100 pending records":"");queueReady=true;renderQueue();
+      rows=result.rows;liveCallbacks=result.live_callbacks_enabled===true;queueLabel=result.truncated?"first 100 pending records":"";queueReady=true;renderQueue();
     }catch(_){if(request===previewRequest){status.textContent="Queue preview unavailable.";rowsEl.replaceChildren();empty(7,"Follow-ups unavailable. Refresh the list.");}}
     finally{if(request===previewRequest)id("e3-refresh").disabled=false;}
   }

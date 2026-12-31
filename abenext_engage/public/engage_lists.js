@@ -70,6 +70,38 @@ document.addEventListener("keydown",e=>{
 });
 window.addEventListener("resize",()=>closeRowMenu());
 document.addEventListener("scroll",e=>{if(active&&!popup?.contains(e.target))closeRowMenu();},true);
+// ---- How a value reads on screen. The records and the server values do not change.
+const MONTHS=["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+const WORDS={"completed":"Completed","no-answer":"No answer","busy":"Busy","failed":"Failed","canceled":"Cancelled","outgoing":"Outgoing","incoming":"Incoming","terminal":"Finished","submitted":"In progress","reserved":"Preparing","uncertain":"Not confirmed","Unknown":"—"};
+const TONES=[["success",/^(active|ready|completed|saved|reviewed|reached|connected|yes)$/i],["warning",/^(pending|due|retry scheduled|awaiting outcome|busy|no answer|not answered|paused|not confirmed|in progress)$/i],["error",/^(blocked|failed|no|unavailable)$/i],["info",/^(scheduled|incoming|outgoing|preparing)$/i]];
+const tone=text=>(TONES.find(([,test])=>test.test(text))||["neutral"])[0];
+const inline=text=>text.replace(/\b(\d{4})-(\d{2})-(\d{2})(?:[ T](\d{2}:\d{2}))?(?![\d:-])/g,(_,y,m,d,t)=>MONTHS[m-1]?Number(d)+" "+MONTHS[m-1]+" "+y+(t?", "+t:""):_);
+function readable(text){
+ const d=/^(\d{4})-(\d{2})-(\d{2})(?:[ T](\d{2}:\d{2})(?::\d{2}(?:\.\d+)?)?)?$/.exec(text);
+ if(d)return Number(d[3])+" "+MONTHS[Number(d[2])-1]+" "+d[1]+(d[4]?", "+d[4]:"");
+ const t=/^(\d{2}:\d{2}):00$/.exec(text);
+ return t?t[1]:Object.hasOwn(WORDS,text)?WORDS[text]:inline(text);
+}
+const PILL=/^(status|state|direction|result)$/i,TITLED=/^(agent name|contact name|connection name|channel|contact)$/i,TIGHT=/^(status|state|direction|result|language|type|due date|due time|timezone|call time|next call|utc|created|mobile number|reference|duration|attempts|retries)$/i;
+function dress(row,labels,action){
+ labels.forEach((label,i)=>{
+  const cell=row.cells[i+1];if(!cell||i===action||cell.dataset.label)return;
+  const node=cell.firstChild,raw=cell.textContent.trim();
+  cell.dataset.label=label;cell.dataset.sort=raw;
+  if(TIGHT.test(label))cell.classList.add("engage-tight");
+  if(node?.nodeType===3){
+   const plain=node.nodeValue.trim(),text=table_words(row,label,readable(plain));
+   if(text!==node.nodeValue)node.nodeValue=text;
+   if(PILL.test(label)&&text&&text!=="—"){const pill=make("span","engage-pill",text);pill.dataset.tone=tone(text);node.replaceWith(pill);}
+  }
+  for(const extra of cell.children)if(!extra.children.length&&!extra.matches("button,a,.engage-pill")){const text=inline(extra.textContent);if(text!==extra.textContent)extra.textContent=text;}
+  if(i===0){cell.classList.add("engage-title-cell");if(TITLED.test(label))cell.dataset.initials=raw.split(/\s+/).slice(0,2).map(w=>[...w][0]||"").join("").toUpperCase();}
+ });
+}
+// A status can have an explanation under it; filters use the status alone.
+const statusOf=cell=>(cell.querySelector(".engage-pill")||cell).textContent.trim();
+// A stored connection is a finished record for the owner, not a draft.
+function table_words(row,label,text){return text==="Draft"&&row.parentElement?.id==="provider-list-body"&&/^status$/i.test(label)?"Saved":text;}
 function enhance(table){
  const body=table.tBodies[0],header=table.tHead?.rows[0];if(!body||!header||!body.id||table.dataset.connectList)return;
  table.dataset.connectList="1";
@@ -77,13 +109,13 @@ function enhance(table){
  const action=/^Actions?$/i.test(labels[n-1])?n-1:-1;
  if(action>=0){labels[action]="Actions";cols[action].textContent="Actions";cols[action].classList.add("engage-actions-heading");}
  const specialized=body.id==="live-history-rows";const originalSearch=document.getElementById(({ "provider-list-body":"provider-list-search","e2-list":"e2-search","e3-rows":"e3-search","e4-rows":"e4-search","e5-rows":"e5-search" })[body.id]||"");const originalState=body.id==="e3-rows"?document.getElementById("e3-state-filter"):null;const state=specialized||originalState?-1:labels.findIndex(s=>/^(status|state)$/i.test(s));
- const toolbar=make("div","engage-local-list-tools"),filter=make("select"),search=make("input"),count=make("span","studio-help"),settings=make("details","engage-list-settings"),choices=make("div","engage-list-options"),summary=make("summary",null,"List Settings"),clear=make("button","studio-reset","Clear Filters"),selectedOnly=make("input");
- clear.type="button";filter.setAttribute("aria-label","Filter loaded records by status");search.type="search";search.placeholder="Filter loaded rows";search.setAttribute("aria-label","Filter loaded rows");selectedOnly.type="checkbox";count.setAttribute("aria-live","polite");
+ const toolbar=make("div","engage-local-list-tools"),filter=make("select"),search=make("input"),count=make("span","studio-help"),settings=make("details","engage-list-settings"),choices=make("div","engage-list-options"),summary=make("summary",null,"Columns"),clear=make("button","studio-reset","Clear"),selectedOnly=make("input");
+ clear.type="button";filter.setAttribute("aria-label","Filter loaded records by status");search.type="search";search.placeholder="Search";search.setAttribute("aria-label","Filter loaded rows");selectedOnly.type="checkbox";count.setAttribute("aria-live","polite");
  const label=make("label","engage-selected-filter");label.append(selectedOnly,document.createTextNode("Selected only"));
  settings.append(summary,choices);
  const actions=make("details","engage-list-actions"),actionSummary=make("summary",null,"Actions"),actionItems=make("div","engage-list-action-menu");
  actions.append(actionSummary,actionItems);
- const checks=cols.map((c,i)=>{const check=make("input");check.type="checkbox";check.checked=true;check.disabled=i===0||i===action;const l=make("label");l.append(check,document.createTextNode(labels[i]));choices.append(l);check.addEventListener("change",render);return check;});
+ const checks=cols.map((c,i)=>{const check=make("input");check.type="checkbox";check.checked=!c.hasAttribute("data-off");check.disabled=i===0||i===action;const l=make("label");l.append(check,document.createTextNode(labels[i]));choices.append(l);check.addEventListener("change",render);return check;});
  // Move existing controls, not copies, so every original event handler and
  // server-side filter continues to work. Do not move setup or editor fields.
  const filterIds=({
@@ -108,6 +140,9 @@ function enhance(table){
  if(specialized){const reset=document.getElementById("live-history-reset");if(reset){reset.hidden=true;const old=reset.parentElement;if(old?.matches(".engage-list-toolbar")&&!old.querySelector(".studio-field:not([hidden])"))old.hidden=true;}}
  if(state>=0)toolbar.append(filter);toolbar.append(label,clear,settings,actions,count);
  table.parentElement.before(toolbar);
+ // The count is in the toolbar; keep the page's own line for loading and problems only.
+ const note=table.closest("section")?.querySelector(".provider-list-toolbar p[role=status]");
+ if(note){const quiet=()=>note.classList.toggle("engage-count-line",/^(\d+ of \d+ [a-z- ]+|\d+ callbacks)$/i.test(note.textContent.trim()));new MutationObserver(quiet).observe(note,{childList:true,characterData:true,subtree:true});quiet();}
  const selection=make("th"),all=make("input");all.type="checkbox";all.setAttribute("aria-label","Select all visible loaded rows");selection.append(all);header.prepend(selection);
  const rowSelection=new WeakMap();
  function selectedRows(){return records().filter(row=>rowSelection.get(row)?.checked);}
@@ -134,6 +169,19 @@ function enhance(table){
    }
   }
  }
+ const sort={column:-1,dir:1};
+ cols.forEach((c,i)=>{
+  if(i===action)return;
+  c.classList.add("engage-sortable");c.tabIndex=0;c.setAttribute("aria-sort","none");
+  const go=()=>{sort.dir=sort.column===i?-sort.dir:1;sort.column=i;cols.forEach((x,k)=>{if(k!==action)x.setAttribute("aria-sort",k===i?(sort.dir>0?"ascending":"descending"):"none");});render();};
+  c.addEventListener("click",go);c.addEventListener("keydown",e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();go();}});
+ });
+ function arrange(rows){
+  if(sort.column<0)return;
+  const key=r=>r.cells[sort.column+1].dataset.sort||"";
+  const wanted=[...rows].sort((a,b)=>sort.dir*key(a).localeCompare(key(b),undefined,{numeric:true,sensitivity:"base"}));
+  if(wanted.some((r,i)=>r!==rows[i]))body.append(...wanted);
+ }
  function records(){return Array.from(body.rows).filter(row=>row.cells.length===n||(rowSelection.has(row)&&row.cells.length===n+1));}
  function decorate(row){
   if(!rowSelection.has(row)){
@@ -141,6 +189,7 @@ function enhance(table){
   }
   if(action>=0){
    const cell=row.cells[action+1];cell.classList.add("engage-action-cell");
+   for(const node of [...cell.childNodes])if(node.nodeType===3&&node.nodeValue.trim()==="—")node.remove();
    for(const b of controlsIn(cell))b.classList.add("engage-original-row-action");
    if(!cell.querySelector(".engage-row-menu-trigger")){
     const trigger=make("button","engage-row-menu-trigger","⋮");trigger.type="button";
@@ -151,10 +200,11 @@ function enhance(table){
   }
  }
  function render(){
-  const rows=records();for(const row of rows)decorate(row);
+  const rows=records();for(const row of rows){decorate(row);dress(row,labels,action);}
+  arrange(rows);
   if(active&&(!active.trigger.isConnected||!active.row.isConnected))closeRowMenu();
   if(state>=0){
-   const value=filter.value,values=[...new Set(rows.map(r=>r.cells[state+1].textContent.trim()).filter(Boolean))].sort();
+   const value=filter.value,values=[...new Set(rows.map(r=>statusOf(r.cells[state+1])).filter(Boolean))].sort();
    const current=Array.from(filter.options).map(o=>o.value);
    if(JSON.stringify(current)!==JSON.stringify(["",...values])){
     filter.replaceChildren(new Option("All statuses",""),...values.map(v=>new Option(v,v)));filter.value=values.includes(value)?value:"";
@@ -165,12 +215,16 @@ function enhance(table){
   for(const r of rows){
    const check=rowSelection.get(r);if(check.checked)chosen++;
    const text=Array.from(r.cells).slice(1).map(c=>c.textContent).join(" ").toLowerCase();
-   r.hidden=Boolean((q&&!text.includes(q))||(state>=0&&filter.value&&r.cells[state+1].textContent.trim()!==filter.value)||(selectedOnly.checked&&!check.checked));
+   r.hidden=Boolean((q&&!text.includes(q))||(state>=0&&filter.value&&statusOf(r.cells[state+1])!==filter.value)||(selectedOnly.checked&&!check.checked));
    for(let i=0;i<n;i++)r.cells[i+1].hidden=!checks[i].checked;
    if(!r.hidden){visible++;if(check.checked)visibleChosen++;}
   }
-  for(const row of body.rows){if(!rowSelection.has(row)&&row.cells.length===1&&row.cells[0].colSpan>1)row.cells[0].colSpan=1+checks.filter(c=>c.checked).length;}
-  count.textContent=visible+" of "+rows.length+" loaded · "+chosen+" selected";
+  for(const row of body.rows){if(!rowSelection.has(row)&&row.cells.length===1&&row.cells[0].colSpan>1){row.classList.add("engage-empty-row");row.cells[0].colSpan=1+checks.filter(c=>c.checked).length;}}
+  count.textContent=(visible===rows.length?rows.length+(rows.length===1?" record":" records"):visible+" of "+rows.length)+(chosen?" · "+chosen+" selected":"");
+  // Tools appear when they can do something.
+  label.hidden=!chosen&&!selectedOnly.checked;actions.hidden=!chosen;if(!chosen)actions.open=false;
+  clear.hidden=!(chosen||selectedOnly.checked||filter.value||search.value||originalSearch?.value||moved.some(el=>el!==originalSearch&&el.id!=="e3-queue-rule"&&el.value));
+  toolbar.hidden=!rows.length&&clear.hidden&&!moved.some(el=>el.tagName==="SELECT");
   all.checked=visible>0&&visibleChosen===visible;all.indeterminate=visibleChosen>0&&visibleChosen<visible;all.disabled=!visible;
   if(active&&active.row.hidden)closeRowMenu();
   renderActions();

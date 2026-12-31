@@ -300,7 +300,7 @@ def process_callbacks():
                     raise ValueError("Approval expires before call can finish")
                 if doc.attempts>=plan["max_attempts"]:raise ValueError("Attempt limit reached")
             except (ValueError,PermissionError):
-                callback_write(doc,{"state":"Blocked","reason":"Schedule, source or approval no longer eligible"})
+                callback_write(doc,{"state":"Blocked","reason":"Not called: the time passed or something changed after approval. Add a new follow-up."})
                 frappe.db.commit()
                 continue
             state=runtime_state()

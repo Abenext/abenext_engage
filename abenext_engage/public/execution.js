@@ -13,11 +13,16 @@
     if(!response.ok||data.exc||data.exception||!("message" in data))throw Error("Unavailable");
     return data.message;
   }
+  // Shown in the time of the person looking at the list.
+  function localTime(value){
+    const d=new Date(String(value||"").replace(/(\.\d{3})\d+/,"$1"));if(isNaN(d))return "—";
+    const two=n=>String(n).padStart(2,"0");return d.getFullYear()+"-"+two(d.getMonth()+1)+"-"+two(d.getDate())+" "+two(d.getHours())+":"+two(d.getMinutes());
+  }
   function render(){
     body.replaceChildren();
     for(const row of rows){
       const tr=document.createElement("tr");
-      for(const value of [labels[row.follow_up]||row.follow_up,"Callback",(row.scheduled_utc||"").slice(0,16).replace("T"," "),row.state==="Blocked"&&["No answer","Busy"].includes(row.last_outcome)?"Not answered":row.state,row.attempts,[row.last_outcome,row.reason].filter(Boolean).join(" · ")]){
+      for(const value of [labels[row.follow_up]||row.follow_up,"Callback",localTime(row.scheduled_utc),row.state==="Blocked"&&["No answer","Busy"].includes(row.last_outcome)?"Not answered":row.state,row.attempts,row.reason||row.last_outcome]){
         const td=document.createElement("td");td.textContent=value??"—";tr.append(td);
       }
       const actions=document.createElement("td");
