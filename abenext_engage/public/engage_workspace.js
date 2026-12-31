@@ -134,7 +134,7 @@ function alignRecordActions(){
  }
 }
 // One local-only visibility control for every credential input in the workspace.
-// Never fetch saved credentials, copy values into markup, or change validation.
+// Saved credentials are loaded by stored_secret.js, only while the eye is open.
 function bindCredentialVisibility(){
  const controls=[];
  for(const field of document.querySelectorAll('input[type="password"]')){
@@ -145,7 +145,9 @@ function bindCredentialVisibility(){
    field.before(wrap);wrap.append(field,button);
    field.dataset.engageVisibility="1";
    if(field.id)button.setAttribute("aria-controls",field.id);
+   let closing=0;
    function render(show){
+     clearTimeout(closing);if(show&&!field.value)closing=setTimeout(hide,30000);
      field.type=show?"text":"password";
      button.setAttribute("aria-pressed",String(show));
      button.setAttribute("aria-label",(show?"Hide ":"Show ")+label);

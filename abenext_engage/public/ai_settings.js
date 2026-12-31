@@ -13,6 +13,8 @@
   const values=()=>Object.fromEntries(Object.entries(fields).map(([k,v])=>[k,v.value]));
   const chosen=()=>providers.find(p=>p.name===fields.ai_provider.value);
   const profile=()=>profiles[fields.ai_provider.value];
+  const paintKey=window.EngageStoredSecret.bind(key,{kind:"gemini",stored:()=>geminiCredential.configured===true,empty:"Enter Gemini API Key"});
+  const paintProfileKey=window.EngageStoredSecret.bind(pk,{kind:"ai_profile",name:()=>fields.ai_provider.value,stored:()=>profile()?.key_stored===true,empty:"Enter API key if required"});
   function options(field,items,selected){field.replaceChildren(...items.map(v=>new Option(v,v)));if(items.includes(selected))field.value=selected;}
   function updateChoices(model,voice){
     const p=chosen();if(!p)return;
@@ -47,14 +49,14 @@
     fields.realtime_model.disabled=fields.voice.disabled=blocked||!supported;
     id("gemini-key-section").hidden=!g;
     key.disabled=consent.disabled=blocked||!geminiEnabled||!g;
-    key.placeholder=geminiCredential.configured?"Stored — enter only to replace":"Enter Gemini API Key";
+    if(key.type==="password")paintKey();
     remove.disabled=key.disabled||!geminiCredential.configured;
     id("gemini-key-status").textContent=!ready?status.textContent:geminiCredential.state||"Unavailable";
     id("ai-profile-section").hidden=!p;
     id("ai-profile-title").textContent=fields.ai_provider.value+" Account Configuration";
     id("ai-profile-status").textContent=p?.state||"";
     id("ai-profile-endpoint-wrap").hidden=!p?.endpoint_needed;
-    pk.placeholder=p?.key_stored?"Stored — enter only to replace":"Enter API key if required";
+    if(pk.type==="password")paintProfileKey();
     [pk,pe,pm,pv,pc,pr].forEach(el=>el.disabled=blocked||!p?.enabled||!window.isSecureContext);
     pr.disabled=pr.disabled||!p?.configured;
     const actions=id("ai-account-actions"),target=g?id("gemini-key-section"):p?id("ai-profile-section"):id("ai-step-2").querySelector(".engage-process-body");

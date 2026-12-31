@@ -7,7 +7,6 @@
     verify=id("twilio-verify"),clear=id("twilio-clear");
   let row=null,enabled=false,configured=false,busy=false,generation=0;
   let feedbackTimer;
-  let maskedSid="",revealSequence=0;
   const sidField=id("twilio-sid");
   function feedback(message,kind="info",reveal=false){
     window.clearTimeout(feedbackTimer);
@@ -34,34 +33,30 @@
     if(!response.ok||payload.exc||payload.exception||!("message" in payload)){const error=Error("Unavailable");error.httpStatus=response.status;throw error;}
     return payload.message;
   }
+  let saved=null;
+  const badge=document.querySelector('[data-directory-panel="Twilio"] .status-pill');
+  const paintToken=window.EngageStoredSecret.bind(id("twilio-token"),{kind:"twilio",name:()=>row?.name,stored:()=>configured,empty:"Enter Auth Token"});
+  // Saved values stay visible; the token is shown as dots.
+  function fill(){
+    if(saved){if(!sidField.value)sidField.value=saved.sid;if(!id("twilio-number").value)id("twilio-number").value=saved.number;}
+    id("twilio-token").required=!saved;paintToken();
+  }
   function show(data){
     configured=data.configured===true;
-    status.classList.remove("engage-verified");
-    panel.dataset.processState=data.unavailable?"error":"pending";
-    summary.textContent=data.unavailable?"Saved status unavailable":configured?"Account SID: "+data.account_sid+" · Auth Token: Stored · Calling Number: "+data.calling_number:"Account SID: Pending · Auth Token: Pending · Calling Number: Pending";
-    maskedSid=configured?data.account_sid:"Enter Account SID";
-    sidField.placeholder=maskedSid;
-    id("twilio-token").placeholder=configured?"Stored — enter only to replace":"Enter Auth Token";
-    id("twilio-number").placeholder=configured?data.calling_number:"+14155550123";
-    status.textContent=data.unavailable?(data.reason||"Credential storage unavailable; review server configuration."):configured?"Credentials stored · Account access unverified":"Credentials not configured";
+    saved=configured?{sid:data.account_sid,number:data.calling_number}:null;
+    status.classList.toggle("engage-verified",configured);
+    panel.dataset.processState=data.unavailable?"error":configured?"done":"pending";
+    summary.textContent=data.unavailable?"Saved status unavailable":configured?(data.verified?"Last verified: "+data.verified_at+" UTC":"Saved. Verify Account Access checks the account with Twilio."):"No account saved yet.";
+    status.textContent=data.unavailable?(data.reason||"Credential storage unavailable; review server configuration."):configured?(data.verified?"Account saved and verified":"Account saved"):"Enter your Twilio account details";
+    if(badge)badge.textContent=configured?(data.verified?"Verified":"Saved"):"Not connected";
+    fill();
   }
-  sidField.addEventListener("engage-credential-visibility",async e=>{
-    const seq=++revealSequence,g=generation;
-    sidField.placeholder=maskedSid||"Enter Account SID";
-    if(!e.detail?.visible||!configured||!row||!enabled||!csrf||sidField.value)return;
-    try{
-      const d=await api("reveal_account_sid",{name:row.name},true);
-      if(seq===revealSequence&&g===generation&&sidField.type==="text"&&!sidField.value&&/^AC[0-9a-fA-F]{32}$/.test(d?.account_sid||""))sidField.placeholder=d.account_sid;
-    }catch(_){if(seq===revealSequence&&g===generation)feedback("Saved Account SID could not be displayed. Refresh the workspace.","warning",true);}
-  });
   dialog.addEventListener("engage-provider-open",async e=>{
-    const g=++generation,detail=e.detail||{};maskedSid="";revealSequence++;row=detail.row||null;enabled=false;configured=false;panel.dataset.processState="pending";
+    const g=++generation,detail=e.detail||{};saved=null;row=detail.row||null;enabled=false;configured=false;panel.dataset.processState="pending";
     if(!detail.preserveInputs)form.reset();
     summary.textContent="";feedback("");
     panel.hidden=!(detail.provider==="Twilio"&&detail.connectionType==="Voice API");
-    id("twilio-sid").placeholder="Enter Account SID";
-    id("twilio-token").placeholder="Enter Auth Token";
-    id("twilio-number").placeholder="+14155550123";
+    fill();
     sync();if(panel.hidden)return;
     status.textContent="Checking account configuration…";
     try{
@@ -76,7 +71,7 @@
     finally{if(g===generation)sync();}
   });
   dialog.addEventListener("cancel",e=>{if(busy)e.preventDefault();});
-  dialog.addEventListener("close",()=>{generation++;revealSequence++;maskedSid="";sidField.placeholder="Enter Account SID";form.reset();enabled=false;configured=false;panel.hidden=true;row=null;sync();});
+  dialog.addEventListener("close",()=>{generation++;saved=null;form.reset();enabled=false;configured=false;fill();panel.hidden=true;row=null;sync();});
   form.addEventListener("change",()=>{panel.dataset.processState="pending";sync();});
   form.addEventListener("input",()=>{panel.dataset.processState="pending";});
   dialog.addEventListener("submit",e=>{if(busy&&e.target.getAttribute("method")==="dialog")e.preventDefault();});
@@ -85,7 +80,7 @@
     const g=generation;busy=true;panel.dataset.processState="running";sync();feedback(method==="configure"?"Saving account configuration…":"Processing…","info",true);
     try{const response=await api(method,{name:row.name,...data},true);if(g===generation)after(response);}
     catch(error){if(g===generation){const code=Number.isInteger(error.httpStatus)?" (HTTP "+error.httpStatus+")":"";try{const current=await api("status",{name:row.name});if(g===generation)show(current);}catch(_){if(g===generation){configured=false;status.textContent="Saved status unavailable";summary.textContent="";}}if(g===generation){panel.dataset.processState="error";if(method==="verify"){feedback("");window.EngageNotice.report("Request not confirmed"+code+". Check the saved status before retrying.","error","Verification Failed");}else feedback("Request not confirmed"+code+". Check the saved status before retrying.","error",true);}}}
-    finally{if(panel.dataset.processState==="running")panel.dataset.processState="pending";busy=false;if(g===generation)form.reset();sync();}
+    finally{if(panel.dataset.processState==="running")panel.dataset.processState="pending";busy=false;if(g===generation){form.reset();fill();}sync();}
   }
   // One action, two existing protected APIs; no cross-store atomicity claim.
   dialog.addEventListener("engage-account-save-plan",e=>{
@@ -98,9 +93,9 @@
     }
     const values={account_sid:id("twilio-sid").value,auth_token:id("twilio-token").value,
       calling_number:id("twilio-number").value};
-    const preserve=configured&&Object.values(values).every(value=>value==="");
+    const preserve=configured&&!!saved&&values.auth_token===""&&["",saved.sid].includes(values.account_sid)&&["",saved.number].includes(values.calling_number);
     if(!preserve&&!form.reportValidity()){
-      feedback("Enter all three account details and confirm authorization before saving.","error",true);
+      feedback("Enter the account details and confirm authorization before saving.","error",true);
       return;
     }
     const g=generation;
@@ -130,17 +125,17 @@
               return false;
             }
           }
-          show(data);feedback("Account configuration saved successfully. Credentials stored securely. Click Verify Account Access.","success",true);return true;
+          show(data);feedback("Account configuration saved successfully.","success",true);return true;
         }catch(_){
           if(g===generation){await reread(saved.name);if(g===generation)feedback("Provider details saved, but credential request not confirmed. Check saved status before retrying.","error",true);}
           return false;
         }
       },
       fail(){if(g===generation)feedback("Configuration save not confirmed. Check the saved provider list before retrying.","error",true);},
-      finish(){busy=false;if(g===generation&&posted)form.reset();sync();}
+      finish(){busy=false;if(g===generation&&posted){form.reset();fill();}sync();}
     };
   });
   form.addEventListener("submit",e=>{e.preventDefault();if(!busy&&!id("connection-save").disabled)id("provider-form").requestSubmit(id("connection-save"));});
-  verify.addEventListener("click",async()=>{if(!verify.disabled&&await window.EngageNotice.confirm("Authorize a read-only Twilio account request? No call will be placed."))mutate("verify",{confirmation:"AUTHORIZED_PROVIDER_ACCOUNT_READ"},data=>{const ok=data.state==="Account access verified";panel.dataset.processState=ok?"done":"error";status.textContent=ok?"Credentials stored · Account access verified":"Credentials stored · Account access unverified";status.classList.toggle("engage-verified",ok);feedback("",ok?"success":"error");window.EngageNotice.report(data.state+" · "+data.reason,ok?"success":"error",ok?"Account Verified":"Verification Failed");});});
+  verify.addEventListener("click",async()=>{if(!verify.disabled&&await window.EngageNotice.confirm("Authorize a read-only Twilio account request? No call will be placed."))mutate("verify",{confirmation:"AUTHORIZED_PROVIDER_ACCOUNT_READ"},data=>{const ok=data.state==="Account access verified";panel.dataset.processState=ok?"done":"error";status.textContent=ok?"Account saved and verified":"Account saved, but Twilio did not confirm it";status.classList.toggle("engage-verified",ok);if(badge)badge.textContent=ok?"Verified":"Check account";feedback("",ok?"success":"error");window.EngageNotice.report(data.state+" · "+data.reason,ok?"success":"error",ok?"Account Verified":"Verification Failed");});});
   clear.addEventListener("click",async()=>{if(!clear.disabled&&await window.EngageNotice.confirm("Remove the stored Twilio credentials?"))mutate("clear",{confirmation:"REMOVE_TWILIO_ACCOUNT_CONFIGURATION"},data=>{show(data);feedback(data.configured===false?"Credentials removed.":"Credential removal not confirmed.",data.configured===false?"success":"error",true);});});
 })();

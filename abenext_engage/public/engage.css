@@ -927,3 +927,4 @@ body.engage-workspace .engage-call-box{margin-top:16px;padding-top:14px;border-t
 body.engage-workspace #go-live code{overflow-wrap:anywhere;color:var(--navy)}
 #voice-studio .vs-progress{max-width:640px;margin-inline:auto}
 #voice-studio [hidden]{display:none!important}
+body.engage-workspace input.engage-stored::placeholder{color:#0f172a;opacity:1}

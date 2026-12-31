@@ -464,7 +464,7 @@ class DashboardTests(unittest.TestCase):
         self.assertIn('engage-account-save-plan',directory)
         self.assertIn('await intent.plan.apply(result)',directory)
         self.assertIn('if(intent.plan)intent.plan.finish()',directory)
-        self.assertIn('const preserve=configured&&Object.values(values).every',account)
+        self.assertIn('const preserve=configured&&!!saved&&values.auth_token===""',account)
         self.assertIn('fields.api_base_url.value="https://api.twilio.com"',directory)
         self.assertIn('detail.provider==="Twilio"&&detail.connectionType==="Voice API"',account)
         self.assertIn('typeof capability.encryption_key_format_valid!=="boolean"',account)
