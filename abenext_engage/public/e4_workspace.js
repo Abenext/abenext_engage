@@ -94,14 +94,22 @@
   const dialog=id("e4-dialog");
   function renderHistory(){
     const query=id("e4-search").value.trim().toLowerCase();
-    const matches=rows.filter(r=>[r.session_label,r.question,r.source_title,r.match_status].some(v=>String(v||"").toLowerCase().includes(query)));
+    // One line for each website visitor, with the whole chat inside.
+    const web=r=>/^WEB-[0-9a-f]{32}$/.test(r.session_label),turns=r=>web(r)?rows.filter(x=>x.session_label===r.session_label).sort((a,b)=>String(a.creation).localeCompare(String(b.creation))):[r];
+    const title=r=>web(r)?"Website visitor "+r.session_label.slice(4,8).toUpperCase():r.session_label;
+    const first=rows.filter((r,i)=>!web(r)||rows.findIndex(x=>x.session_label===r.session_label)===i);
+    const matches=first.filter(r=>turns(r).some(x=>[title(x),x.question,x.answer,x.source_title,x.match_status].some(v=>String(v||"").toLowerCase().includes(query))));
     id("e4-rows").replaceChildren();
-    matches.forEach(r=>appendRow([r.session_label,r.question,r.match_status,r.source_title,r.creation],"View",()=>{
-      id("e4-history-meta").textContent=r.session_label+" · "+r.language+" · "+(r.mode==="AI test"?"AI":r.mode)+" · "+r.match_status+" · "+r.creation;
-      id("e4-question-view").textContent=r.question;id("e4-answer-view").textContent=r.answer;id("e4-source-view").textContent=sourceLabel(r);dialog.showModal();
+    matches.forEach(r=>appendRow([title(r),r.question,r.match_status,r.source_title,r.creation],"View",()=>{
+      id("e4-history-meta").textContent=title(r)+" · "+r.language+" · "+(r.mode==="AI test"?"AI":r.mode)+" · "+r.match_status+" · "+r.creation;
+      id("e4-question-view").textContent=r.question;id("e4-answer-view").textContent=r.answer;id("e4-source-view").textContent=web(r)?"":sourceLabel(r);
+      dialog.querySelectorAll(".e4-more-turns").forEach(n=>n.remove());
+      const all=turns(r);if(web(r)){id("e4-question-view").textContent=all[0].question;id("e4-answer-view").textContent=all[0].answer;let last=id("e4-answer-view");
+        for(const x of all.slice(1))for(const [kind,text] of [["user",x.question],["",x.answer]]){const n=document.createElement("div");n.className="e4-chat-bubble e4-more-turns "+kind;n.dir="auto";n.textContent=text;last.after(n);last=n;}}
+      dialog.showModal();
     }));
     if(!matches.length)empty(6,loaded?"No chats yet.":"Chats unavailable.");
-    status.textContent=loaded?matches.length+" of "+rows.length+" chats"+(truncated?" (latest 100 only)":""):"Chats unavailable. Reload the page.";
+    status.textContent=loaded?matches.length+" of "+first.length+" chats"+(truncated?" (latest 100 only)":""):"Chats unavailable. Reload the page.";
   }
   id("e4-search").addEventListener("input",renderHistory);
   refresh("list_conversations").then(renderHistory).catch(()=>{loaded=false;renderHistory();});
