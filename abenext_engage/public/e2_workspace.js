@@ -189,7 +189,8 @@
     mobilePolicy(id("e2-mobile_number"));
     if(kind==="followups"&&id("e2-contact"))id("e2-contact").disabled=Boolean(row?.commitment);
     contactPrevious=id("e2-contact")?.value||"";
-    id("e2-form-title").textContent=row?"Edit record":"New record";
+    const what={contacts:"contact",reviews:"call review",followups:"follow-up",commitments:"commitment"}[kind]||"record";
+    id("e2-form-title").textContent=(row?"Edit ":"Add ")+what;id("e2-save").textContent="Save "+what;
     id("e2-message").textContent=Object.values(links).some(x=>x.truncated)?"Link lists show the latest 100 records.":"";
     id("e2-save").disabled=false;
     dialog.showModal();

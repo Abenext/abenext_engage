@@ -1,0 +1,110 @@
+/* Forms and setup steps in the abenext.com style. Loaded after engage.css. */
+body.engage-workspace{--field-line:#8391A7;--pink-line:linear-gradient(90deg,#C20D49,#F2115C,#FF759F)}
+
+/* Page card: soft pink glow and the thin brand line from the website cards. */
+body.engage-workspace .workspace-main>.studio{position:relative;padding:28px 32px 32px;background:radial-gradient(560px 240px at 100% 0,rgba(242,17,92,.08),transparent 68%),#fff}
+body.engage-workspace .workspace-main>.studio::before{content:"";position:absolute;inset:-1px -1px auto;height:4px;border-radius:16px 16px 0 0;background:var(--pink-line)}
+body.engage-workspace .workspace-main>.studio>.studio-heading{margin-bottom:26px;padding:0;border:0;background:none}
+body.engage-workspace .workspace-main>.studio>.studio-heading h2{font-size:28px;font-weight:800;letter-spacing:-.03em}
+body.engage-workspace .workspace-main>.studio>.studio-heading p{margin:4px 0 0;font-size:15px;color:#526178}
+body.engage-workspace .studio-heading .card-icon{width:52px;height:52px;flex:0 0 52px;border-radius:14px;background:#FDE7EF;color:#C20D49;border:0}
+
+/* Setup steps: one rail, one title, no box inside a box. */
+body.engage-workspace .engage-process[data-horizontal-progress="1"],body.engage-workspace #voice-workflow{border:0!important;background:none!important;box-shadow:none!important;padding:0!important;margin:0}
+body.engage-workspace .engage-process[data-horizontal-progress="1"]>.engage-process-heading,body.engage-workspace #voice-workflow>.engage-process-heading{display:none!important}
+body.engage-workspace .engage-horizontal-progress,body.engage-workspace #voice-studio .vs-progress{max-width:none;margin:0 0 8px;padding:20px 16px 16px;border:1px solid #E2E8F0;border-radius:12px;background:#F5F7FA;box-shadow:none}
+body.engage-workspace .engage-horizontal-circle{background:#fff}
+body.engage-workspace .engage-horizontal-step[data-state=done] .engage-horizontal-circle{background:#16794B;border-color:#16794B;color:#fff}
+body.engage-workspace .engage-horizontal-step[aria-current=step]:not([data-state=done]):not([data-state=error]) .engage-horizontal-circle{background:#C20D49;border-color:#C20D49;color:#fff}
+body.engage-workspace .engage-horizontal-step[aria-current=step] .engage-horizontal-circle{outline:4px solid #FDE7EF;outline-offset:0}
+body.engage-workspace .engage-horizontal-name{font-size:13px;font-weight:600;color:#33445F}
+body.engage-workspace .engage-horizontal-step[aria-current=step] .engage-horizontal-name{color:#C20D49}
+body.engage-workspace .engage-process[data-horizontal-progress="1"] .engage-process-step,body.engage-workspace #voice-workflow>.engage-process-step{padding:0!important;margin:0!important;border:0!important;background:none!important;box-shadow:none!important}
+body.engage-workspace .engage-process[data-horizontal-progress="1"] .engage-process-step>summary,body.engage-workspace #voice-workflow>.engage-process-step>summary{display:flex!important;align-items:center;gap:16px;min-height:0;padding:22px 0 16px!important;border:0!important;background:none!important;box-shadow:none!important}
+body.engage-workspace .engage-process[data-horizontal-progress="1"] .engage-process-step>summary .engage-process-marker,body.engage-workspace #voice-workflow>.engage-process-step>summary .engage-process-marker{display:none!important}
+body.engage-workspace .engage-process-copy{flex:1 1 auto;min-width:0}
+body.engage-workspace :is(.engage-process[data-horizontal-progress="1"],#voice-workflow) .engage-process-step>summary .engage-process-copy strong{display:block;font:700 20px/1.3 Manrope,system-ui,sans-serif;letter-spacing:-.015em;color:#000B20!important}
+body.engage-workspace :is(.engage-process[data-horizontal-progress="1"],#voice-workflow) .engage-process-step>summary .engage-process-copy small{display:block;margin-top:4px;font-size:14px;line-height:1.5;color:#526178}
+body.engage-workspace .engage-process-state{flex:0 0 auto;width:auto;padding:6px 12px;border-radius:999px;background:#F5F7FA;color:#526178;font-size:12px;font-weight:600;line-height:1.35;border:0}
+body.engage-workspace .engage-process-step[data-state=done] .engage-process-state{background:#E7F6EE;color:#16794B}
+body.engage-workspace .engage-process-step[data-state=error] .engage-process-state{background:#FEECEB;color:#B42318}
+body.engage-workspace :is(.engage-process[data-horizontal-progress="1"],#voice-workflow) .engage-process-step>.engage-process-body{padding:22px 0 0!important;margin:0!important;border:0!important;border-top:1px solid #E2E8F0!important;border-radius:0!important;background:none!important;box-shadow:none!important}
+body.engage-workspace .engage-process-body>.workspace-summary,body.engage-workspace .engage-process-body>form#provider-form,body.engage-workspace .engage-process-body>#provider-new-section{padding:0!important;margin:0!important;border:0!important;background:none!important;box-shadow:none!important}
+body.engage-workspace :is(#gemini-key-section,#ai-profile-section)>h3{display:none}
+
+/* Fields */
+body.engage-workspace .studio :is(.engage-field-grid,form[id]:not(#ai-settings-form)),body.engage-workspace .provider-dialog form[id]{gap:18px 16px;margin:0 0 18px}
+body.engage-workspace .workspace-main :is(.engage-field-grid,form[id]:not(#ai-settings-form)){grid-template-columns:repeat(auto-fill,minmax(min(100%,max(210px,calc((100% - 34px)/3))),1fr))}
+body.engage-workspace .workspace-main :is(.studio-field>label,.provider-dialog .studio-field>label),body.engage-workspace .provider-dialog .studio-field>label{display:block;margin:0 0 8px;font:600 13px/19px Inter,system-ui,sans-serif!important;color:#000B20!important}
+body.engage-workspace .studio-field :is(input:not([type=checkbox]):not([type=radio]):not([type=file]),select,textarea){width:100%;min-height:48px;padding:12px 14px;border:1px solid var(--field-line);border-radius:8px;background-color:#fff;color:#000B20;font:400 14px/20.5px Inter,system-ui,sans-serif;box-shadow:none;transition:border-color .16s,box-shadow .16s}
+body.engage-workspace .studio-field textarea{min-height:112px;resize:vertical}
+body.engage-workspace .studio-field :is(input,select,textarea):not(:disabled):hover{border-color:#526178}
+body.engage-workspace .studio-field :is(input:not([type=checkbox]):not([type=radio]),select,textarea):focus{outline:none;border-color:#C20D49;box-shadow:0 0 0 3px #FDE7EF}
+body.engage-workspace .studio-field :is(input:disabled,select:disabled,textarea:disabled,input[readonly]){background-color:#F5F7FA;border-color:#E2E8F0;color:#526178}
+body.engage-workspace .studio-field select:not([multiple]){appearance:none;-webkit-appearance:none;padding-inline-end:40px;text-overflow:ellipsis;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='none' stroke='%23526178' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m4 6 4 4 4-4'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 14px center}
+body.engage-workspace .studio-field ::placeholder{color:#6B7A92}
+body.engage-workspace .studio-field input.engage-stored::placeholder{color:#000B20}
+body.engage-workspace .engage-secret-field input{padding-inline-end:48px!important}
+body.engage-workspace .studio-help{font-size:13px;line-height:1.55;color:#526178}
+body.engage-workspace .studio-field>.studio-help{margin:8px 0 0}
+
+/* Tick boxes read as one tappable row. */
+body.engage-workspace :is(.studio,.provider-dialog) label:has(>input[type=checkbox]){display:flex;align-items:flex-start;gap:12px;margin:10px 0;padding:13px 14px;border:1px solid #E2E8F0;border-radius:8px;background:#fff;color:#000B20;font:400 14px/1.45 Inter,system-ui,sans-serif!important;cursor:pointer;transition:border-color .16s,background .16s}
+body.engage-workspace :is(.studio,.provider-dialog) label:has(>input[type=checkbox]:not(:disabled)):hover{border-color:#A8B5C9}
+body.engage-workspace :is(.studio,.provider-dialog) label:has(>input[type=checkbox]:checked){border-color:#C20D49;background:#FFF6F9}
+body.engage-workspace :is(.studio,.provider-dialog) label>input[type=checkbox]{flex:0 0 18px;width:18px;height:18px;margin:1px 0 0;accent-color:#C20D49}
+body.engage-workspace label[hidden]{display:none!important}
+body.engage-workspace .provider-list-toolbar label:has(>input[type=checkbox]),body.engage-workspace :is(td,th) label:has(>input[type=checkbox]){margin:0;padding:0;border:0;background:none}
+
+/* Messages: tinted note with an icon instead of a coloured edge. */
+body.engage-workspace .workspace-main p[data-engage-status]{display:flex;align-items:flex-start;gap:10px;width:fit-content;max-width:100%;margin:12px 0;padding:11px 14px;border:0!important;border-radius:8px;font-size:13px;font-weight:500;line-height:1.45}
+body.engage-workspace .workspace-main p[data-engage-status]::before{content:"";flex:0 0 18px;height:18px;background:currentColor;-webkit-mask:var(--note) center/18px no-repeat;mask:var(--note) center/18px no-repeat}
+body.engage-workspace p[data-engage-status=success]{--note:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Cpath d='m8.5 12 2.5 2.5 4.5-5'/%3E%3C/svg%3E");background:#E7F6EE!important;color:#16794B!important}
+body.engage-workspace p[data-engage-status=warning],body.engage-workspace p[data-engage-status=error]{--note:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Cpath d='M12 7.5v5.5M12 16.4v.1'/%3E%3C/svg%3E")}
+body.engage-workspace p[data-engage-status=warning]{background:#FFF3D6!important;color:#925400!important}
+body.engage-workspace p[data-engage-status=error]{background:#FEECEB!important;color:#B42318!important}
+body.engage-workspace p[data-engage-status=working],body.engage-workspace p[data-engage-status=stopped]{--note:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Cpath d='M12 7v5l3 2'/%3E%3C/svg%3E");background:#F5F7FA!important;color:#33445F!important}
+
+/* Buttons */
+body.engage-workspace :is(.studio-buttons,.engage-page-actions,.vs-step-nav,.provider-dialog-footer) :is(button,a.directory-open,a.studio-reset):not(.engage-row-menu-trigger){min-height:46px;padding:0 20px;border-radius:8px;font:600 14px/19px Inter,system-ui,sans-serif;transition:background .16s,border-color .16s,transform .16s}
+body.engage-workspace .studio-buttons{gap:10px;margin-top:20px}
+body.engage-workspace :is(.studio-buttons,.vs-step-nav,.provider-dialog-footer) .studio-reset:not([data-test-state]){background:#fff;border:1px solid var(--field-line);color:#000B20}
+body.engage-workspace :is(.studio-buttons,.vs-step-nav,.provider-dialog-footer) .studio-reset:not(:disabled):not([data-test-state]):hover{background:#F5F7FA;border-color:#526178}
+body.engage-workspace :is(button,a.directory-open):focus-visible{outline:2px solid #C20D49;outline-offset:3px}
+
+/* Pop-up forms */
+body.engage-workspace dialog.provider-dialog[open]:modal{width:min(720px,calc(100vw - 32px));padding:0;border:0;border-radius:16px;background:#fff;box-shadow:0 16px 48px rgba(0,11,32,.22)}
+body.engage-workspace dialog.provider-dialog:modal>.provider-dialog-header{position:relative;padding:22px 24px 18px;border-bottom:1px solid #E2E8F0;background:radial-gradient(420px 160px at 100% 0,rgba(242,17,92,.10),transparent 70%),#fff}
+body.engage-workspace dialog.provider-dialog:modal>.provider-dialog-header::before{content:"";position:absolute;inset:0 0 auto;height:4px;background:var(--pink-line)}
+body.engage-workspace dialog.provider-dialog:modal>.provider-dialog-header h3{margin:0;font:700 20px/1.3 Manrope,system-ui,sans-serif;letter-spacing:-.015em}
+body.engage-workspace dialog.provider-dialog:modal>.provider-dialog-body{padding:24px}
+body.engage-workspace dialog.provider-dialog:modal>.provider-dialog-body form[id]{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))!important}
+body.engage-workspace dialog.provider-dialog:modal>.provider-dialog-footer{padding:16px 24px;border-top:1px solid #E2E8F0;background:#F5F7FA}
+
+/* Page-level save buttons and plain two-part pages */
+body.engage-workspace .workspace-main .studio-save{min-height:46px!important;padding:0 20px!important;font:600 14px/19px Inter,system-ui,sans-serif}
+body.engage-workspace .workspace-main>.studio .studio-grid>.studio-form{padding:0;border:0;background:none;box-shadow:none}
+body.engage-workspace .workspace-main>.studio .studio-grid:has(>.studio-preview){gap:32px;align-items:start}
+body.engage-workspace .workspace-main>.studio .studio-preview{border:1px solid #E2E8F0;border-radius:12px;background:#F5F7FA;padding:20px}
+body.engage-workspace .workspace-main :is(form,.studio-form) h3{font-size:17px;font-weight:700;margin:6px 0 0}
+body.engage-workspace .studio-help a:not([class]){color:#C20D49;font-weight:600}
+body.engage-workspace .directory-dialog-panel:not([data-directory-panel=Skype]){padding:0!important;margin:20px 0 0!important;border:0!important;background:none!important;box-shadow:none!important;min-height:0!important}
+body.engage-workspace .directory-dialog-panel:not([data-directory-panel=Skype]) .directory-top{display:none}
+
+/* Folded extras */
+body.engage-workspace :is(.engage-optional,.engage-credential-notes,.provider-setup-manual){border:1px solid #E2E8F0;border-radius:10px;background:#fff}
+body.engage-workspace :is(.engage-optional,.engage-credential-notes)>summary{color:#C20D49;font-weight:600}
+
+@media(max-width:650px){
+ body.engage-workspace .workspace-main>.studio{padding:22px 16px 20px}
+ body.engage-workspace .workspace-main>.studio>.studio-heading h2{font-size:23px}
+ body.engage-workspace .engage-horizontal-progress,body.engage-workspace #voice-studio .vs-progress{padding:14px 8px 12px}
+ body.engage-workspace :is(.engage-process[data-horizontal-progress="1"],#voice-workflow) .engage-process-step>summary{flex-wrap:wrap;gap:10px}
+ body.engage-workspace dialog.provider-dialog:modal>.provider-dialog-body form[id]{grid-template-columns:minmax(0,1fr)!important}
+ body.engage-workspace .studio-buttons{flex-wrap:wrap}
+ body.engage-workspace .studio-buttons :is(button,a.directory-open):not([hidden]){flex:1 1 100%;justify-content:center}
+}
+body.engage-workspace :is(.studio-buttons,.provider-dialog-footer) [hidden]{display:none!important}
+/* Save stays in reach on long pop-ups. */
+body.engage-workspace dialog.provider-dialog:modal>.provider-dialog-footer{position:sticky;bottom:0;z-index:2}
+body.engage-workspace dialog.provider-dialog:modal>.provider-dialog-header{position:sticky;top:0;z-index:2}

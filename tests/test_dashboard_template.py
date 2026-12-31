@@ -455,6 +455,13 @@ class DashboardTests(unittest.TestCase):
         self.assertIn('data.saved===true&&data.configured===true',js)
         self.assertIn('Account configuration saved successfully.',js)
 
+    def test_form_style_loads_last_and_old_wording_is_gone(self):
+        html=self.render("engage_ai_settings")
+        self.assertLess(html.index("engage.css?"),html.index("engage_forms.css?"))
+        script=(ROOT/"abenext_engage/public/ai_settings.js").read_text()
+        for old in ("runtime pending","adapter required","No automatic fallback"):
+            self.assertNotIn(old,html+script+(ROOT/"abenext_engage/ai_provider_policy.py").read_text())
+
     def test_provider_refresh_and_inline_account_setup(self):
         html=self.render('engage_providers')
         self.assertIn('id="provider-refresh"',html)

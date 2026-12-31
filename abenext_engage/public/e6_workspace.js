@@ -46,7 +46,7 @@
     let ready=false,busy=false;
     function fill(data){Object.keys(fields).forEach(k=>{fields[k].value=data[k]??"";});}
     function sync(){Object.values(fields).forEach(f=>f.disabled=!ready||busy||!csrf);id("e6-save").disabled=!ready||busy||!csrf;}
-    api("get_settings").then(data=>{fill(data);ready=true;status.textContent="Preferences loaded.";}).catch(()=>{status.textContent="Settings unavailable. Verify schema and workers.";}).finally(sync);
+    api("get_settings").then(data=>{fill(data);ready=true;status.textContent="";}).catch(()=>{status.textContent="Settings unavailable. Verify schema and workers.";}).finally(sync);
     form.addEventListener("submit",async e=>{
       e.preventDefault();if(!ready||busy||!csrf||!form.reportValidity())return;
       const values=Object.fromEntries(Object.entries(fields).map(([k,v])=>[k,v.value]));
