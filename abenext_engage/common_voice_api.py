@@ -25,16 +25,20 @@ def runtime():
 def cooldown_path():
     return private_dir()/"engage-site-voice-preview.last"
 
+# Only stops accidental double clicks. Requests never overlap (attempt_lock) and
+# each one is counted by the licence, so a long wait adds nothing.
+WAIT=3
+
 def cooldown_seconds():
     try:
         last=float(read_cipher(cooldown_path()))
         if not math.isfinite(last):
-            return 60
-        return max(0, min(60, math.ceil(60-(time.time()-last))))
+            return WAIT
+        return max(0, min(WAIT, math.ceil(WAIT-(time.time()-last))))
     except FileNotFoundError:
         return 0
     except (ValueError,OSError):
-        return 60
+        return WAIT
 
 def cooldown_ready():
     return cooldown_seconds()==0
@@ -65,8 +69,6 @@ def capability(agent):
     python=private_dir()/"engage-e1-venv/bin/python"
     if not python.is_file():
         return {"ready":False,"reason":"Private audio runtime unavailable."}
-    if not cooldown_ready():
-        return {"ready":False,"reason":"Voice preview cooldown active. Refresh after 60 seconds."}
     return {"ready":True,"reason":provider+" — ready for consent-based fictional voice playback."}
 
 @frappe.whitelist(methods=["POST"])
@@ -85,7 +87,7 @@ def run(agent,confirmation=None):
         language="Urdu" if doc.language=="Urdu" else "English"
         with attempt_lock(private):
             if not cooldown_ready():
-                return {"verified":False,"reason":"Voice preview cooldown active."}
+                return {"verified":False,"reason":"Please wait a few seconds and try again."}
             if provider=="Google Gemini":
                 from abenext_engage.gemini_setup import load
                 key=load()

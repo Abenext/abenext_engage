@@ -177,7 +177,7 @@ def ask_selected(agent,session_label,language,question,source_id,confirmation=No
         frappe.throw("Select a saved agent and reviewed source")
     with attempt_lock(private_dir()):
         if not cooldown_ready():
-            return {"verified":False,"reason":"Site preview cooldown active; wait 60 seconds before another request."}
+            return {"verified":False,"reason":"Please wait a few seconds and try again."}
         try:
             doc,config=selected_profile(agent)
             if language!=doc.language:
