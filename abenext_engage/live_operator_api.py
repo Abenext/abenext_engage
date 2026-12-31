@@ -112,6 +112,8 @@ def start_call(agent,number,revision,request_id,contact_permission=False,charges
         if (stopped() or not saved or saved["agent"]!=agent or saved["revision"]!=revision or saved["route"]!=fingerprint
                 or selected_contact_number(contact_id)!=number or not permits(saved["settings"],"outgoing",number) or not isinstance(request_id,str) or not REQUEST.fullmatch("out:"+request_id)):
             raise PermissionError("Exact saved route and request required")
+        from abenext_engage.live_call_ledger import Ledger
+        Ledger(private_dir()).note_contact("out:"+request_id,contact_id)
         return exchange(private_dir(),{"action":"start","agent":agent,"revision":revision,"number":number,"request":request_id,
                      "contact_permission":True,"charges_confirmed":True,"confirmation":confirmation},timeout=40)
     except Exception:return {"submitted":False,"uncertain":True,"reason":"Call submission not confirmed; review history before retrying."}

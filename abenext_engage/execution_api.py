@@ -192,7 +192,7 @@ def authorize_callback(follow_up,rule,approval_digest,rule_revision,contact_perm
         doc=frappe.get_doc({"doctype":DT,"follow_up":follow_up,"rule":rule,
              "action_type":"Callback","scheduled_utc":utc(plan["scheduled_utc"]).isoformat(timespec="microseconds"),
              "state":"Scheduled","attempts":0,"last_outcome":"Not attempted",
-             "reason":"Explicit callback approved; waiting for scheduler","rule_revision":rr,
+             "reason":"Approved; will be called at this time","rule_revision":rr,
              "follow_revision":record["modified"],"mode":LIVE_MODE,"approval_digest":plan["digest"],
              "approval_until":plan["until"],"approved_route_digest":plan["route_digest"]})
         doc.flags.engage_callback_write=True
@@ -265,6 +265,16 @@ def process_callbacks():
                     except (ValueError,PermissionError):
                         change={"state":"Blocked","last_outcome":{"busy":"Busy","no-answer":"No answer","failed":"Failed","canceled":"Cancelled"}.get(terminal,"Uncertain"),"reason":"Approval or source unavailable; no retry"}
                     callback_write(doc,change)
+                    if doc.state=="Blocked" and doc.last_outcome in ("No answer","Busy"):
+                        # The call result is kept even if the next follow-up cannot be made.
+                        frappe.db.savepoint("engage_next_follow_up")
+                        try:
+                            from abenext_engage.unanswered_followups import after_callback
+                            new=after_callback(doc,"out:"+callback_request(doc.name,doc.attempts))
+                            if new:callback_write(doc,{"reason":"Not answered; new follow-up created for "+str(new.due_date)+" "+str(new.due_time)[:5]})
+                        except Exception:
+                            frappe.db.rollback(save_point="engage_next_follow_up")
+                            frappe.log_error(title="Engage: next follow-up not created")
             frappe.db.commit()
         names=frappe.get_all(DT,filters={"mode":LIVE_MODE,"state":["in",["Scheduled","Retry scheduled"]],
                               "scheduled_utc":["<=",now().isoformat(timespec="microseconds")]},

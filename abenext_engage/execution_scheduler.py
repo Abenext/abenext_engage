@@ -10,6 +10,8 @@ def tick():
     result=auto_followups_tick()
     if result.get("created"):
         frappe.db.commit()
+    from abenext_engage.unanswered_followups import tick as unanswered_tick
+    unanswered_tick()
     from abenext_engage.execution_api import callbacks_enabled,process_callbacks
     if callbacks_enabled():
         try:

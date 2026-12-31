@@ -42,7 +42,7 @@ class DashboardTests(unittest.TestCase):
         self.assertIn("toolbar.append(control)",shared)
         self.assertIn('["e3-queue-rule","e3-state-filter"]',shared)
         self.assertIn("attachControl(originalSearch)",shared)
-        self.assertIn("eligible.length===1",queue)
+        self.assertIn('r.action_type==="Callback"',queue)
         self.assertIn("selectedRule?{rule:selectedRule}:{}",queue)
         self.assertIn("def queue_preview(rule=None):",api)
         self.assertIn("bool(config and callbacks_enabled()",api)
@@ -55,7 +55,7 @@ class DashboardTests(unittest.TestCase):
         self.assertIn("plan.eligible===false",js)
         self.assertIn("note(plan.reason",js)
         self.assertIn("engage-callback-reason",js)
-        self.assertIn('EngageNotice.confirm(text,"Authorize scheduled callback")',js)
+        self.assertIn('EngageNotice.confirm(text,"Approve this call?")',js)
         self.assertNotIn('EngageNotice.report("Callback not confirmed.',js)
 
     def test_shared_three_dot_record_actions(self):
@@ -302,7 +302,7 @@ class DashboardTests(unittest.TestCase):
         self.assertIn("Schedule AI Callback",js)
         self.assertIn('callbackApi("direct_callback_options"',js)
         self.assertIn('callbackApi("callback_preview"',js)
-        self.assertIn('EngageNotice.confirm(text,"Authorize scheduled callback")',js)
+        self.assertIn('EngageNotice.confirm(text,"Approve this call?")',js)
         self.assertIn('callbackApi("authorize_callback"',js)
         self.assertIn("def direct_callback_options(kind,name):",api)
         self.assertIn('if len(linked)!=1:',api)

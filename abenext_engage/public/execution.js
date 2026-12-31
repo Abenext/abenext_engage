@@ -17,7 +17,7 @@
     body.replaceChildren();
     for(const row of rows){
       const tr=document.createElement("tr");
-      for(const value of [labels[row.follow_up]||row.follow_up,"Callback",row.scheduled_utc,row.state,row.attempts,[row.last_outcome,row.reason].filter(Boolean).join(" · ")]){
+      for(const value of [labels[row.follow_up]||row.follow_up,"Callback",(row.scheduled_utc||"").slice(0,16).replace("T"," "),row.state==="Blocked"&&["No answer","Busy"].includes(row.last_outcome)?"Not answered":row.state,row.attempts,[row.last_outcome,row.reason].filter(Boolean).join(" · ")]){
         const td=document.createElement("td");td.textContent=value??"—";tr.append(td);
       }
       const actions=document.createElement("td");

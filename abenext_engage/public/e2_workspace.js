@@ -100,11 +100,10 @@
       if(plan.eligible!==true){note(plan.reason||"Callback eligibility not confirmed.","warning");return;}
       if(!plan.digest||!plan.rule_revision)throw Error("Invalid plan");
       const ruleName=options.rules.find(r=>r.name===rule)?.label||"Selected callback rule";
-      const text="Schedule AI callback to "+plan.number+" at "+plan.scheduled_local+
-        " for: "+plan.subject+". Rule: "+ruleName+". Up to "+plan.max_attempts+" paid attempts, each limited to "+plan.max_seconds+
-        " seconds. Dispatch may occur within five minutes of the due time and before approval expires at "+plan.until+
-        ". Confirm only if the recipient agreed to the callback and permitted retries, provider charges are authorized, and the purpose may be shared with the AI after consent.";
-      if(!await window.EngageNotice.confirm(text,"Authorize scheduled callback")){callbackFeedback.delete(row.name);return;}
+      const text="The AI agent will call "+plan.number+" at "+plan.scheduled_local.slice(0,16).replace("T"," ")+" about: "+plan.subject+
+        ". If nobody answers it tries again, up to "+plan.max_attempts+" call(s) in total, each up to "+Math.ceil(plan.max_seconds/60)+
+        " min. Confirm that this person agreed to be called, that the subject may be shared with the AI, and that you accept the call charges.";
+      if(!await window.EngageNotice.confirm(text,"Approve this call?")){callbackFeedback.delete(row.name);return;}
       note("Saving callback authorization…","working");
       submitted=true;
       const saved=await callbackApi("authorize_callback",{...links,approval_digest:plan.digest,rule_revision:plan.rule_revision,

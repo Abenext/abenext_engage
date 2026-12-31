@@ -11,6 +11,8 @@ from abenext_engage.provider_credentials import private_dir
 
 RUNTIME="abenext_engage_live_runtime_enabled"
 ACCEPTANCE="abenext_engage_live_owner_acceptance"
+CALLBACKS="abenext_engage_live_callbacks_enabled"
+PUBLIC_SEARCH="abenext_engage_live_public_search"
 
 
 def _need(text,url=None):
@@ -40,6 +42,12 @@ def _snapshot_need(exc,settings):
     return _need("The saved setup could not be confirmed. Save Call settings again.")
 
 
+def _followups():
+    from abenext_engage.unanswered_followups import plan
+    flag=frappe.conf.get(CALLBACKS)
+    return {"calls":type(flag) is int and flag==1,"unanswered":plan()}
+
+
 def _state(agent):
     from abenext_engage.engage_license_api import offline_state,_v2_load
     from abenext_engage.live_admission import stopped
@@ -48,7 +56,7 @@ def _state(agent):
     from abenext_engage.live_phone_api import load
     from abenext_engage.live_route_source import snapshot,flag
     from abenext_engage.live_runtime_api import local_health
-    out={"on":False,"starting":False,"changed":False,"digest":None,"needs":[],"agent_need":None,"incoming_url":None,"outgoing":False}
+    out={"on":False,"starting":False,"changed":False,"digest":None,"needs":[],"agent_need":None,"incoming_url":None,"outgoing":False,"followups":_followups()}
     out["agent_need"]=_agent_need(agent)
     saved=None
     try:saved=load()
@@ -90,6 +98,32 @@ def status(agent):
     require_admin()
     if not valid_id(agent):frappe.throw("Choose a saved agent")
     return _state(agent)
+
+
+@frappe.whitelist(methods=["POST"])
+def save_followups(calls=False,unanswered=None):
+    """Follow-up choices in Call settings. A changed call choice needs calling turned on again."""
+    require_admin()
+    from abenext_engage.unanswered_followups import SETTING
+    from abenext_engage.unanswered_policy import CHOICES
+    if not protected_post() or type(calls) is not bool or unanswered not in CHOICES:
+        frappe.throw("Choose the follow-up settings",frappe.PermissionError)
+    if calls and frappe.conf.get(PUBLIC_SEARCH):
+        return {"saved":False,"reason":"Automatic follow-up calls cannot be used together with public search.",**_followups()}
+    from abenext_engage.engage_license_api import require_writable
+    from abenext_engage.e1_policy import attempt_lock
+    from frappe.installer import update_site_config
+    with attempt_lock(private_dir()):
+        require_writable()
+        old=_followups()
+        if old["calls"]!=calls:update_site_config(CALLBACKS,int(calls))
+        if old["unanswered"]!=unanswered:update_site_config(SETTING,unanswered)
+        rule="ABX Engage Automation Rule"
+        if calls and not frappe.db.exists(rule,{"action_type":"Callback","status":"Draft"}):
+            frappe.get_doc({"doctype":rule,"rule_name":"Call back, up to 3 tries","action_type":"Callback",
+                "lead_minutes":0,"max_retries":2,"retry_minutes":30,"status":"Draft"}).insert(ignore_permissions=True)
+        frappe.db.commit()
+    return {"saved":True,**_followups()}
 
 
 @frappe.whitelist(methods=["POST"])

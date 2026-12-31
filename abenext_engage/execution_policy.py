@@ -36,6 +36,12 @@ def callback_route_allowed(route):
                  or (route.get("authorization_mode")=="central" and route.get("central_callback_entitled") is True)))
 
 
+def callback_number_policy(route):
+    """Commercial sites follow their saved number policy, like a hand-started call.
+    The exact number is still shown and approved for every follow-up."""
+    return route.get("authorization_mode")=="central" or route["settings"]["outgoing_mode"]=="approved"
+
+
 def central_callback_until(record,rule,route,now):
     """Bounded deterministic approval window, never an extension of a signed grant."""
     rule=validate_rule(rule)
@@ -61,7 +67,7 @@ def callback_approval(record,rule,contact,route,until,now):
         raise PermissionError("Approved callback authorization required")
     if route["settings"].get("automatic_greeting") is not True:
         raise PermissionError("Enable the saved automatic greeting for scheduled callbacks")
-    if route["settings"]["outgoing_mode"]!="approved" or not permits(route["settings"],"outgoing",contact.get("mobile_number")):
+    if not callback_number_policy(route) or not permits(route["settings"],"outgoing",contact.get("mobile_number")):
         raise PermissionError("Contact mobile number must be approved")
     if contact.get("status")!="Active" or record.get("contact")!=contact.get("name"):
         raise PermissionError("Active exact contact required")

@@ -5,6 +5,8 @@ const id=k=>document.getElementById(k),agent=id("studio-agent"),panel=id("go-liv
 if(!agent||!panel)return;
 const csrf=document.querySelector('meta[name="engage-csrf"]')?.content;
 const title=id("go-live-title"),note=id("go-live-note"),needs=id("go-live-needs"),accept=id("go-live-accept"),acceptRow=id("go-live-accept-row"),on=id("go-live-on"),off=id("go-live-off"),incoming=id("go-live-incoming"),call=id("go-live-call"),problem=id("studio-agent-need"),label=id("live-step-4-state");
+const calls=id("follow-up-calls"),again=id("follow-up-unanswered"),followBox=id("follow-up-settings"),outgoing=id("live-phone-outgoing");
+let followDirty=false;
 let state=null,busy=false,run=0,timer=0;
 async function api(method,data,post=false){
  let url="/api/method/abenext_engage.go_live_api."+method;
@@ -30,6 +32,8 @@ function paint(message){
  incoming.hidden=!d?.incoming_url;id("go-live-incoming-url").textContent=d?.incoming_url||"";
  call.hidden=!(live&&d.outgoing);
  step.dataset.state=live?"done":"pending";label.textContent=live?"On":d?.starting?"Starting":"Off";
+ if(d?.followups&&!followDirty){calls.checked=d.followups.calls;again.value=d.followups.unanswered;}
+ followBox.hidden=!outgoing.checked;
  const badge=id("engage-site-status");if(badge&&d&&/^Live calling/.test(badge.textContent.trim()))badge.lastChild.textContent=live?"Live calling on":"Live calling off";
  const first=id("voice-step-agent");
  if(agent.value&&d){first.dataset.state=d.agent_need?"error":"done";id("voice-step-agent-state").textContent=d.agent_need?"Needs attention":"Ready";}
@@ -53,5 +57,18 @@ off.addEventListener("click",async()=>{if(!off.disabled&&await window.EngageNoti
 agent.addEventListener("change",()=>{state=null;paint();load();});
 window.addEventListener("engage-live-config-updated",()=>load());
 id("live-operator-stop").addEventListener("click",()=>setTimeout(()=>load(),4000));
+for(const el of [calls,again])el.addEventListener("change",()=>{followDirty=true;});
+outgoing.addEventListener("change",()=>{followBox.hidden=!outgoing.checked;});
+window.addEventListener("engage-live-config-updated",()=>{followBox.hidden=!outgoing.checked;});
+// Saved together with the other call settings.
+window.EngageFollowups={
+ get calls(){return outgoing.checked&&calls.checked;},
+ async save(){
+  if(!state?.followups||(state.followups.calls===this.calls&&state.followups.unanswered===again.value)){followDirty=false;return;}
+  const d=await api("save_followups",{calls:this.calls,unanswered:again.value},true);
+  if(d.saved!==true)throw Error(d.reason||"Not saved");
+  followDirty=false;state.followups={calls:d.calls,unanswered:d.unanswered};
+ }
+};
 paint();load();
 })();

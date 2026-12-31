@@ -107,8 +107,8 @@ class Production:
             r=await self.current()
             if (r["agent"],r["revision"])!=(data["agent"],data["revision"]) or not permits(r["settings"],"outgoing",data["number"]):
                 raise PermissionError("Exact saved route and approved destination required")
-            from abenext_engage.execution_policy import callback_route_allowed
-            if scheduled and (r["digest"]!=data["route_digest"] or not callback_route_allowed(r) or r["settings"]["outgoing_mode"]!="approved"):
+            from abenext_engage.execution_policy import callback_route_allowed,callback_number_policy
+            if scheduled and (r["digest"]!=data["route_digest"] or not callback_route_allowed(r) or not callback_number_policy(r)):
                 raise PermissionError("Exact approved callback route required")
             # Bind the operator selection throughout the dispatch; do not silently use a newly saved agent.
             async def exact():

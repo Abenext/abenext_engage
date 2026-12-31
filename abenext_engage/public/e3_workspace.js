@@ -45,7 +45,7 @@
       const q=id("e3-search").value.trim().toLowerCase();
       const matches=rules.filter(r=>[r.rule_name,r.action_type,r.status].some(v=>String(v||"").toLowerCase().includes(q)));
       rowsEl.replaceChildren();
-      matches.forEach(r=>row([r.rule_name,r.action_type,r.lead_minutes,r.max_retries,r.retry_minutes,r.status],"Edit",()=>open(r),!loaded||!csrf||busy));
+      matches.forEach(r=>row([r.rule_name,r.action_type,r.lead_minutes,r.max_retries,r.retry_minutes,r.status==="Draft"?"Active":r.status],"Edit",()=>open(r),!loaded||!csrf||busy));
       if(!matches.length)empty(7,loaded?"No matching rules.":"Rules unavailable.");
       status.textContent=loaded?matches.length+" of "+rules.length+" rules"+(truncated?" (latest 100 only)":""):"Automation unavailable. Verify schema and application workers.";
       id("e3-new").disabled=!loaded||!csrf||busy;
@@ -83,10 +83,10 @@
     const matches=rows.filter(r=>!filter.value||(r.callback_state||r.state)===filter.value);
     matches.forEach(r=>{
       const note=feedback.get(rule.value+":"+r.name);
-      const actions=row([r.subject,r.contact_name,r.scheduled_local||"—",r.scheduled_utc,r.callback_state||r.state,note?.text||r.callback_reason||(r.state==="Blocked"?r.reason:!rule.value?r.reason:liveCallbacks?"Ready for eligibility check":"Calling is not enabled on this site")]);
+      const actions=row([r.subject,r.contact_name,(r.scheduled_local||"—").slice(0,16).replace("T"," "),(r.scheduled_utc||"—").slice(0,16).replace("T"," "),r.callback_state||r.state,note?.text||r.callback_reason||(r.state==="Blocked"?r.reason:!rule.value?r.reason:liveCallbacks?(Date.parse(r.scheduled_utc)<Date.now()-300000?"Time has passed. Set a new date in Follow-ups.":"Ready to approve"):"Calling is not enabled on this site")]);
       const reason=actions.previousElementSibling;reason.classList.add("engage-callback-reason");reason.setAttribute("aria-live","polite");if(note)reason.dataset.kind=note.kind;
       if(liveCallbacks&&!r.callback_state&&r.state!=="Blocked"){
-        const b=document.createElement("button");b.type="button";b.className="studio-reset";b.textContent="Authorize Callback";
+        const b=document.createElement("button");b.type="button";b.className="studio-reset";b.textContent="Approve Call";
         b.disabled=!queueReady||callbackBusy||!csrf;b.addEventListener("click",()=>authorize(r));actions.append(b);
       }
     });
@@ -126,11 +126,10 @@
       if(rule.value!==links.rule){feedback.delete(key);return;}
       if(plan.eligible===false){note(plan.reason,"warning");return;}
       if(!plan.digest||!plan.rule_revision){note("Eligibility not confirmed. Refresh and check Voice Studio.","warning");return;}
-      const text="Authorize a scheduled AI callback to "+plan.number+" at "+plan.scheduled_local+
-        " for: "+plan.subject+". Up to "+plan.max_attempts+" paid attempt(s), each limited to "+plan.max_seconds+
-        " seconds. Dispatch may occur within five minutes of the due time, only before approval expires at "+plan.until+
-        ". By confirming, you verify that this recipient agreed to the callback, including permitted retries, and authorize provider charges and sharing the purpose with the AI after consent.";
-      if(!await window.EngageNotice.confirm(text,"Authorize scheduled callback")){feedback.delete(key);return;}
+      const text="The AI agent will call "+plan.number+" at "+plan.scheduled_local.slice(0,16).replace("T"," ")+" about: "+plan.subject+
+        ". If nobody answers it tries again, up to "+plan.max_attempts+" call(s) in total, each up to "+Math.ceil(plan.max_seconds/60)+
+        " min. Confirm that this person agreed to be called, that the subject may be shared with the AI, and that you accept the call charges.";
+      if(!await window.EngageNotice.confirm(text,"Approve this call?")){feedback.delete(key);return;}
       if(rule.value!==links.rule){feedback.delete(key);return;}
       note("Saving authorization…","working");renderQueue();
       const saved=await callbackApi("authorize_callback",{...links,approval_digest:plan.digest,rule_revision:plan.rule_revision,
@@ -143,5 +142,5 @@
     }finally{callbackBusy=false;renderQueue();}
   }
   rule.addEventListener("change",refreshQueue);filter.addEventListener("change",renderQueue);id("e3-refresh").addEventListener("click",refreshQueue);
-  loadRules().then(()=>{rule.replaceChildren(new Option("All follow-ups / choose rule",""));rules.forEach(r=>rule.add(new Option(r.rule_name+" — "+r.action_type,r.name)));rule.disabled=!rules.length;const eligible=rules.filter(r=>r.status==="Draft");if(eligible.length===1&&!truncated)rule.value=eligible[0].name;return refreshQueue();}).catch(()=>{status.textContent="Rule list unavailable.";refreshQueue();});
+  loadRules().then(()=>{rule.replaceChildren(new Option("All follow-ups / choose rule",""));rules.forEach(r=>rule.add(new Option(r.rule_name+" — "+r.action_type,r.name)));rule.disabled=!rules.length;const eligible=rules.filter(r=>r.status==="Draft"&&r.action_type==="Callback");if(eligible.length)rule.value=eligible[0].name;return refreshQueue();}).catch(()=>{status.textContent="Rule list unavailable.";refreshQueue();});
 })();

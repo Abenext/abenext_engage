@@ -68,6 +68,7 @@ class Ledger:
             db.execute("CREATE TABLE IF NOT EXISTS central_call_claim (request TEXT PRIMARY KEY REFERENCES attempts(request), digest TEXT NOT NULL)")
             db.execute("CREATE TABLE IF NOT EXISTS live_callback_context (request TEXT PRIMARY KEY REFERENCES attempts(request), payload BLOB NOT NULL)")
             db.execute("CREATE TABLE IF NOT EXISTS live_route_archive (digest TEXT PRIMARY KEY, payload BLOB NOT NULL)")
+            db.execute("CREATE TABLE IF NOT EXISTS call_contact (request TEXT PRIMARY KEY, contact TEXT NOT NULL)")
             db.execute("CREATE TABLE IF NOT EXISTS live_end_requests (request TEXT PRIMARY KEY REFERENCES attempts(request))")
             db.execute("CREATE TABLE IF NOT EXISTS live_carrier_observation (request TEXT PRIMARY KEY REFERENCES attempts(request), status TEXT NOT NULL, duration_seconds INTEGER, observed_at TEXT NOT NULL)")
             db.execute("""CREATE TABLE IF NOT EXISTS media_tickets(
@@ -152,6 +153,22 @@ class Ledger:
             purpose=unseal(self.private,request,"callback_purpose",row[0]).decode("utf-8")
             db.execute("DELETE FROM live_callback_context WHERE request=?",(request,))
             return purpose
+
+    def note_contact(self,request,contact):
+        """Which saved contact a hand-started call is for. No number is kept."""
+        if not isinstance(request,str) or not request.startswith("out:") or not REQUEST.fullmatch(request):raise Denied("Invalid request")
+        with self.transaction() as db:
+            db.execute("INSERT OR IGNORE INTO call_contact(request,contact) VALUES(?,?)",(request,contact))
+
+    def finished_contact_calls(self):
+        """Only calls with a confirmed carrier result; uncertain calls stay untouched."""
+        with self.transaction() as db:
+            return [dict(row) for row in db.execute("""SELECT c.request,c.contact,a.terminal FROM call_contact c
+                JOIN attempts a ON a.request=c.request WHERE a.state='terminal' ORDER BY a.created LIMIT 50""").fetchall()]
+
+    def forget_contact_call(self,request):
+        with self.transaction() as db:
+            db.execute("DELETE FROM call_contact WHERE request=?",(request,))
 
     def callback_observation(self,request):
         """Read exact durable carrier outcome; never infer from a missing row."""
