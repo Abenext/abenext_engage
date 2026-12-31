@@ -21,7 +21,7 @@
       return d.message;
     }
     function render(d){
-      activated=d.activated===true||d.activation_pending===true||d.ok===true;
+      activated=d.activated===true;
       const state={active:"Active",grace:"Grace period",read_only:"Read-only"}[d.state]||"Not verified";
       id("v2-license-state").textContent=id("v2-entitlement").textContent=state;
       id("v2-license-reason").textContent=(d.reason||"").replaceAll("_"," ");
@@ -29,7 +29,9 @@
       id("v2-paid-through").textContent=d.paid_through?"Paid through "+d.paid_through+(d.renew_reminder?" · Renew by "+d.grace_until:""):"";
       id("v2-meters").textContent=Object.entries(d.meters||{}).map(([k,v])=>k+": "+v.remaining+" remaining").join(" · ")||"—";
       id("v2-access").textContent=["active","grace"].includes(d.state)?"Enabled by entitlement":"Read-only";
-      msg.textContent=d.activation_pending?"Prior activation unconfirmed. Contact Abenext support.":d.renew_reminder?"Renew your subscription before grace ends.":d.needs_refresh?"Licence refresh due.":"Stored licence checked.";
+      msg.textContent=d.reactivation_required?"The licence key saved on this site is missing. Ask Abenext for a new activation code and enter it here."
+        :d.activated&&d.activation_pending?"Activation is not complete. Select Check License."
+        :d.activation_pending?"The last activation was not confirmed. Try the code again, or ask Abenext for a new one.":d.renew_reminder?"Renew your subscription before grace ends.":d.needs_refresh?"Licence refresh due.":"Stored licence checked.";
       loaded=true;window.dispatchEvent(new Event("engage-license-v2-updated"));
     }
     async function load(){render(await licence("v2_status"));}

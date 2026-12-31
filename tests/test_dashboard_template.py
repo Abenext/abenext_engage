@@ -101,13 +101,15 @@ class DashboardTests(unittest.TestCase):
 
     def test_dashboard_locked_preview(self):
         html = self.render()
-        for text in ("Engage", "Dashboard", "Disabled on this site", "Access unverified", "Pending verification"):
+        for text in ("Engage", "Dashboard", "Status unavailable", "Pending verification"):
             self.assertIn(text, html)
         self.assertEqual(html.count(' disabled title='), 4)
         self.assertIn("engage.css?v=0.1.161", html)
         self.assertNotIn('id="agent-form"', html)
         self.assertNotIn('id="provider-dialog"', html)
-        self.assertIn("No simulated call counts", html)
+        self.assertIn("These values are read from this site", html)
+        self.assertNotIn("OpenAI Realtime</p>", html)
+        self.assertNotIn("Twilio Voice</p>", html)
 
     def test_isolated_state_and_escaping(self):
         self.assertIn("Not started", self.render(enabled=True))

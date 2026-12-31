@@ -24,6 +24,12 @@ Record sanitized reproduction, root cause, version, regression coverage and actu
 
 | ENG-014 | Gemini key storage rejected | Previous regex rejected AQ. keys; v0.1.46 accepts new format and separates validation from storage errors. Actual submitted key format unknown. | Retest with authorized key. |
 
+| ENG-015 | Saving Settings makes the whole app read-only | Frappe removes a stored Password when the form value is empty, which deleted the licence signing secret. The settings controller now leaves that field alone. | Reproduced and fixed on a v15 test site with a local licensing server. |
+
+| ENG-016 | Site locked out after a lost secret or a lost activation reply | Activation refused every new code. It now accepts one when the site has no usable secret; the licensing server still refuses spent codes. | Verified on the same test site: spent code refused, new code accepted. |
+
+| ENG-017 | Dashboard shows fixed text (Twilio, OpenAI, "Configuration required") | Cards and the header badge now read the saved providers, AI configuration, licence and call setup. | Checked in the browser, desktop and mobile. |
+
 ## Release acceptance
 
 Fresh v15/v16 isolated install, existing site backup/recovery, protected storage, Administrator-only HTTP/CSRF, provider create/edit/delete, masked credential persistence and explicit account verification must pass on actual framework/browser. Keep unresolved issues open. No automatic live calls, customer onboarding or billing.
