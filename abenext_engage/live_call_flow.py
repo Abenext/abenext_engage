@@ -54,7 +54,12 @@ def prompt(route,artifacts=False):
         voice=route.get("consent_tts_voice")
         if not isinstance(voice,str) or not voice or len(voice)>100:
             raise ValueError("Approved consent voice required for Urdu route")
-        SubElement(gather,"Say",voice=voice).text=ur
+        from abenext_engage import spoken_urdu
+        if spoken_urdu.reads_devanagari(voice):
+            say=SubElement(gather,"Say",voice=voice,language=spoken_urdu.LOCALE)
+            say.text=(spoken_urdu.records(options,route.get("commitment_drafts") is True) if artifacts
+                      else spoken_urdu.assistant(route.get("public_search") is True))
+        else:SubElement(gather,"Say",voice=voice).text=ur
     if language!="Urdu":
         SubElement(gather,"Say").text=text
     SubElement(root,"Hangup")

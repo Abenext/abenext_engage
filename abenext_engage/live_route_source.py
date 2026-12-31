@@ -17,6 +17,7 @@ from abenext_engage.live_admission import stopped
 from abenext_engage import live_local_authority as local
 from abenext_engage.live_artifact_crypto import load_key
 from abenext_engage import twilio_setup_api,gemini_setup
+from abenext_engage.spoken_urdu import VOICE as SPOKEN_URDU_VOICE
 
 def flag(name):
     value=frappe.conf.get(name)
@@ -52,7 +53,7 @@ def snapshot():
                 raise ValueError("Urdu standalone AI-only consent required")
             consent_audio=checked_file(frappe.get_site_path("public","files"),candidate)
     consent_language=("Urdu" if consent_audio else "English") if mode==local.MODE else doc.language
-    voice="" if mode==local.MODE else frappe.conf.get("abenext_engage_live_consent_tts_voice","")
+    voice="" if mode==local.MODE else frappe.conf.get("abenext_engage_live_consent_tts_voice") or ("" if consent_language=="English" else SPOKEN_URDU_VOICE)
     if not consent_audio and consent_language!="English" and (not isinstance(voice,str) or not voice or len(voice)>100):
         raise ValueError("Approved carrier consent voice required")
     model=None
