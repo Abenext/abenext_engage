@@ -867,3 +867,5 @@ body.engage-workspace .engage-process[data-horizontal-progress="1"] .engage-proc
 #voice-studio .vs-diag-select:focus-visible{outline:2px solid var(--cta,#c30b49);outline-offset:3px}
 #voice-studio .vs-diagnostic-row.vs-selected{border-color:#e9a6bb;box-shadow:inset 3px 0 var(--cta,#c30b49)}
 #voice-studio .vs-diagnostic-row.vs-selected .vs-number{outline:3px solid #f3c7d6;outline-offset:3px}
+body.engage-workspace .engage-dashboard-status-value[data-tone=success],.workspace-main .status-pill[data-tone=success]{background:#e8f6ed;color:#16803d}
+.workspace-main .status-pill[data-tone=warning]{background:#fff4e4;color:#a15c09}

@@ -20,16 +20,21 @@ def _validated(value):
 def load_secret():
     from frappe.utils.password import get_decrypted_password
     require_password_field()
-    return _validated(get_decrypted_password(DOCTYPE,DOCTYPE,FIELD))
+    return _validated(get_decrypted_password(DOCTYPE,DOCTYPE,FIELD,raise_exception=False))
 
-def store_secret(secret):
+def has_secret():
+    try:return bool(load_secret())
+    except Exception:return False
+
+def store_secret(secret,replace=False):
     import frappe
     from frappe.utils.password import get_decrypted_password,set_encrypted_password
     require_password_field()
     secret=_validated(secret)
     prior=get_decrypted_password(DOCTYPE,DOCTYPE,FIELD,raise_exception=False)
     if prior==secret:return
-    if prior:raise PermissionError("Existing licensing credential must not be overwritten")
+    # Replacement only follows a fresh, server-confirmed activation.
+    if prior and not replace:raise PermissionError("Existing licensing credential must not be overwritten")
     set_encrypted_password(DOCTYPE,DOCTYPE,secret,FIELD)
     # The activation reply is single-use; persist before writing metadata or
     # fetching public signing keys. Called under the installation file lock.

@@ -148,7 +148,7 @@ def _v2_lock():
             yield
     return held()
 
-def _v2_load():
+def _v2_load(secret=True):
     import os,stat
     from frappe.utils.password import decrypt
     try:
@@ -160,19 +160,19 @@ def _v2_load():
             raise ValueError("Unsafe licensing state")
         data=json.loads(decrypt(stream.read(524289).decode("ascii")))
     if not isinstance(data,dict):raise ValueError("Invalid licensing state")
-    if data.get("licence_id") and "signing_secret" not in data:
+    if secret and data.get("licence_id") and "signing_secret" not in data:
         from abenext_engage.licensing_credentials import load_secret
         data["signing_secret"]=load_secret()
     return data
 
-def _v2_save(data):
+def _v2_save(data,replace_secret=False):
     import os,tempfile
     from frappe.utils.password import encrypt
     state=dict(data)
     secret=state.pop("signing_secret",None)
     if secret is not None:
         from abenext_engage.licensing_credentials import store_secret
-        store_secret(secret)
+        store_secret(secret,replace=replace_secret)
     raw=encrypt(json.dumps(state,separators=(",",":"),sort_keys=True)).encode("ascii")
     if len(raw)>524288:raise ValueError("Licensing state too large")
     fd,tmp=tempfile.mkstemp(prefix=".engage-licensing-v2-",dir=private_dir())
@@ -194,7 +194,7 @@ def _v2_me(data):
 def initialize_v2():
     import uuid
     with _v2_lock():
-        data=_v2_load()
+        data=_v2_load(secret=False)
         if data is None:
             data={"installation_id":str(uuid.uuid4()),"last_seen_issued_at":0,"epoch":0}
             _v2_me(data)
@@ -225,7 +225,9 @@ def _v2_accept(data,envelope,keys):
 def offline_state():
     from abenext_engage.engage_license_client import evaluate_entitlement,LicenceState
     try:
-        data=_v2_load()
+        # The signed entitlement alone decides offline state; the signing
+        # secret is only needed for requests to the licensing server.
+        data=_v2_load(secret=False)
         if not data:return LicenceState("read_only","no_entitlement",True,False,0)
         keys={k:v for k,v in data.get("keys",{}).items() if not k.startswith("test-")}
         state=evaluate_entitlement(data.get("entitlement"),keys,_v2_me(data),last_seen_issued_at=data.get("last_seen_issued_at",0))
@@ -245,8 +247,11 @@ def v2_status():
     require_admin()
     state=vars(offline_state())
     try:
-        data=_v2_load() or {}
-        state["activated"]=bool(data.get("licence_id"))
+        data=_v2_load(secret=False) or {}
+        from abenext_engage.licensing_credentials import has_secret
+        connected=bool(data.get("licence_id")) and has_secret()
+        state["activated"]=connected
+        state["reactivation_required"]=bool(data.get("licence_id")) and not connected
         state["activation_pending"]=bool(data.get("activation_pending"))
         if state["reason"] not in ("invalid_entitlement","no_entitlement"):
             p=data["entitlement"]["payload"]
@@ -288,13 +293,15 @@ def v2_activate(activation_code):
     if not isinstance(activation_code,str) or not re.fullmatch(r"ABX-ENGA-(?:[0-9A-HJKMNP-TV-Z]{4}-){2}[0-9A-HJKMNP-TV-Z]{4}",activation_code):
         return {"ok":False,"reason":"Invalid Engage activation code"}
     try:
-        from abenext_engage.licensing_credentials import require_password_field
+        from abenext_engage.licensing_credentials import has_secret,require_password_field
         require_password_field()
         initialize_v2()
         with _v2_lock():
-            data=_v2_load()
-            if data.get("licence_id"):return {"ok":False,"reason":"Installation already activated; check licence"}
-            if data.get("activation_pending"):return {"ok":False,"reason":"Prior activation outcome unconfirmed. Contact Abenext support before trying again."}
+            data=_v2_load(secret=False)
+            if data.get("licence_id") and has_secret():return {"ok":False,"reason":"Installation already activated; check licence"}
+            # A lost reply or a lost signing secret must not lock the site out.
+            # Codes are single-use on the licensing server, which refuses a spent
+            # one, so trying again can never use a licence twice.
             data["activation_pending"]=True
             _v2_save(data)
             body={**_v2_identity(data),"activation_code":activation_code,"frappe_version":str(frappe.__version__)[:40],"timestamp":int(time.time()),"nonce":secrets.token_urlsafe(18)}
@@ -302,7 +309,11 @@ def v2_activate(activation_code):
             if reply.get("ok") is not True:
                 # Unknown or transient responses cannot prove that a single-use code remains unspent.
                 error=reply.get("error") or {}
-                if error.get("code") in ("ACTIVATION_CODE_INVALID","SITE_MISMATCH","UNKNOWN_PRODUCT","INVALID_REQUEST"):
+                if error.get("code")=="ACTIVATION_CODE_INVALID":
+                    data.pop("activation_pending",None)
+                    _v2_save(data)
+                    return {"ok":False,"reason":"This code is unknown, used or expired. Ask Abenext for a new activation code."}
+                if error.get("code") in ("SITE_MISMATCH","UNKNOWN_PRODUCT","INVALID_REQUEST"):
                     data.pop("activation_pending",None)
                     _v2_save(data)
                 return {"ok":False,"reason":"Activation not accepted or unconfirmed. Check licence status before attempting again."}
@@ -310,13 +321,14 @@ def v2_activate(activation_code):
             if not re.fullmatch(r"ABX-LIC-[0-9]{10}",licence) or not isinstance(secret,str) or not 43<=len(secret)<=128:raise ValueError("Invalid activation credentials")
             # Persist returned credentials before any further network request.
             # A lost keys response must not lose a spent activation code.
+            if data.get("licence_id")!=licence:data["epoch"]=0
             data.update(licence_id=licence,signing_secret=secret)
-            _v2_save(data)
+            _v2_save(data,replace_secret=True)
             keys=v2_trusted_keys(v2_request("keys")["keys"])
             data.pop("activation_pending",None)
             _v2_accept(data,reply["entitlement"],keys)
         return {"ok":True,**vars(offline_state())}
-    except Exception:return {"ok":False,"reason":"Activation unconfirmed. Contact Abenext before requesting another code."}
+    except Exception:return {"ok":False,"reason":"Activation not confirmed. Select Check License; if the licence is still not active, try the code again."}
 
 def refresh_v2(force=False):
     from abenext_engage.engage_license_client import v2_request,v2_trusted_keys
