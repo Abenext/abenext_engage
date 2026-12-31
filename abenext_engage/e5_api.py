@@ -42,33 +42,3 @@ def report(start=None, end=None):
             "groups":results,"mode":"Offline test records",
             "live_voice_minutes":None,"billable_chat_units":None,"actual_charges":None,
             "license_status":"Not verified for Engage","commercial_enabled":False}
-
-
-@frappe.whitelist(methods=["GET"])
-def list_plans():
-    require_plan()
-    rows=frappe.get_all(DT,fields=FIELDS,order_by="modified desc, name asc",limit_page_length=101)
-    return {"rows":[public_plan(row) for row in rows[:100]],"truncated":len(rows)>100}
-
-
-@frappe.whitelist(methods=["POST"])
-def save_plan(values,name=None,expected_modified=None):
-    require_plan()
-    try:
-        if isinstance(values,str):
-            values=json.loads(values)
-        clean=validate_plan(values)
-        if name and not valid_id(name):
-            raise ValueError("Invalid draft ID")
-    except (ValueError,TypeError) as exc:
-        frappe.throw(str(exc))
-    if name:
-        doc=frappe.get_doc(DT,name)
-        if not expected_modified or str(doc.modified)!=str(expected_modified):
-            frappe.throw("Plan changed; reload before editing")
-        doc.update(clean)
-        doc.save(ignore_permissions=True)
-    else:
-        doc=frappe.get_doc({"doctype":DT,**clean})
-        doc.insert(ignore_permissions=True)
-    return public_plan(doc)

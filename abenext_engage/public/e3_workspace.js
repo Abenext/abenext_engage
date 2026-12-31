@@ -17,7 +17,9 @@
   function row(values, action, handler, disabled=false) {
     const tr=document.createElement("tr");
     values.forEach(value=>{const td=document.createElement("td");td.textContent=value??"—";tr.append(td);});
-    const td=document.createElement("td"),button=document.createElement("button");
+    const td=document.createElement("td");
+    if(!action){tr.append(td);rowsEl.append(tr);return td;}
+    const button=document.createElement("button");
     button.type="button";button.className="studio-reset provider-dismiss";button.textContent=action;button.disabled=disabled;
     button.addEventListener("click",handler);td.append(button);tr.append(td);rowsEl.append(tr);return td;
   }
@@ -73,15 +75,15 @@
     });
     loadRules().then(render).catch(()=>{loaded=false;render();});return;
   }
-  const rule=id("e3-queue-rule"),filter=id("e3-state-filter"),dialog=id("e3-sim-dialog");
-  let previewRequest=0, simulationRequest=0, queueReady=false,liveCallbacks=false,callbackBusy=false;
+  const rule=id("e3-queue-rule"),filter=id("e3-state-filter");
+  let previewRequest=0, queueReady=false,liveCallbacks=false,callbackBusy=false;
   const feedback=new Map();
   function renderQueue(){
     rowsEl.replaceChildren();
     const matches=rows.filter(r=>!filter.value||(r.callback_state||r.state)===filter.value);
     matches.forEach(r=>{
       const note=feedback.get(rule.value+":"+r.name);
-      const actions=row([r.subject,r.contact_name,r.scheduled_local||"—",r.scheduled_utc,r.callback_state||r.state,note?.text||r.callback_reason||(r.state==="Blocked"?r.reason:!rule.value?r.reason:liveCallbacks?"Ready for eligibility check":"Preview only; live callback not enabled")],"Simulate",()=>openSim(r),!queueReady||!rule.value||r.state==="Blocked"||callbackBusy);
+      const actions=row([r.subject,r.contact_name,r.scheduled_local||"—",r.scheduled_utc,r.callback_state||r.state,note?.text||r.callback_reason||(r.state==="Blocked"?r.reason:!rule.value?r.reason:liveCallbacks?"Ready for eligibility check":"Calling is not enabled on this site")]);
       const reason=actions.previousElementSibling;reason.classList.add("engage-callback-reason");reason.setAttribute("aria-live","polite");if(note)reason.dataset.kind=note.kind;
       if(liveCallbacks&&!r.callback_state&&r.state!=="Blocked"){
         const b=document.createElement("button");b.type="button";b.className="studio-reset";b.textContent="Authorize Callback";
@@ -89,7 +91,7 @@
       }
     });
     if(!matches.length)empty(7,queueReady?"No matching pending follow-ups.":"Loading follow-ups…");
-    if(queueReady)status.textContent=matches.length+" of "+rows.length+" preview rows · "+queueLabel;
+    if(queueReady)status.textContent=matches.length+" of "+rows.length+" follow-ups · "+queueLabel;
   }
   async function refreshQueue(){
     const request=++previewRequest, selectedRule=rule.value;
@@ -137,25 +139,9 @@
       feedback.delete(key);
       await refreshQueue();
     }catch(_){
-      note("Callback not confirmed. Refresh and check Execution Monitor before retrying.","warning");
+      note("Callback not confirmed. Refresh and check Scheduled Callbacks before retrying.","warning");
     }finally{callbackBusy=false;renderQueue();}
   }
-  function openSim(record){
-    if(!queueReady||!rule.value)return;
-    selected={follow_up:record.name,rule:rule.value};id("e3-sim-subject").textContent=record.subject;
-    id("e3-used").value="0";id("e3-outcome").value="No answer";id("e3-sim-result").textContent="No real action will be sent.";dialog.showModal();
-  }
   rule.addEventListener("change",refreshQueue);filter.addEventListener("change",renderQueue);id("e3-refresh").addEventListener("click",refreshQueue);
-  dialog.addEventListener("close",()=>{simulationRequest++;id("e3-sim-run").disabled=false;id("e3-sim-run").removeAttribute("aria-busy");});
-  id("e3-sim-run").addEventListener("click",async()=>{
-    if(!selected||!id("e3-used").reportValidity()||id("e3-used").value==="")return;
-    const request=++simulationRequest;id("e3-sim-run").disabled=true;id("e3-sim-run").setAttribute("aria-busy","true");id("e3-sim-result").textContent="Calculating…";
-    try{
-      const result=await api("retry_preview",{...selected,outcome:id("e3-outcome").value,retries_used:id("e3-used").value});
-      if(request!==simulationRequest)return;
-      id("e3-sim-result").textContent=result.state+" · "+result.reason+(result.scheduled_local?" · "+result.scheduled_local:"");
-    }catch(_){if(request===simulationRequest)id("e3-sim-result").textContent="Simulation unavailable.";}
-    finally{if(request===simulationRequest){id("e3-sim-run").disabled=false;id("e3-sim-run").removeAttribute("aria-busy");}}
-  });
   loadRules().then(()=>{rule.replaceChildren(new Option("All follow-ups / choose rule",""));rules.forEach(r=>rule.add(new Option(r.rule_name+" — "+r.action_type,r.name)));rule.disabled=!rules.length;const eligible=rules.filter(r=>r.status==="Draft");if(eligible.length===1&&!truncated)rule.value=eligible[0].name;return refreshQueue();}).catch(()=>{status.textContent="Rule list unavailable.";refreshQueue();});
 })();

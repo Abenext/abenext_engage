@@ -92,7 +92,7 @@ def queue_preview(rule=None):
                 due = due_utc(data)
                 blocked = data.get("contact_status") != "Active" or (data.get("commitment") and data.get("commitment_status") != "Pending") or (data.get("call_review") and not data.get("review_eligible"))
                 plan = {"state": "Blocked" if blocked else "Due" if due <= now else "Scheduled",
-                        "reason": "Contact or commitment is not eligible" if blocked else "Choose a rule in the list to authorize or simulate",
+                        "reason": "Contact or commitment is not eligible" if blocked else "Choose a rule to approve a callback",
                         "scheduled_utc": due.isoformat(),
                         "scheduled_local": due.astimezone(ZoneInfo(data["timezone"])).isoformat()}
         except (ValueError, TypeError, KeyError, OverflowError):
@@ -113,18 +113,3 @@ def queue_preview(rule=None):
         item["callback_reason"]=job.reason if job else None
     return {"rows": result, "truncated": len(rows) > 100, "as_of_utc": now.isoformat(), "mode": "Simulation only",
             "live_callbacks_enabled":bool(config and callbacks_enabled() and config["action_type"]=="Callback")}
-
-
-@frappe.whitelist(methods=["GET"])
-def retry_preview(rule, follow_up, outcome, retries_used=0):
-    require_schema()
-    if not valid_id(follow_up):
-        frappe.throw("Invalid follow-up ID")
-    config = get_rule(rule)
-    row = frappe.db.get_value(FOLLOW, follow_up, FOLLOW_FIELDS, as_dict=True)
-    if not row:
-        frappe.throw("Follow-up not found")
-    try:
-        return preview(context_record(row), config, dt.datetime.now(dt.timezone.utc), outcome, retries_used)
-    except (ValueError, TypeError, KeyError, OverflowError) as exc:
-        frappe.throw(str(exc))

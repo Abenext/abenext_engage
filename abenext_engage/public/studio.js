@@ -48,7 +48,7 @@
     connection.value = linked;
     select.value = item ? item.name : "";
     byId("agent-detail-title").textContent=item?.agent_name||"New Agent";
-    byId("agent-detail-state").textContent=item?"Saved draft":"New draft";
+    byId("agent-detail-state").textContent=item?"Saved":"New";
     byId("agent-cancel").disabled=busy||!loaded;
     if(item?.ai_provider&&!Array.from(ai.options).some(o=>o.value===item.ai_provider))ai.add(new Option(item.ai_provider+" (configuration unavailable)",item.ai_provider));
     ai.value=item?.ai_provider||"";showAI();
@@ -138,7 +138,7 @@
       connection.replaceChildren(new Option("No linked connection", ""));
       connections.forEach(row => connection.add(new Option(row.connection_name + " — " + (row.custom_provider || row.voice_provider), row.name)));
       connectionsLoaded = true;
-      byId("agent-connection-status").textContent = "Draft linking only. No live routing." + (result.message.truncated ? " Showing latest 100 connections." : "");
+      byId("agent-connection-status").textContent = "" + (result.message.truncated ? " Showing latest 100 connections." : "");
     } catch (_) {
       byId("agent-connection-status").textContent = "Provider list unavailable. Existing links will be preserved.";
     }
@@ -178,7 +178,7 @@
     try {
       const draft = await api("save_agent", payload);
       if (!draft || !draft.name) throw new Error("Missing ID");
-      message.textContent = "Draft saved. Live calling remains locked.";window.EngageNotice?.report(message.textContent,"success","Agent Saved");
+      message.textContent = "Agent saved.";window.EngageNotice?.report(message.textContent,"success","Agent Saved");
       requestedName=draft.name;window.history.replaceState(null,"",setupUrl(draft.name));
       try { await refresh(draft.name); }
       catch (_) { loaded = false; message.textContent = "Draft saved. Reload the page to refresh the list."; }
@@ -196,7 +196,7 @@
       preview();
       window.history.replaceState(null, "", setupUrl(""));
     }
-    message.textContent = csrf ? (setupPage?"Ready for offline draft configuration.":"") : "Session token unavailable. Reload the page.";
+    message.textContent = csrf ? (setupPage?"":"") : "Session token unavailable. Reload the page.";
   })
     .catch(() => { message.textContent = "Agent module unavailable. Complete the targeted schema upgrade and reload."; })
     .finally(() => setBusy(false));

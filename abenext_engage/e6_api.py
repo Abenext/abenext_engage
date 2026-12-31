@@ -3,8 +3,6 @@ import json
 import frappe
 from abenext_engage import __version__
 from abenext_engage.e2_api import require_admin
-from abenext_engage.acceptance_policy import phases
-from abenext_engage.testing_matrix import milestones
 from abenext_engage.e6_policy import SETTINGS_FIELDS, DEFAULTS, DOCTYPES, ROUTES, validate_settings
 
 DT="ABX Engage Settings"
@@ -71,7 +69,7 @@ def readiness():
                              "mode":state.get("authorization_mode") if live else None,
                              "central_grant_active":central,"stop_requested":state.get("stop_requested") is True},
             "licensing":vars(licence),
-            "phase_checks":phases(),"milestones":milestones(),"mode":"Administrator setup"}
+            "mode":"Administrator setup"}
 
 
 @frappe.whitelist(methods=["POST"])

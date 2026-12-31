@@ -34,6 +34,6 @@ class E6Tests(unittest.TestCase):
         for route,_ in ROUTES:
             if route not in ("engage","engage_history"):
                 self.assertIn("from abenext_engage.www.engage import get_context",(ROOT/"www"/(route+".py")).read_text())
-        self.assertEqual(len(ROUTES),23)
+        self.assertEqual(len(ROUTES),22)
         self.assertEqual(dict(ROUTES)["engage_provider_setup"], 'id="provider-cancel-new"')
         self.assertEqual(dict(ROUTES)["engage_agent_setup"], 'id="agent-back-link"')

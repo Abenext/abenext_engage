@@ -176,22 +176,13 @@ function init(){
    const root=id("voice-workflow"),agent=id("studio-agent");
    const syncAgent=()=>{const step=id("voice-step-agent"),selected=!!agent.value;step.dataset.state=selected?"done":"pending";id("voice-step-agent-state").textContent=selected?"Selected":"Select agent";};
    agent.addEventListener("change",syncAgent);syncAgent();
-   for(const [stepId,buttonId,success] of [["voice-step-mic","mic-start","Recording ready"],["voice-step-preview","turn-stop","Response received"]]){
+   for(const [stepId,buttonId,success] of [["voice-step-mic","mic-start","Working"],["voice-step-voice","common-voice-run","Heard"],["voice-step-preview","turn-stop","Answered"]]){
      const step=id(stepId),button=id(buttonId),label=id(stepId+"-state");
      const sync=()=>{const state=button.dataset.testState;step.dataset.state=state==="success"?"done":state==="working"?"running":state==="error"?"error":"pending";label.textContent=state==="success"?success:state==="working"?"Processing…":state==="error"?"Check result":"Not tested";};
      new MutationObserver(sync).observe(button,{attributes:true,attributeFilter:["data-test-state"]});sync();
    }
-   // The ordinary workflow never exposes the technical panels.
-   if(new URLSearchParams(location.search).get("diagnostics")==="1"){
-     const panel=id("studio-diagnostics"),details=id("studio-diagnostics-details");
-     panel.hidden=false;panel.style.removeProperty("display");
-     for(const el of panel.querySelectorAll("[data-studio-technical]"))el.hidden=false;
-     if(location.hash==="#live-license-panel"){location.replace("/engage_licensing#live-license-panel");}
-   }
  }
 
- group("Messaging & AI connection",[["chat-channels","Configure and test supported messaging channels."],["ai-chat-test","Verify the selected AI chat connection."]]);
- group("Usage & cost review",[["test-usage-meter","Review observed usage."],["cost-scenario","Calculate an illustrative cost estimate."]]);
  group("Provider connection setup",[["provider-new-section","Select country and provider, then continue."],["provider-form","Enter provider connection and routing details.","Connection details"],["twilio-account-panel","Store and verify the authorized Twilio account.","Twilio account"],["common-account-panel","Configure the selected provider account.","Account configuration"],["connection-credential-panel","Review protected credentials and read-only account checks.","Credential verification"]]);
  // Save and Close controls remain outside the section group.
 }

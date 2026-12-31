@@ -114,7 +114,7 @@
       callbackFeedback.delete(row.name);
       try{await refresh();}catch(_){note("Callback scheduled. Refresh to verify current state.","success");}
     }catch(_){
-      note(submitted?"Callback not confirmed. Refresh and check Execution Monitor before retrying.":"Callback check unavailable. Refresh and try the eligibility check again.","warning");
+      note(submitted?"Callback not confirmed. Refresh and check Scheduled Callbacks before retrying.":"Callback check unavailable. Refresh and try the eligibility check again.","warning");
     }finally{busy=false;render();}
   }
   function render() {

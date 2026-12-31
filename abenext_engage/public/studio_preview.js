@@ -24,7 +24,7 @@
       select.replaceChildren(new Option("Select agent", ""));
       drafts.forEach(d => {const option=new Option(d.agent_name,d.name);option.dataset.modified=String(d.modified||"");select.add(option);});
       select.disabled = !drafts.length;
-      byId("studio-status").textContent = drafts.length ? "Select a saved draft to review." : "No saved agent drafts. Create one in AI Agents.";
+      byId("studio-status").textContent = drafts.length ? "Choose an agent to begin." : "No agents yet. Create one in AI Agents.";
     }).catch(() => {
       select.replaceChildren(new Option("Unavailable",""));
       byId("studio-status").textContent = "Agent drafts unavailable. Verify the schema and application workers.";

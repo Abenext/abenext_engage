@@ -94,12 +94,12 @@
   if(root.dataset.e4Page==="chat"){
     const form=id("e4-chat-form"),button=id("e4-ask");
     button.disabled=true;
-    fetch("/api/method/abenext_engage.e6_api.get_settings",{credentials:"same-origin",cache:"no-store",headers:{"Accept":"application/json"}}).then(async response=>{if(response.ok){const data=await response.json(),language=data.message?.default_language;if(Array.from(id("e4-chat-language").options).some(o=>o.value===language))id("e4-chat-language").value=language;}}).catch(()=>{}).finally(()=>{button.disabled=!csrf;status.textContent=csrf?"Ready for offline retrieval.":"Session token unavailable. Reload the page.";});
+    fetch("/api/method/abenext_engage.e6_api.get_settings",{credentials:"same-origin",cache:"no-store",headers:{"Accept":"application/json"}}).then(async response=>{if(response.ok){const data=await response.json(),language=data.message?.default_language;if(Array.from(id("e4-chat-language").options).some(o=>o.value===language))id("e4-chat-language").value=language;}}).catch(()=>{}).finally(()=>{button.disabled=!csrf;status.textContent=csrf?"Ready.":"Session token unavailable. Reload the page.";});
     form.addEventListener("submit",async e=>{
       e.preventDefault();if(busy||!csrf||!form.reportValidity())return;
       busy=true;button.disabled=true;button.setAttribute("aria-busy","true");
       const payload={session_label:id("e4-session").value,language:id("e4-chat-language").value,question:id("e4-chat-question").value};
-      id("e4-question-view").textContent=payload.question;id("e4-answer-view").textContent="Looking up reviewed knowledge…";id("e4-match-view").textContent="";id("e4-source-view").textContent="";status.textContent="Processing offline…";
+      id("e4-question-view").textContent=payload.question;id("e4-answer-view").textContent="Looking up reviewed knowledge…";id("e4-match-view").textContent="";id("e4-source-view").textContent="";status.textContent="Looking up…";
       try{
         const result=await api("ask",payload);
         if(!result?.name||typeof result.answer!=="string")throw Error("Unconfirmed");

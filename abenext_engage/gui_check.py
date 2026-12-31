@@ -5,7 +5,7 @@ from abenext_engage.e2_api import require_admin
 from abenext_engage.release_check import verify
 from abenext_engage.install_setup import runtime_health,status
 
-CONTROLS=("studio-agent","turn-start","turn-stop","turn-rtp-test","gui-check-run","live-phone-check","live-phone-save","live-phone-outgoing","live-phone-start-outgoing","live-phone-end-call","live-active-call","live-phone-incoming_mode","live-phone-outgoing_mode","live-outgoing-contacts","live-outgoing-preflight")
+CONTROLS=("studio-agent","turn-start","turn-stop","gui-check-run","live-phone-check","live-phone-save","live-phone-outgoing","live-phone-start-outgoing","live-phone-end-call","live-active-call","live-phone-incoming_mode","live-phone-outgoing_mode","live-outgoing-contacts","live-outgoing-preflight")
 ASSETS=("engage.css","voice_turn.js","gui_check.js","live_phone.js","live_operator.js")
 
 @frappe.whitelist(methods=["GET"])

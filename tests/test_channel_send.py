@@ -1,6 +1,16 @@
 import json
 import unittest
 from abenext_engage.channel_send import eligible,recipient_for,request_for,send_once,attempt_key,TEXT
+def fixture(channel,text):
+    if channel=="whatsapp":
+        return {"object":"whatsapp_business_account","entry":[{"changes":[{"field":"messages","value":{"metadata":{"phone_number_id":"123"},"messages":[{"from":"456","id":"wamid.test","type":"text","text":{"body":text}}]}}]}]}
+    if channel in ("messenger","instagram"):
+        return {"object":"page" if channel=="messenger" else "instagram","entry":[{"id":"123","messaging":[{"sender":{"id":"456"},"recipient":{"id":"123"},"message":{"mid":"m_test","text":text}}]}]}
+    if channel=="telegram":
+        return {"update_id":42,"message":{"chat":{"id":456,"type":"private"},"from":{"id":456,"is_bot":False},"text":text}}
+    raise ValueError("Unknown channel")
+
+
 class Response:
     status=200
     def __init__(self,data):self.data=data
@@ -41,7 +51,6 @@ class SendTests(unittest.TestCase):
 
     def test_signed_whatsapp_reviewed_reply(self):
         import hmac,hashlib
-        from abenext_engage.channel_rehearsal import fixture
         from abenext_engage.channel_send import whatsapp_reply_plan
         p={"channel":"whatsapp","account":"123","token":"dummy-access","secret":"dummy-webhook-secret"}
         to="15550100123"

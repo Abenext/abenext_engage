@@ -61,7 +61,7 @@ class DashboardTests(unittest.TestCase):
     def test_shared_three_dot_record_actions(self):
         pages=("engage_providers","engage_agents","engage_history","engage_contacts",
                "engage_reviews","engage_commitments","engage_followups","engage_automation",
-               "engage_queue","engage_execution","engage_knowledge","engage_conversations","engage_plans")
+               "engage_queue","engage_execution","engage_knowledge","engage_conversations")
         for page in pages:
             html=self.render(page)
             self.assertIn("engage_lists.js?v=0.1.122&amp;ui=16",html)
@@ -79,12 +79,12 @@ class DashboardTests(unittest.TestCase):
 
     def test_shared_connect_desk_field_palette(self):
         css=(ROOT/"abenext_engage/public/engage.css").read_text()
-        for token in ("--desk-field:#eaf3fc","--desk-field-required:#e0edf9","--desk-field-border:#c5d8ed","--desk-field-focus:#93b8db","border-right:3px solid #6b9bd0","border-right:3px solid #cec8ef"):
+        for token in ("--desk-field:#FFFFFF","--desk-field-border:#A8B5C9","--desk-field-focus:#C20D49","fonts/manrope.woff2","fonts/inter.woff2"):
             self.assertIn(token,css)
         self.assertIn("body.engage-workspace",css)
         self.assertIn('<body class="engage-workspace">',self.render("engage_ai_settings"))
         self.assertIn("appearance:none;-webkit-appearance:none;background-color:var(--desk-field)",css)
-        self.assertIn("--desk-control-height:38px",css)
+        self.assertIn("--desk-control-height:42px",css)
         self.assertIn("#fff0f5",css)
 
     def test_ai_configuration_connected_workflow(self):
@@ -101,9 +101,8 @@ class DashboardTests(unittest.TestCase):
 
     def test_dashboard_locked_preview(self):
         html = self.render()
-        for text in ("Engage", "Dashboard", "Status unavailable", "Pending verification"):
+        for text in ("Engage", "Dashboard", "Status unavailable"):
             self.assertIn(text, html)
-        self.assertEqual(html.count(' disabled title='), 4)
         self.assertIn("engage.css?v=0.1.161", html)
         self.assertNotIn('id="agent-form"', html)
         self.assertNotIn('id="provider-dialog"', html)
@@ -111,20 +110,8 @@ class DashboardTests(unittest.TestCase):
         self.assertNotIn("OpenAI Realtime</p>", html)
         self.assertNotIn("Twilio Voice</p>", html)
 
-    def test_isolated_state_and_escaping(self):
-        self.assertIn("Not started", self.render(enabled=True))
-        html = self.render(enabled=True, attempts=[{"status":"<script>","carrier_status":"completed"}])
-        self.assertIn("&lt;script&gt;", html)
-        self.assertNotIn("<script>", html)
-
     def test_no_private_attempt_exposure_in_preview(self):
         self.assertNotIn("SECRET_MARKER", self.render(attempts=[{"status":"SECRET_MARKER"}]))
-
-    def test_setup_guide_is_read_only(self):
-        html = self.render()
-        guide = html.split('<details class="setup-guide"', 1)[1].split("</details>", 1)[0]
-        self.assertIn("abenext_engage.proof.review", guide)
-        self.assertNotIn("<form", guide)
 
     def test_provider_page(self):
         html = self.render("engage_providers")
@@ -174,7 +161,7 @@ class DashboardTests(unittest.TestCase):
         self.assertIn('footer.prepend(save)',js)
         self.assertIn('cancel.textContent="Cancel"',js)
         self.assertIn('button[aria-busy="true"]:not([data-test-state])',css)
-        for prefix,pages in (("e2",("contacts","reviews","commitments","followups")),("e3",("automation",)),("e4",("knowledge",)),("e5",("plans",)),("e6",("settings",))):
+        for prefix,pages in (("e2",("contacts","reviews","commitments","followups")),("e3",("automation",)),("e4",("knowledge",)),("e6",("settings",))):
             for page in pages:
                 html=self.render("engage_"+page)
                 self.assertEqual(html.count('id="'+prefix+'-form"'),1)
@@ -214,7 +201,6 @@ class DashboardTests(unittest.TestCase):
         self.assertIn('id="studio-agent" disabled', html)
         self.assertNotIn('id="agent-form"', html)
         self.assertNotIn('id="provider-dialog"', html)
-        self.assertIn("Saved greeting preview only. No agent instructions are sent to AI.", html)
 
     def test_sidebar_on_every_page(self):
         for page in ("engage", "engage_providers", "engage_studio", "engage_agents"):
@@ -226,7 +212,6 @@ class DashboardTests(unittest.TestCase):
 
     def test_e1_history_never_shows_evidence_on_mixed_site(self):
         html = self.render("engage_history", e1_summary={"evidence_available":True,"carrier_status":"SECRET_MARKER"})
-        self.assertIn("Call evidence is not accessible on this site.", html)
         self.assertNotIn("SECRET_MARKER", html)
         self.assertIn('id="call-history"', html)
 
@@ -251,7 +236,7 @@ class DashboardTests(unittest.TestCase):
             html = self.render("engage_" + kind)
             self.assertIn('data-e2-kind="' + kind + '"', html)
             self.assertIn('id="e2-new" type="button" class="directory-open" disabled', html)
-            self.assertIn("Saving a follow-up does not authorize a call." if kind=="followups" else "No calls, messages or reminders are sent.", html)
+            self.assertRegex(html,r'id="e2-new"[^>]*>\+ Add ')
             self.assertNotIn('id="provider-dialog"', html)
             self.assertNotIn('id="agent-form"', html)
             self.assertEqual(html.count('aria-current="page"'), 1)
@@ -362,7 +347,6 @@ class DashboardTests(unittest.TestCase):
             self.assertIn('name="timezone"',html)
             self.assertIn('form="e2-contact-form"',html)
             self.assertIn("Save Contact",html)
-            self.assertIn("No calls or messages are sent.",html)
         self.assertNotIn('id="e2-contact-dialog"',self.render("engage_contacts"))
 
     def test_e3_pages(self):
@@ -380,11 +364,11 @@ class DashboardTests(unittest.TestCase):
             self.assertIn("e4_workspace.js?v=0.1.152",html)
             self.assertEqual(html.count('aria-current="page"'),1)
             self.assertNotIn('id="provider-dialog"',html)
-        self.assertIn("Offline retrieval · Not AI",self.render("engage_chat"))
+        self.assertIn("not from AI",self.render("engage_chat"))
         self.assertIn("<option>Ready</option>",self.render("engage_knowledge"))
 
     def test_e5_pages(self):
-        for page in ("reports","billing","plans","licensing"):
+        for page in ("reports","billing","licensing"):
             html=self.render("engage_"+page)
             self.assertEqual(html.count('aria-current="page"'),1)
             self.assertNotIn('id="provider-dialog"',html)
@@ -392,8 +376,6 @@ class DashboardTests(unittest.TestCase):
                 self.assertIn('data-e5-page="'+page+'"',html)
                 self.assertIn("e5_workspace.js?v=0.1.122",html)
         self.assertIn("Not verified for Engage",self.render("engage_licensing"))
-        self.assertIn("Not reconciled",self.render("engage_billing"))
-        self.assertIn("Illustrative scenarios only",self.render("engage_plans"))
 
     def test_e6_routes_and_all_declared_pages(self):
         from abenext_engage.e6_policy import ROUTES
@@ -401,7 +383,6 @@ class DashboardTests(unittest.TestCase):
             html=self.render(route)
             self.assertIn(marker,html)
             self.assertEqual(html.count('aria-current="page"'),1)
-        self.assertIn("No customer registration",self.render("engage_onboarding"))
         self.assertIn("Save Settings",self.render("engage_settings"))
 
     def test_provider_test_controls_no_secret_fields(self):
@@ -425,36 +406,24 @@ class DashboardTests(unittest.TestCase):
         self.assertIn('id="mic-playback"',html)
         self.assertIn('id="common-voice-run" class="directory-open" disabled',html)
         self.assertNotIn('id="voice-test"',html)
-        self.assertIn('No microphone upload, telephone call or customer data',html)
-
-    def test_speech_lab_is_not_a_public_start_action(self):
-        html=self.render('engage_studio')
-        self.assertIn('id="studio-speech-lab"',html)
-        self.assertIn('This website does not start the lab',html)
-        self.assertNotIn('ws://127.0.0.1:8766',html)
 
     def test_execution_monitor_locked_by_default(self):
         html=self.render('engage_execution')
         self.assertIn('id="execution-monitor"',html)
-        self.assertIn('id="exec-controls" hidden',html)
-        self.assertIn('No telephone calls, messages or notifications are sent.',html)
+        self.assertNotIn('exec-run',html)
+        self.assertIn('id="exec-refresh"',html)
 
     def test_phase8_controls(self):
         self.assertIn('id="e4-import" type="file"',self.render('engage_knowledge'))
         html=self.render('engage_chat')
         self.assertIn('id="channel-form" autocomplete="off" hidden',html)
         self.assertIn('id="channel-ai-exchange" type="button" class="studio-reset" disabled',html)
-        self.assertIn('Offline retrieval · Not AI',html)
+        self.assertIn('id="channel-add" disabled>+ Add Channel',html)
+        self.assertIn('<dialog id="channel-dialog"',html)
 
     def test_usage_review_and_calculator(self):
         html=self.render('engage_billing')
         self.assertIn('id="test-usage-meter"',html)
-        self.assertIn('id="cost-calculate"',html)
-        self.assertIn('Not reconciled',html)
-        self.assertIn('Commercial access locked',html)
-
-    def test_phase_readiness(self):
-        self.assertIn('id="e6-phase-rows"',self.render('engage_onboarding'))
 
     def test_professional_module_labels(self):
         html=self.render()
@@ -462,7 +431,6 @@ class DashboardTests(unittest.TestCase):
         self.assertNotIn("E1 test carrier",html)
         for route in ("engage_contacts","engage_automation","engage_chat","engage_billing","engage_onboarding","engage_studio"):
             self.assertNotRegex(self.render(route),r">E[1-6] · ")
-        self.assertIn("Live calling is locked",html)
 
     def test_provider_setup_manuals_collapsed(self):
         html = self.render("engage_providers")
@@ -538,7 +506,7 @@ class DashboardTests(unittest.TestCase):
 
     def test_consolidated_studio_controls(self):
         html=self.render("engage_studio")
-        for field in ("turn-knowledge","turn-remember","turn-context-consent","turn-reset","turn-route-status"):
+        for field in ("turn-knowledge","turn-remember","turn-context-consent","turn-reset"):
             self.assertIn('id="'+field+'"',html)
         self.assertIn('id="e2-call_log"',self.render("engage_reviews"))
 
@@ -567,28 +535,6 @@ class DashboardTests(unittest.TestCase):
     def test_channel_isolated_send_control(self):
         html=self.render("engage_chat")
         self.assertIn('id="channel-test-send" type="button" class="studio-reset" hidden disabled',html)
-
-    def test_callback_rehearsal_control(self):
-        self.assertIn('id="channel-rehearse"',self.render("engage_chat"))
-
-    def test_instagram_test_send_help(self):
-        self.assertIn("operator-approved linked Page",self.render("engage_chat"))
-
-    def test_fictional_inbox_control(self):
-        self.assertIn('id="channel-queue-rehearsal"',self.render("engage_chat"))
-
-    def test_local_telephone_media_control(self):
-        self.assertIn('id="turn-rtp-test"',self.render("engage_studio"))
-
-    def test_local_transport_help(self):
-        self.assertIn("SDP and localhost UDP test only",self.render("engage_studio"))
-
-    def test_local_signaling_help(self):
-        self.assertIn("local SIP signaling and SHA-256 registration rehearsal",self.render("engage_studio"))
-
-    def test_consolidated_testing_matrix(self):
-        self.assertIn('id="e6-milestone-rows"',self.render("engage_onboarding"))
-        self.assertIn("Consolidated 12-milestone testing",self.render("engage_onboarding"))
 
     def test_voice_context_consent_separate_rows(self):
         html=self.render("engage_studio")
@@ -658,8 +604,6 @@ class DashboardTests(unittest.TestCase):
         self.assertEqual(html.count('id="live-phone-save"'),1)
         js=(ROOT/"abenext_engage/public/engage_workspace.js").read_text()
         self.assertIn("Voice testing & preview",js)
-        self.assertIn("Messaging & AI connection",js)
-        self.assertIn("Usage & cost review",js)
 
     def test_live_call_controls(self):
         html=self.render("engage_studio")

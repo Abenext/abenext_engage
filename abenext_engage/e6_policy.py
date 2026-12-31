@@ -87,10 +87,6 @@ ROUTES = [
     "data-e5-page=\"billing\""
   ],
   [
-    "engage_plans",
-    "data-e5-page=\"plans\""
-  ],
-  [
     "engage_licensing",
     "id=\"engage-licensing\""
   ],

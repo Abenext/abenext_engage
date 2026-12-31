@@ -132,10 +132,6 @@
         if(item.installed&&item.empty_permissions)passed++;
         id("e6-rows").append(tr);
       });
-      const phaseRows=id("e6-phase-rows");phaseRows.replaceChildren();
-      (data.phase_checks||[]).forEach(item=>{const tr=document.createElement("tr");[item.title,item.developed,item.remaining].forEach(value=>{const td=document.createElement("td");td.textContent=value;tr.append(td);});phaseRows.append(tr);});
-      const matrix=id("e6-milestone-rows");matrix.replaceChildren();
-      (data.milestones||[]).forEach(item=>{const tr=document.createElement("tr"),name=document.createElement("td"),test=document.createElement("td"),gate=document.createElement("td"),link=document.createElement("a");name.textContent=item.number+". "+item.title;link.href="/"+item.route;link.className="manual-link";link.textContent=item.test;test.append(link);gate.textContent=item.remaining;tr.append(name,test,gate);matrix.append(tr);});
       previewReady=data.preview_configured===true;
       if(preview){preview.textContent=previewReady?"Provider Setup Enabled":"Enable Provider & AI Setup";preview.disabled=previewReady||!csrf||data.installation?.encryption_key_format_valid!==true;}
       const runtime=data.runtime_health||{},media=data.media_health||{},auth=data.authorization||{},license=data.licensing||{};
