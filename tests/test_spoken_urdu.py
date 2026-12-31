@@ -4,9 +4,9 @@ import unittest
 from xml.etree.ElementTree import fromstring
 from abenext_engage.live_call_flow import prompt
 from abenext_engage.live_phone_policy import defaults
-from abenext_engage.spoken_urdu import AGREE, VOICES, voice_for
+from abenext_engage.spoken_urdu import AGREE, english, voice_for
 
-VOICE = VOICES["female"]
+VOICE = voice_for("Kore")
 
 
 class SpokenUrdu(unittest.TestCase):
@@ -24,10 +24,12 @@ class SpokenUrdu(unittest.TestCase):
         self.assertNotRegex(say.text, "[\u0600-\u06ff]")  # the voice cannot read Urdu script
 
     def test_voice_matches_the_agent(self):
-        for name in ("Puck", "Charon"):
-            self.assertEqual(voice_for(name), VOICES["male"])
-        for name in ("Kore", "Aoede", "Zephyr"):
-            self.assertEqual(voice_for(name), VOICES["female"])
+        from abenext_engage.gemini_policy import VOICES
+        for name in VOICES:
+            self.assertEqual(voice_for(name), "Google.hi-IN-Chirp3-HD-" + name)
+            say, = self.says({**self.route("English"), "voice": name})
+            self.assertEqual(say.get("voice"), "Google.en-US-Chirp3-HD-" + name)
+        self.assertEqual(english(None), {})
 
     def test_company_name_is_heard_in_every_language(self):
         route = {**self.route("English + Urdu"), "company_name": "A & B <Traders>"}

@@ -4,7 +4,9 @@ Twilio offers no Urdu voice, but its Hindi voices pronounce Urdu words correctly
 when they are written in Devanagari. The wording says the same as the Urdu text in
 live_call_flow; change both together.
 """
-VOICES={"female":"Google.hi-IN-Wavenet-A","male":"Google.hi-IN-Wavenet-B"}
+# Twilio carries Google's Chirp 3 HD voices under the same names as Gemini's,
+# so the opening message is spoken by the very voice that then talks.
+AGENTS=("Kore","Puck","Aoede","Charon","Zephyr")
 MALE_AGENTS=("Puck","Charon")
 LOCALE="hi-IN"
 AGREE="रज़ामंदी के लिए एक दबाएँ, इनकार के लिए कॉल बंद करें।"
@@ -15,8 +17,13 @@ def gender(agent_voice):
 
 
 def voice_for(agent_voice):
-    """The opening message sounds like the agent that follows it."""
-    return VOICES[gender(agent_voice)]
+    """The opening message in the voice of the agent that follows it."""
+    return "Google.hi-IN-Chirp3-HD-"+(agent_voice if agent_voice in AGENTS else "Kore")
+
+
+def english(agent_voice):
+    """Attributes for an English message in the same voice; the carrier's default without one."""
+    return {"voice":"Google.en-US-Chirp3-HD-"+agent_voice,"language":"en-US"} if agent_voice in AGENTS else {}
 
 
 def reads_devanagari(voice):

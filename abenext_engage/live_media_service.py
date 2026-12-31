@@ -38,7 +38,7 @@ def origin(value):
         raise ValueError("Fixed HTTPS origin required")
     return value
 
-def prepare_media(ledger,request,sid,digest,receipt,settings,public_origin,*,artifact_service=False,language="English"):
+def prepare_media(ledger,request,sid,digest,receipt,settings,public_origin,*,artifact_service=False,language="English",voice=None):
     """Build TwiML only after the caller's authenticated consent and reservation."""
     options=validate(settings)
     origin(public_origin)
@@ -57,7 +57,8 @@ def prepare_media(ledger,request,sid,digest,receipt,settings,public_origin,*,art
     # The preceding consent prompt already identifies the AI. For Urdu automatic
     # greetings, avoid a second English carrier announcement before Gemini speaks.
     if language!="Urdu" or not options["automatic_greeting"]:
-        SubElement(root,"Say").text="You are speaking with an AI assistant. Press zero or hang up to end the call."
+        from abenext_engage.spoken_urdu import english
+        SubElement(root,"Say",english(voice)).text="You are speaking with an AI assistant. Press zero or hang up to end the call."
     stream=SubElement(SubElement(root,"Connect"),"Stream",url="wss://"+urlsplit(public_origin).netloc+MEDIA)
     SubElement(stream,"Parameter",name="ticket",value=token)
     SubElement(root,"Hangup")
@@ -252,6 +253,9 @@ def create_app(ledger,load_authorized_route,validator_factory,connect_ai,summary
                 problem(None)
             return PlainTextResponse(result,media_type="application/xml")
         except Exception as exc:
+            if not request.headers.get("x-twilio-signature"):
+                # Not from the carrier; the site's own path check looks like this.
+                return PlainTextResponse("Unavailable",status_code=403)
             # Path and exception type only: no message, number, token or form value.
             logging.getLogger("uvicorn.error").warning("Engage webhook %s exception=%s",path,type(exc).__name__)
             if path in (CONSENT,ARTIFACTS):problem("route" if isinstance(exc,(PermissionError,TimeoutError)) else "consent")

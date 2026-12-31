@@ -15,7 +15,7 @@
   const profile=()=>profiles[fields.ai_provider.value];
   const paintKey=window.EngageStoredSecret.bind(key,{kind:"gemini",stored:()=>geminiCredential.configured===true,empty:"Enter Gemini API Key"});
   const paintProfileKey=window.EngageStoredSecret.bind(pk,{kind:"ai_profile",name:()=>fields.ai_provider.value,stored:()=>profile()?.key_stored===true,empty:"Enter API key if required"});
-  function options(field,items,selected){field.replaceChildren(...items.map(v=>new Option(v,v)));if(items.includes(selected))field.value=selected;}
+  function options(field,items,selected){field.replaceChildren(...items.map(v=>new Option(({Puck:"Puck (male)",Charon:"Charon (male)",Kore:"Kore (female)",Aoede:"Aoede (female)",Zephyr:"Zephyr (female)"})[v]||v,v)));if(items.includes(selected))field.value=selected;}
   function updateChoices(model,voice){
     const p=chosen();if(!p)return;
     options(fields.realtime_model,p.models,model);options(fields.voice,p.voices,voice);

@@ -78,6 +78,10 @@ def _state(agent):
     health=local_health()
     if not (health["service_reachable"] and health["mode"]=="production"):out["needs"].append(_need("The voice service is not running. Your server administrator starts it once."))
     elif not health["version_match"]:out["needs"].append(_need("The voice service needs a restart after the update. Ask your server administrator."))
+    else:
+        from abenext_engage.public_path import cached,TEXT
+        blocked=cached(str(frappe.local.site))
+        if blocked:out["needs"].append(_need(TEXT[blocked]))
     if out["agent_need"] or not saved or saved["agent"]!=agent:return out
     settings=saved["settings"]
     from abenext_engage.live_phone_api import stale

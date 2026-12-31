@@ -62,7 +62,8 @@ def prompt(route,artifacts=False):
                       else spoken_urdu.assistant(route.get("public_search") is True,route.get("company_name") or ""))
         else:SubElement(gather,"Say",voice=voice).text=ur
     if language!="Urdu":
-        SubElement(gather,"Say").text=text
+        from abenext_engage.spoken_urdu import english
+        SubElement(gather,"Say",english(route.get("voice"))).text=text
     SubElement(root,"Hangup")
     return tostring(root,encoding="unicode")
 
@@ -132,7 +133,7 @@ class CallFlow:
         if requested and not artifacts:
             return prompt(r,True)
         receipt=ConsentReceipt(form["CallSid"],r["digest"],True,options["recording"],options["transcript"],options["automatic_summary"])
-        return await asyncio.to_thread(prepare_media,self.ledger,row["request"],form["CallSid"],r["digest"],receipt,options,r["public_origin"],artifact_service=True,language=r["language"])
+        return await asyncio.to_thread(prepare_media,self.ledger,row["request"],form["CallSid"],r["digest"],receipt,options,r["public_origin"],artifact_service=True,language=r["language"],voice=r.get("voice"))
 
     async def terminal(self,raw,signature):
         r=await self.route()
