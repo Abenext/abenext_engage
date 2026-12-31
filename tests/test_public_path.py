@@ -20,6 +20,16 @@ class PublicPath(unittest.TestCase):
         self.assertEqual(problem("a.example.com", server(health=(200, b"[]"))), "path")
         self.assertEqual(problem("a.example.com", server(consent=(400, b"CSRF"))), "path")
 
+    def test_websocket_key_is_valid(self):
+        import base64
+        seen = {}
+
+        def ask(site, method, path, headers=None, body=None):
+            seen.update(headers or {})
+            return server()(site, method, path)
+        problem("a.example.com", ask)
+        self.assertEqual(len(base64.b64decode(seen["Sec-WebSocket-Key"], validate=True)), 16)
+
     def test_no_websocket(self):
         self.assertEqual(problem("a.example.com", server(media=(404, b""))), "websocket")
 

@@ -29,7 +29,7 @@ def problem(site,ask=_ask):
         if not known:return "path"
         status,body=ask(site,"POST","/engage-live/consent",{"Content-Type":"application/x-www-form-urlencoded"},"CallSid=check")
         if status!=403 or body!=b"Unavailable":return "path"
-        status,_=ask(site,"GET","/engage-live/media",{"Connection":"Upgrade","Upgrade":"websocket","Sec-WebSocket-Version":"13","Sec-WebSocket-Key":"ZW5nYWdlLXBhdGgtY2hlY2s="})
+        status,_=ask(site,"GET","/engage-live/media",{"Connection":"Upgrade","Upgrade":"websocket","Sec-WebSocket-Version":"13","Sec-WebSocket-Key":"ZW5nYWdlLXBhdGhjaGVjaw=="})
         # The service refuses an unsigned upgrade with 403; without the upgrade it has no such page.
         return None if status==403 else "websocket"
     except (OSError,http.client.HTTPException):return None
