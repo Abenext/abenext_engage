@@ -27,7 +27,7 @@
       id("v2-license-reason").textContent=(d.reason||"").replaceAll("_"," ");
       id("v2-plan").textContent=d.plan||"—";
       id("v2-paid-through").textContent=d.paid_through?"Paid through "+d.paid_through+(d.renew_reminder?" · Renew by "+d.grace_until:""):"";
-      id("v2-meters").textContent=Object.entries(d.meters||{}).map(([k,v])=>k+": "+v.remaining+" remaining").join(" · ")||"—";
+      id("v2-meters").textContent=Object.entries(d.meters||{}).map(([k,v])=>k==="telephony.seconds"?Math.floor(v.remaining/60).toLocaleString()+" call minutes left":Number(v.remaining).toLocaleString()+" "+k.replace(/[._]/g," ")+" left").join(" · ")||"—";
       id("v2-access").textContent=["active","grace"].includes(d.state)?"Enabled by entitlement":"Read-only";
       msg.textContent=d.reactivation_required?"The licence key saved on this site is missing. Ask Abenext for a new activation code and enter it here."
         :d.activated&&d.activation_pending?"Activation is not complete. Select Check License."

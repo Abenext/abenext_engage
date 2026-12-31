@@ -231,3 +231,67 @@ body.engage-workspace .provider-table td[data-label=Status]:has(.engage-callback
  body.engage-workspace .provider-table[data-connect-list] tbody tr:not(.engage-row-link) td.engage-select-cell{right:58px}
  body.engage-workspace .provider-table[data-connect-list] tbody tr:not(.engage-row-link) td.engage-title-cell{padding-bottom:16px}
 }
+
+/* ---- Overall look ---- */
+/* Small, quiet record icon. */
+body.engage-workspace .engage-title-cell[data-initials]{padding-inline-start:54px!important;height:60px}
+body.engage-workspace .engage-title-cell[data-initials]::before{top:calc(50% - 14px);width:28px;height:28px;border-radius:8px;background:#FDE7EF;color:#C20D49;font-size:11px;font-weight:700;letter-spacing:0;box-shadow:none}
+body.engage-workspace .provider-table tbody td{padding-block:12px}
+body.engage-workspace .provider-table thead th{padding-block:12px}
+body.engage-workspace .provider-table td.engage-title-cell{font-size:14px}
+body.engage-workspace .engage-row-main{width:32px;height:32px}
+body.engage-workspace .engage-row-main svg{width:15px;height:15px}
+
+/* Calmer page head and top bar. */
+body.engage-workspace .workspace-header{min-height:60px;padding-block:10px}
+body.engage-workspace .workspace-main>.studio{padding:24px 28px 28px;box-shadow:0 8px 24px rgba(0,11,32,.05)}
+body.engage-workspace .workspace-main>.studio>.studio-heading{gap:14px;margin-bottom:22px}
+body.engage-workspace .workspace-main>.studio>.studio-heading h2{font-size:24px;line-height:30px}
+body.engage-workspace .workspace-main>.studio>.studio-heading p{margin-top:2px;font-size:14px;line-height:20px}
+body.engage-workspace .studio-heading .card-icon{width:42px;height:42px;flex-basis:42px;border-radius:11px}
+body.engage-workspace .studio-heading .card-icon svg{width:20px;height:20px}
+body.engage-workspace .workspace-main>.studio>.engage-page-notice+*{margin-top:0}
+
+/* Menu: four short groups, one icon each. */
+body.engage-workspace .workspace-nav-item svg{width:18px;height:18px;flex:0 0 18px;color:#6B7A92}
+body.engage-workspace .workspace-nav-item:is(.current,:hover) svg{color:#C20D49}
+@media(min-width:861px){
+ body.engage-workspace .workspace-nav-item{min-height:36px;padding:7px 10px;font-size:13px}
+ body.engage-workspace .workspace-nav .workspace-nav-label{margin:14px 10px 4px;padding:0;font-size:11px}
+}
+
+/* Dashboard */
+body.engage-workspace .hero{min-height:168px;padding:26px 32px;border-radius:16px}
+body.engage-workspace .hero h1{font-size:34px;line-height:1.15}
+body.engage-workspace .hero-copy p{max-width:46ch;font-size:15px;line-height:1.55}
+@media(min-width:851px){body.engage-workspace .hero-copy{max-width:52%}body.engage-workspace .hero-art{width:44%}}
+body.engage-workspace .mic-tile{transform:scale(.8)}
+body.engage-workspace .workspace-main>:is(.cards,.workspace-quick,.workspace-summary){margin-block:20px 0}
+body.engage-workspace :is(.status-card,.workspace-shortcut){border-radius:12px;box-shadow:0 2px 8px rgba(0,11,32,.04);transition:border-color .16s,box-shadow .16s,transform .16s}
+body.engage-workspace .workspace-shortcut:hover{border-color:#F7B9CE;box-shadow:0 10px 24px rgba(0,11,32,.08);transform:translateY(-2px)}
+
+/* Panels and figures inside a page (Licensing, Billing, Reports, Setup). */
+body.engage-workspace .studio>.workspace-summary{margin-top:20px;padding:20px;border:1px solid #E2E8F0;border-radius:12px;background:#fff}
+body.engage-workspace .workspace-main>.workspace-summary{padding:20px;border-radius:16px}
+body.engage-workspace .studio .workspace-summary>h3,body.engage-workspace .studio .workspace-summary .provider-list-toolbar h3{font:700 16px/22px Manrope,system-ui,sans-serif;color:#000B20}
+body.engage-workspace .workspace-summary form{margin-top:16px}
+body.engage-workspace #v2-activate-form .studio-field{max-width:380px;margin-bottom:14px}
+body.engage-workspace :is(#e5-metrics,#usage-metrics){gap:12px;margin:18px 0 20px}
+body.engage-workspace :is(#e5-metrics,#usage-metrics)>div{padding:16px;border:1px solid #E2E8F0;border-radius:12px;background:#fff}
+body.engage-workspace :is(#e5-metrics,#usage-metrics)>div>span{color:#526178;font-size:13px}
+body.engage-workspace #e5-metrics>div>strong{display:block;margin-top:4px;font:800 24px/30px Manrope,system-ui,sans-serif;color:#000B20}
+body.engage-workspace .e6-health-card{border-radius:12px}
+body.engage-workspace :is(#e6-update-refresh,#e6-update-report){border-color:#CBD5E1;background:#fff;color:#000B20}
+body.engage-workspace :is(#e6-update-refresh,#e6-update-report):hover{border-color:#C20D49;color:#C20D49}
+@media(max-width:760px){
+ body.engage-workspace .workspace-main>.studio{padding:18px 16px 20px}
+ body.engage-workspace .workspace-main>.studio>.studio-heading h2{font-size:21px;line-height:27px}
+ body.engage-workspace .provider-table[data-connect-list] tbody td.engage-title-cell[data-initials]{min-height:40px;padding-left:40px!important}
+ body.engage-workspace .provider-table[data-connect-list] tbody td.engage-title-cell[data-initials]:not([data-sub]){padding-top:3px!important}
+ body.engage-workspace .provider-table[data-connect-list] tbody td.engage-title-cell[data-initials]::before{top:0}
+ body.engage-workspace .provider-table[data-connect-list] tbody td.engage-action-cell{top:8px}
+ body.engage-workspace .provider-table[data-connect-list] tbody td.engage-select-cell{top:15px}
+ body.engage-workspace .hero{padding:20px}
+ body.engage-workspace .hero h1{font-size:27px}
+}
+@media(min-width:861px){body.engage-workspace .workspace-sidebar{padding-top:0}body.engage-workspace .workspace-brand{position:sticky;top:0;z-index:2;flex:0 0 auto;padding-top:18px;background:#fff}}
