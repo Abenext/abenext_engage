@@ -79,6 +79,9 @@ def _state(agent):
     except Exception as exc:
         out["needs"].append(_snapshot_need(exc,settings));return out
     out["digest"]=route["digest"]
+    out["company"]=route.get("company_name") or ""
+    from abenext_engage.spoken_urdu import gender
+    out["voice"]=route["voice"]+" ("+gender(route["voice"])+")"
     if offline_state().state in ("active","grace"):
         features=set(_v2_load(secret=False)["entitlement"]["payload"]["features"])
         for direction in ("incoming","outgoing"):

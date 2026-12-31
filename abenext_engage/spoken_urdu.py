@@ -4,20 +4,31 @@ Twilio offers no Urdu voice, but its Hindi voices pronounce Urdu words correctly
 when they are written in Devanagari. The wording says the same as the Urdu text in
 live_call_flow; change both together.
 """
-VOICE="Google.hi-IN-Wavenet-A"
+VOICES={"female":"Google.hi-IN-Wavenet-A","male":"Google.hi-IN-Wavenet-B"}
+MALE_AGENTS=("Puck","Charon")
 LOCALE="hi-IN"
 AGREE="रज़ामंदी के लिए एक दबाएँ, इनकार के लिए कॉल बंद करें।"
+
+
+def gender(agent_voice):
+    return "male" if agent_voice in MALE_AGENTS else "female"
+
+
+def voice_for(agent_voice):
+    """The opening message sounds like the agent that follows it."""
+    return VOICES[gender(agent_voice)]
 
 
 def reads_devanagari(voice):
     return isinstance(voice,str) and ("hi-IN" in voice or voice in ("Polly.Aditi","Polly.Kajal-Neural"))
 
 
-def assistant(public_search=False):
+def assistant(public_search=False,company=""):
     if public_search:
         return ("यह अवामी मालूमात के लिए ख़ुदकार ए आई मुआविन है। आप की आवाज़ ए आई फ़राहम करने वाली कंपनी प्रोसेस करेगी, "
                 "और अवामी सवालात गूगल सर्च को भेजे जा सकते हैं। ज़ाती या ख़ुफ़िया मालूमात न बताएँ। "+AGREE)
-    return "यह एक ख़ुदकार ए आई मुआविन है। आप की आवाज़ ए आई फ़राहम करने वाली कंपनी के ज़रिये प्रोसेस होगी। "+AGREE
+    who="यह "+company+" का ए आई मुआविन है। " if company else "यह एक ख़ुदकार ए आई मुआविन है। "
+    return "अस्सलाम अलैकुम। "+who+"आप की आवाज़ ए आई फ़राहम करने वाली कंपनी के ज़रिये प्रोसेस होगी। "+AGREE
 
 
 def records(options,commitment_drafts=False):

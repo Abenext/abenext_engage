@@ -34,8 +34,9 @@ def prompt(route,artifacts=False):
         if route.get("commitment_drafts") is True:
             ur=ur.replace("رضامندی کے لیے ایک دبائیں", "اے آئی طے شدہ اگلی کال کی تفصیلات تجویز کر سکتا ہے۔ عملے کی منظوری کے بعد اندرونی کام بن سکتا ہے اور منظور شدہ تفصیلات گفتگو کی تحریر کی مدت ختم ہونے کے بعد بھی کاروباری ریکارڈ میں رہ سکتی ہیں۔ رضامندی کے لیے ایک دبائیں")
     else:
-        text="This is an automated AI assistant. Your voice will be processed by our AI provider. Press one to agree to speak with AI, or hang up to decline."
-        ur="یہ ایک خودکار اے آئی معاون ہے۔ آپ کی آواز اے آئی فراہم کنندہ کے ذریعے پراسیس ہوگی۔ رضامندی کے لیے ایک دبائیں، انکار کے لیے کال بند کریں۔"
+        company=route.get("company_name") or ""
+        text=("This is the automated AI assistant of "+company if company else "This is an automated AI assistant")+". Your voice will be processed by our AI provider. Press one to agree to speak with AI, or hang up to decline."
+        ur=("السلام علیکم۔ یہ "+company+" کا اے آئی معاون ہے" if company else "یہ ایک خودکار اے آئی معاون ہے")+"۔ آپ کی آواز اے آئی فراہم کنندہ کے ذریعے پراسیس ہوگی۔ رضامندی کے لیے ایک دبائیں، انکار کے لیے کال بند کریں۔"
     if route.get("public_search") is True:
         if artifacts or route.get("consent_audio"):
             raise ValueError("Public-search disclosure requires a separate AI-only route")
@@ -58,7 +59,7 @@ def prompt(route,artifacts=False):
         if spoken_urdu.reads_devanagari(voice):
             say=SubElement(gather,"Say",voice=voice,language=spoken_urdu.LOCALE)
             say.text=(spoken_urdu.records(options,route.get("commitment_drafts") is True) if artifacts
-                      else spoken_urdu.assistant(route.get("public_search") is True))
+                      else spoken_urdu.assistant(route.get("public_search") is True,route.get("company_name") or ""))
         else:SubElement(gather,"Say",voice=voice).text=ur
     if language!="Urdu":
         SubElement(gather,"Say").text=text

@@ -18,6 +18,11 @@ def public_settings(doc):
     return validate_settings({key:doc.get(key) or DEFAULTS[key] for key in SETTINGS_FIELDS})
 
 
+def company_name():
+    """The name callers hear; empty until the owner saves one in Settings."""
+    return " ".join(str(frappe.db.get_single_value(DT,"company_name") or "").split())[:100]
+
+
 @frappe.whitelist(methods=["GET"])
 def get_settings():
     require_settings()

@@ -30,6 +30,11 @@ function paint(message){
  const ready=!!d&&!d.on&&!d.starting&&!d.needs.length&&!!d.digest;
  acceptRow.hidden=on.hidden=!ready;on.disabled=busy||!csrf||!accept.checked;accept.disabled=busy;
  off.hidden=!(d?.on||d?.starting);off.disabled=busy||!csrf;
+ const heard=id("go-live-heard");heard.replaceChildren();heard.hidden=!d?.digest;
+ if(d?.digest){
+  heard.append("Callers hear: "+(d.company||"no company name yet")+" · voice "+d.voice+". ");
+  for(const [text,url] of [[d.company?"Change name":"Add company name","/engage_settings"],["Change voice","/engage_ai_settings"]]){const a=document.createElement("a");a.href=url;a.className="manual-link";a.textContent=text;heard.append(a," ");}
+ }
  incoming.hidden=!d?.incoming_url;id("go-live-incoming-url").textContent=d?.incoming_url||"";
  call.hidden=!(live&&d.outgoing);
  step.dataset.state=live?"done":"pending";label.textContent=live?"On":d?.starting?"Starting":"Off";

@@ -17,7 +17,7 @@ from abenext_engage.live_admission import stopped
 from abenext_engage import live_local_authority as local
 from abenext_engage.live_artifact_crypto import load_key
 from abenext_engage import twilio_setup_api,gemini_setup
-from abenext_engage.spoken_urdu import VOICE as SPOKEN_URDU_VOICE
+from abenext_engage.spoken_urdu import voice_for
 
 def flag(name):
     value=frappe.conf.get(name)
@@ -53,7 +53,7 @@ def snapshot():
                 raise ValueError("Urdu standalone AI-only consent required")
             consent_audio=checked_file(frappe.get_site_path("public","files"),candidate)
     consent_language=("Urdu" if consent_audio else "English") if mode==local.MODE else doc.language
-    voice="" if mode==local.MODE else frappe.conf.get("abenext_engage_live_consent_tts_voice") or ("" if consent_language=="English" else SPOKEN_URDU_VOICE)
+    voice="" if mode==local.MODE else frappe.conf.get("abenext_engage_live_consent_tts_voice") or ("" if consent_language=="English" else voice_for(ai["ai_voice"]))
     if not consent_audio and consent_language!="English" and (not isinstance(voice,str) or not voice or len(voice)>100):
         raise ValueError("Approved carrier consent voice required")
     model=None
@@ -65,6 +65,12 @@ def snapshot():
            "calling_number":carrier["calling_number"],"ai_key":gemini_setup.load(),"model":ai["ai_model"],
            "voice":ai["ai_voice"],"language":doc.language,"greeting":doc.greeting or "",
            "instructions":doc.instructions or "","consent_tts_voice":voice,"summary_model":model}
+    from abenext_engage.e6_api import company_name
+    company=company_name() if mode!=local.MODE else ""
+    if company:
+        # Callers hear this name, so a change needs calling turned on again.
+        route["company_name"]=company
+        route["digest"]=hashlib.sha256(canonical({"base_digest":route["digest"],"company_name":company})).hexdigest()
     if mode==local.MODE:
         route["consent_language"]=consent_language
         if extended:route["session_resumption"]=True
@@ -115,6 +121,7 @@ def snapshot():
     if settings["recording"] or settings["transcript"]:prompt(route,True)
     approval={"site":site,"digest":digest,"public_origin":route["public_origin"],
               "consent_tts_voice":voice,"summary_model":model}
+    if company:approval["company_name"]=company
     if mode==local.MODE:
         approval.update(authority=mode,consent_language=consent_language)
         if extended:approval["session_resumption"]=True

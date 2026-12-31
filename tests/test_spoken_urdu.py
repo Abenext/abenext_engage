@@ -4,7 +4,9 @@ import unittest
 from xml.etree.ElementTree import fromstring
 from abenext_engage.live_call_flow import prompt
 from abenext_engage.live_phone_policy import defaults
-from abenext_engage.spoken_urdu import AGREE, VOICE
+from abenext_engage.spoken_urdu import AGREE, VOICES, voice_for
+
+VOICE = VOICES["female"]
 
 
 class SpokenUrdu(unittest.TestCase):
@@ -20,6 +22,30 @@ class SpokenUrdu(unittest.TestCase):
         self.assertEqual((say.get("voice"), say.get("language")), (VOICE, "hi-IN"))
         self.assertIn(AGREE, say.text)
         self.assertNotRegex(say.text, "[\u0600-\u06ff]")  # the voice cannot read Urdu script
+
+    def test_voice_matches_the_agent(self):
+        for name in ("Puck", "Charon"):
+            self.assertEqual(voice_for(name), VOICES["male"])
+        for name in ("Kore", "Aoede", "Zephyr"):
+            self.assertEqual(voice_for(name), VOICES["female"])
+
+    def test_company_name_is_heard_in_every_language(self):
+        route = {**self.route("English + Urdu"), "company_name": "A & B <Traders>"}
+        urdu, english = self.says(route)
+        self.assertIn("A & B <Traders>", urdu.text)
+        self.assertIn("assistant of A & B <Traders>.", english.text)
+        own, = self.says({**self.route(voice="Own.ur-PK-Voice"), "company_name": "Abenext"})
+        self.assertIn("Abenext", own.text)
+
+    def test_agent_introduces_the_company(self):
+        from abenext_engage.live_media_service import greeting_prompt, live_setup
+        route = {**self.route(), "model": "gemini-3.8-live", "voice": "Charon", "greeting": "Salam",
+                 "instructions": "", "company_name": "Abenext"}
+        text = live_setup(route)["setup"]["systemInstruction"]["parts"][0]["text"]
+        self.assertIn('"Abenext"', text)
+        self.assertIn("masculine", text)
+        self.assertIn('"Abenext"', greeting_prompt(route))
+        self.assertIn('"Abenext"', greeting_prompt({**route, "language": "English"}))
 
     def test_both_languages(self):
         urdu, english = self.says(self.route("English + Urdu"))
