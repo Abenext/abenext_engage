@@ -117,6 +117,25 @@ def status(agent):
     require_admin()
     return report(agent)
 
+def stale(agent):
+    """True when the agent, its voice or its Twilio account changed after the call settings were saved."""
+    saved=load()
+    return bool(saved and saved["agent"]==agent and saved["route"]!=route(agent)[0])
+
+def refit(agent):
+    """Keep the owner's own call settings for the changed agent. Calling stays off until it is turned on again."""
+    from frappe.utils.password import encrypt
+    import secrets
+    with attempt_lock(private_dir()):
+        saved=load()
+        if not saved or saved["agent"]!=agent:raise ValueError("Saved call settings required")
+        fingerprint,_=route(agent)
+        if saved["route"]==fingerprint:return False
+        item={**saved,"route":fingerprint,"revision":secrets.token_hex(16)}
+        store_cipher(path(),encrypt(json.dumps(item,separators=(",",":"))))
+        if load()!=item:raise ValueError("Configuration read-back failed")
+        return True
+
 @frappe.whitelist(methods=["POST"])
 def save(agent,settings,revision="",confirmation=None,approved_contact=None):
     require_admin()

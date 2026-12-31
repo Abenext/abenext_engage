@@ -9,6 +9,8 @@ const calls=id("follow-up-calls"),again=id("follow-up-unanswered"),followBox=id(
 for(const [el,a,b] of [[from,7,20],[to,8,21]])for(let h=a;h<=b;h++)el.add(new Option(String(h).padStart(2,"0")+":00",h));
 let followDirty=false;
 function showAuto(){id("follow-up-auto-row").hidden=!calls.checked;id("follow-up-auto-note").hidden=auto.value!=="auto";}
+const fitted=new Set();
+let carry="";
 let state=null,busy=false,run=0,timer=0;
 async function api(method,data,post=false){
  let url="/api/method/abenext_engage.go_live_api."+method;
@@ -50,7 +52,15 @@ function paint(message){
 async function load(message){
  const n=++run;clearTimeout(timer);
  if(!agent.value){state=null;paint();return;}
- try{const d=await api("status",{agent:agent.value});if(n!==run)return;const was=state?.on;state=d;paint(message);if(d.on&&!was)window.dispatchEvent(new Event("engage-live-authorization-refreshed"));}
+ try{let d=await api("status",{agent:agent.value});if(n!==run)return;const was=state?.on;
+  if(!d.stale)fitted.delete(agent.value);
+  if(d.stale&&csrf&&!fitted.has(agent.value)){
+   // The agent changed after the call settings were saved: keep the settings, ask to turn on again.
+   fitted.add(agent.value);
+   try{d=await api("refresh",{agent:agent.value},true);if(n!==run)return;if(d.done){carry="The agent was changed. Your call settings are kept. Turn calling on again.";agent.dispatchEvent(new Event("change",{bubbles:true}));return;}}
+   catch(_){if(n!==run)return;}
+  }
+  state=d;if(d.on)carry="";paint(message||carry);if(d.on&&!was)window.dispatchEvent(new Event("engage-live-authorization-refreshed"));}
  catch(_){if(n===run){state=null;paint("Status unavailable. Reload the page.");}}
  if(n===run&&state?.starting)timer=setTimeout(()=>load(),3000);
 }

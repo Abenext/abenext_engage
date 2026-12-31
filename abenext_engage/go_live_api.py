@@ -37,8 +37,13 @@ def _snapshot_need(exc,settings):
     reason=str(exc)
     if reason=="Approved carrier consent voice required":
         return _need("This agent speaks Urdu. Your server administrator must first choose the voice that reads the consent message to callers.")
+    if reason=="Save current live configuration first":
+        return _need("The agent or its account was changed. Open Call settings and press Save once.")
+    if reason=="Select an operator-approved Gemini text review model":
+        return _need("The AI model for call summaries is not valid. Turn off the AI summary in Call settings, or ask your server administrator to correct it.")
+    if reason=="Commitment drafts require separately authorized transcript and summary consent":
+        return _need("Turn on the transcript and the AI summary in Call settings; this site drafts follow-ups from them.")
     if reason=="No enabled direction":return _need("Allow incoming or outgoing calls in Call settings.")
-    if settings.get("automatic_summary"):return _need("Turn off the AI summary in Call settings, or ask your server administrator to set its AI model.")
     return _need("The saved setup could not be confirmed. Save Call settings again.")
 
 
@@ -60,7 +65,7 @@ def _state(agent):
     from abenext_engage.live_phone_api import load
     from abenext_engage.live_route_source import snapshot,flag
     from abenext_engage.live_runtime_api import local_health
-    out={"on":False,"starting":False,"changed":False,"digest":None,"needs":[],"agent_need":None,"incoming_url":None,"outgoing":False,"problem":"","followups":_followups()}
+    out={"on":False,"starting":False,"changed":False,"digest":None,"needs":[],"agent_need":None,"incoming_url":None,"outgoing":False,"problem":"","stale":False,"followups":_followups()}
     out["agent_need"]=_agent_need(agent)
     saved=None
     try:saved=load()
@@ -75,6 +80,9 @@ def _state(agent):
     elif not health["version_match"]:out["needs"].append(_need("The voice service needs a restart after the update. Ask your server administrator."))
     if out["agent_need"] or not saved or saved["agent"]!=agent:return out
     settings=saved["settings"]
+    from abenext_engage.live_phone_api import stale
+    try:out["stale"]=stale(agent)
+    except Exception:pass
     out["outgoing"]=settings["outgoing"]
     if settings["incoming"]:out["incoming_url"]="https://"+str(frappe.local.site)+"/engage-live/incoming"
     try:_site,route,acceptance=snapshot()
@@ -142,6 +150,19 @@ def save_followups(calls=False,unanswered=None,start=None,end=None,auto=False):
                 "lead_minutes":0,"max_retries":2,"retry_minutes":120,"status":"Draft"}).insert(ignore_permissions=True)
         frappe.db.commit()
     return {"saved":True,**_followups()}
+
+
+@frappe.whitelist(methods=["POST"])
+def refresh(agent):
+    """Fit the saved call settings to a changed agent. Calling is not turned on here."""
+    require_admin()
+    if not protected_post() or not valid_id(agent):
+        frappe.throw("Protected request required",frappe.PermissionError)
+    from abenext_engage.engage_license_api import require_writable
+    from abenext_engage.live_phone_api import refit
+    require_writable()
+    done=refit(agent)
+    return {**_state(agent),"done":done}
 
 
 @frappe.whitelist(methods=["POST"])

@@ -51,6 +51,12 @@ class GoLive(unittest.TestCase):
         self.approve.assert_called_once_with("abcdefghij", "d" * 64, "APPROVE_SIGNED_CENTRAL_ROUTE",
                                              consent_accepted=True, charges_accepted=True)
 
+    def test_reason_is_the_true_one_with_the_summary_on(self):
+        text = lambda reason: self.api._snapshot_need(ValueError(reason), {"automatic_summary": True})["text"]
+        self.assertIn("press Save once", text("Save current live configuration first"))
+        self.assertIn("not valid", text("Select an operator-approved Gemini text review model"))
+        self.assertNotIn("summary", text("Something else"))
+
 
 if __name__ == "__main__":
     unittest.main()
