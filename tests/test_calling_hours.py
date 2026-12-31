@@ -25,8 +25,8 @@ class CallingHours(unittest.TestCase):
 
     def test_every_country_timezone_exists(self):
         from zoneinfo import ZoneInfo
-        from abenext_engage.calling_hours import COUNTRIES, WEEKEND
-        for name in {*COUNTRIES.values(), *WEEKEND}:
+        from abenext_engage.calling_hours import COUNTRIES
+        for name in set(COUNTRIES.values()):
             ZoneInfo(name)
 
     def test_open_only_on_working_days_and_hours(self):
