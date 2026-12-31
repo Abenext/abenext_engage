@@ -43,6 +43,8 @@ def _snapshot_need(exc,settings):
         return _need("The AI model for call summaries is not valid. Turn off the AI summary in Call settings, or ask your server administrator to correct it.")
     if reason=="Commitment drafts require separately authorized transcript and summary consent":
         return _need("Turn on the transcript and the AI summary in Call settings; this site drafts follow-ups from them.")
+    if reason=="Reviewed live knowledge exceeds context capacity":
+        return _need("The Knowledge Base is too long for a phone call. Shorten or archive some entries, or turn off the Knowledge Base in Call settings.")
     if reason=="No enabled direction":return _need("Allow incoming or outgoing calls in Call settings.")
     return _need("The saved setup could not be confirmed. Save Call settings again.")
 
@@ -57,6 +59,18 @@ def _followups():
     return {"calls":type(flag) is int and flag==1,"auto":type(auto) is int and auto==1,"unanswered":plan(),"start":start,"end":end}
 
 
+def _opening(agent,route=None):
+    """The owner's welcome and menu, and what callers will hear."""
+    from abenext_engage.call_opening import SETTING,saved,preview
+    from abenext_engage.agent_policy import valid_id
+    out={k:v for k,v in saved(frappe.conf.get(SETTING)).items() if k!="spoken"}
+    flag=frappe.conf.get("abenext_engage_live_knowledge_enabled")
+    out["knowledge"]=type(flag) is int and flag==1
+    out["knowledge_ready"]=frappe.db.count("ABX Engage Knowledge",{"status":["in",["Ready","Ready for Preview"]]})
+    if route:out["heard"]={k:preview(route,k) for k in ("incoming","outgoing") if route["settings"][k]}
+    return out
+
+
 def _state(agent):
     from abenext_engage.engage_license_api import offline_state,_v2_load
     from abenext_engage.live_admission import stopped
@@ -65,7 +79,7 @@ def _state(agent):
     from abenext_engage.live_phone_api import load
     from abenext_engage.live_route_source import snapshot,flag
     from abenext_engage.live_runtime_api import local_health
-    out={"on":False,"starting":False,"changed":False,"digest":None,"needs":[],"agent_need":None,"incoming_url":None,"outgoing":False,"problem":"","stale":False,"followups":_followups()}
+    out={"on":False,"starting":False,"changed":False,"digest":None,"needs":[],"agent_need":None,"incoming_url":None,"outgoing":False,"problem":"","stale":False,"opening":_opening(agent),"followups":_followups()}
     out["agent_need"]=_agent_need(agent)
     saved=None
     try:saved=load()
@@ -93,6 +107,7 @@ def _state(agent):
     except Exception as exc:
         out["needs"].append(_snapshot_need(exc,settings));return out
     out["digest"]=route["digest"]
+    if route.get("opening") is not None:out["opening"]=_opening(agent,route)
     out["company"]=route.get("company_name") or ""
     from abenext_engage.spoken_urdu import gender
     out["voice"]=route["voice"]+" ("+gender(route["voice"])+")"
@@ -154,6 +169,39 @@ def save_followups(calls=False,unanswered=None,start=None,end=None,auto=False):
                 "lead_minutes":0,"max_retries":2,"retry_minutes":120,"status":"Draft"}).insert(ignore_permissions=True)
         frappe.db.commit()
     return {"saved":True,**_followups()}
+
+
+@frappe.whitelist(methods=["POST"])
+def save_opening(agent,values,knowledge=False):
+    """Welcome, menu and Knowledge Base use. A change needs calling turned on again."""
+    require_admin()
+    if not protected_post() or not valid_id(agent) or type(knowledge) is not bool:
+        frappe.throw("Protected request required",frappe.PermissionError)
+    from abenext_engage import call_opening as rules
+    from abenext_engage.e1_policy import attempt_lock
+    from abenext_engage.engage_license_api import require_writable
+    from frappe.installer import update_site_config
+    require_writable()
+    try:new=rules.validate(values)
+    except ValueError as exc:return {"saved":False,"reason":str(exc)}
+    old=rules.saved(frappe.conf.get(rules.SETTING))
+    note=""
+    if frappe.db.get_value("ABX Engage Agent",agent,"language")!="English":
+        # The carrier's voice reads Devanagari: prepare Urdu text once, when it is saved.
+        new["spoken"]={k:v for k,v in old["spoken"].items() if k in rules.texts(new)}
+        waiting=list(dict.fromkeys(x for x in rules.texts(new) if x not in new["spoken"] and not rules.hindi_script(x)))
+        if waiting:
+            from abenext_engage.spoken_text import prepare
+            try:new["spoken"].update(zip(waiting,prepare(agent,waiting)))
+            except Exception:
+                if any(rules.urdu_script(x) for x in waiting):
+                    return {"saved":False,"reason":"The Urdu text could not be prepared for the phone voice. Check the Gemini key, or write this text in Roman Urdu, then save again."}
+                note="Saved. The phone voice will read your Roman Urdu as written; listen to it on a test call."
+    with attempt_lock(private_dir()):
+        if new!=old:update_site_config(rules.SETTING,new)
+        flag="abenext_engage_live_knowledge_enabled"
+        if (frappe.conf.get(flag)==1)!=knowledge:update_site_config(flag,int(knowledge))
+    return {"saved":True,"reason":note,"opening":_opening(agent)}
 
 
 @frappe.whitelist(methods=["POST"])

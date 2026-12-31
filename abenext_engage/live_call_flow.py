@@ -17,7 +17,26 @@ STATUS="/engage-live/status"
 def hangup():
     root=Element("Response");SubElement(root,"Hangup");return tostring(root,encoding="unicode")
 
-def prompt(route,artifacts=False):
+def opening_prompt(route,direction):
+    """Welcome, notice and menu in one message. Read twice, then the call ends."""
+    from abenext_engage import call_opening,spoken_urdu
+    validate(route["settings"])
+    voice=route.get("consent_tts_voice")
+    if route.get("consent_language",route["language"])!="English" and (not isinstance(voice,str) or not voice or len(voice)>100):
+        raise ValueError("Approved consent voice required for Urdu route")
+    hindi=spoken_urdu.reads_devanagari(voice)
+    root=Element("Response")
+    for _ in range(2):
+        gather=SubElement(root,"Gather",input="dtmf",numDigits="1",timeout="6",action=origin(route["public_origin"])+CONSENT,method="POST")
+        for language,text in call_opening.messages(route,direction,devanagari=hindi):
+            if language=="english":SubElement(gather,"Say",spoken_urdu.english(route.get("voice"))).text=text
+            else:SubElement(gather,"Say",{"voice":voice,**({"language":spoken_urdu.LOCALE} if hindi else {})}).text=text
+    SubElement(root,"Hangup")
+    return tostring(root,encoding="unicode")
+
+def prompt(route,artifacts=False,direction="incoming"):
+    from abenext_engage.call_opening import one_message
+    if one_message(route) and not artifacts:return opening_prompt(route,direction)
     options=validate(route["settings"])
     base=origin(route["public_origin"])
     root=Element("Response")
@@ -73,6 +92,9 @@ class CallFlow:
         self.load=load_authorized_route
         self.validator=validator_factory
         self.claim_call=claim_call
+        # The key each caller pressed, until the voice stream opens; one call at a time.
+        self.picked={}
+        self.again=set()
 
     async def route(self):
         route=await asyncio.wait_for(self.load(),5)
@@ -123,9 +145,25 @@ class CallFlow:
         row=await asyncio.to_thread(self.match,r,form)
         if self.claim_call is not None:
             await asyncio.to_thread(self.ledger.require_central_claim,row["request"],r["digest"])
+        options=r["settings"]
+        from abenext_engage import call_opening
+        if call_opening.one_message(r) and not artifacts:
+            sid,direction=form["CallSid"],"incoming" if form.get("Direction")=="inbound" else "outgoing"
+            option=call_opening.chosen(r,direction,form.get("Digits"))
+            if option is None:
+                # A wrong key: hear the choices once more, then the call ends.
+                if sid in self.again:return hangup()
+                self.again={sid}
+                return prompt(r,direction=direction)
+            await asyncio.to_thread(self.ledger.advance_consent,row["request"],sid,r["digest"],1)
+            # The one message named every use, so the one key agrees to all of them.
+            if any(options[k] for k in ("recording","transcript","automatic_summary")):
+                await asyncio.to_thread(self.ledger.advance_consent,row["request"],sid,r["digest"],2)
+            self.picked={sid:(direction,option)}
+            receipt=ConsentReceipt(sid,r["digest"],True,options["recording"],options["transcript"],options["automatic_summary"])
+            return await asyncio.to_thread(prepare_media,self.ledger,row["request"],sid,r["digest"],receipt,options,r["public_origin"],artifact_service=True,language=r["language"],announce=False)
         if form.get("Digits")!="1":
             return hangup()
-        options=r["settings"]
         requested=any(options[k] for k in ("recording","transcript","automatic_summary"))
         if artifacts and not requested:
             return hangup()
@@ -153,7 +191,7 @@ class CallFlow:
         r=await self.route()
         if not isinstance(request_id,str) or not re.fullmatch(r"[0-9a-f]{32}",request_id):
             raise ValueError("Stable request identity required")
-        body=prompt(r)
+        body=prompt(r,direction="outgoing")
         request="out:"+request_id
         extra={"purpose":purpose} if purpose is not None else {}
         result=await asyncio.to_thread(self.ledger.reserve,request,r["digest"],"outgoing",number,r["settings"],**extra)

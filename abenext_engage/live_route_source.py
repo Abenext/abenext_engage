@@ -71,6 +71,14 @@ def snapshot():
         # Callers hear this name, so a change needs calling turned on again.
         route["company_name"]=company
         route["digest"]=hashlib.sha256(canonical({"base_digest":route["digest"],"company_name":company})).hexdigest()
+    opening=None
+    if mode!=local.MODE:
+        from abenext_engage.call_opening import SETTING,saved as saved_opening
+        opening=saved_opening(frappe.conf.get(SETTING))
+        # Callers hear this and the menu steers the AI, so a change needs calling turned on again.
+        opening_digest=hashlib.sha256(canonical(opening)).hexdigest()
+        route["opening"]=opening
+        route["digest"]=hashlib.sha256(canonical({"base_digest":route["digest"],"opening":opening_digest})).hexdigest()
     if mode==local.MODE:
         route["consent_language"]=consent_language
         if extended:route["session_resumption"]=True
@@ -118,10 +126,12 @@ def snapshot():
     live_setup(route)
     from abenext_engage.live_call_flow import prompt
     prompt(route)
+    if opening is not None:prompt(route,direction="outgoing")
     if settings["recording"] or settings["transcript"]:prompt(route,True)
     approval={"site":site,"digest":digest,"public_origin":route["public_origin"],
               "consent_tts_voice":voice,"summary_model":model}
     if company:approval["company_name"]=company
+    if opening is not None:approval["opening"]=opening_digest
     if mode==local.MODE:
         approval.update(authority=mode,consent_language=consent_language)
         if extended:approval["session_resumption"]=True

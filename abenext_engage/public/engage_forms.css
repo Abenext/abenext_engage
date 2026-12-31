@@ -299,3 +299,15 @@ body.engage-workspace .engage-approve-call{min-height:32px;margin-top:8px;paddin
 body.engage-workspace .engage-approve-call:hover:not(:disabled){background:#C20D49;color:#fff!important}
 body.engage-workspace #follow-up-auto-row{margin:12px 0}
 body.engage-workspace .engage-call-problem{margin:16px 0 0;padding:12px 16px;border:1px solid #F3C9A5;border-radius:10px;background:#FFF3D6;color:#7A3E00;font-size:14px;line-height:1.5}
+
+/* Welcome message and menu */
+body.engage-workspace #opening-settings{display:grid;gap:16px}
+body.engage-workspace #opening-settings>h4{margin:0}
+body.engage-workspace .opening-title{display:block;font:600 13px/19px Inter,system-ui,sans-serif;color:#000B20}
+body.engage-workspace .opening-row{display:grid;grid-template-columns:112px minmax(120px,1fr) minmax(160px,2.4fr) auto;gap:8px;margin:10px 0}
+body.engage-workspace .opening-row :is(select,input){width:100%;min-height:44px;padding:10px 12px;border:1px solid var(--field-line);border-radius:8px;background:#fff;color:#000B20;font:400 14px/20px Inter,system-ui,sans-serif}
+body.engage-workspace .opening-row :is(select,input):focus{outline:none;border-color:#C20D49;box-shadow:0 0 0 3px #FDE7EF}
+body.engage-workspace .opening-remove{min-height:44px;padding:0 12px;border:0;background:none;color:#C20D49;font:600 13px/18px Inter,system-ui,sans-serif;cursor:pointer}
+body.engage-workspace .opening-heard{padding:14px 16px;border:1px solid #F7B9CE;border-radius:10px;background:#FFF6F9}
+body.engage-workspace .opening-heard p{margin:6px 0 0;font-size:15px;line-height:1.8;color:#000B20}
+@media(max-width:760px){body.engage-workspace .opening-row{grid-template-columns:112px 1fr}body.engage-workspace .opening-row input:nth-of-type(2){grid-column:1/-1}body.engage-workspace .opening-remove{justify-self:start;padding-inline:0}}

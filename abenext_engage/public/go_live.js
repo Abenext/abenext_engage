@@ -44,11 +44,48 @@ function paint(message){
  step.dataset.state=live?"done":"pending";label.textContent=live?"On":d?.starting?"Starting":"Off";
  if(d?.followups&&!followDirty){calls.checked=d.followups.calls;again.value=d.followups.unanswered;from.value=d.followups.start;to.value=d.followups.end;auto.value=d.followups.auto?"auto":"ask";}
  showAuto();
+ opening.paint(d?.opening);
  followBox.hidden=!outgoing.checked;
  const badge=id("engage-site-status");if(badge&&d&&/^Live calling/.test(badge.textContent.trim()))badge.lastChild.textContent=live?"Live calling on":"Live calling off";
  const first=id("voice-step-agent");
  if(agent.value&&d){first.dataset.state=d.agent_need?"error":"done";id("voice-step-agent-state").textContent=d.agent_need?"Needs attention":"Ready";}
 }
+// Welcome message, menu and Knowledge Base, saved with the call settings.
+const opening=(()=>{
+ const box=id("opening-menu"),into=id("opening-incoming"),out=id("opening-outgoing"),know=id("opening-knowledge"),add=id("opening-add"),incomingOn=id("live-phone-incoming");
+ let dirty=false,before="";
+ const show=()=>{id("opening-incoming-field").hidden=id("opening-menu-field").hidden=!incomingOn.checked;id("opening-outgoing-field").hidden=!outgoing.checked;add.hidden=box.children.length>=6;};
+ const touch=()=>{dirty=true;show();};
+ function row(data){
+  const r=document.createElement("div");r.className="opening-row";
+  const key=document.createElement("select"),label=document.createElement("input"),what=document.createElement("input"),drop=document.createElement("button");
+  key.setAttribute("aria-label","Key");for(let i=1;i<10;i++)key.add(new Option("Press "+i,String(i)));key.value=data.digit;
+  label.type=what.type="text";label.maxLength=40;what.maxLength=300;label.placeholder="Sales";what.placeholder="What the AI should do, for example: explain packages and note the need";
+  label.setAttribute("aria-label","Option name");what.setAttribute("aria-label","What the AI should do");label.value=data.label||"";what.value=data.note||"";
+  drop.type="button";drop.className="opening-remove";drop.textContent="Remove";drop.addEventListener("click",()=>{r.remove();touch();});
+  r.append(key,label,what,drop);return r;
+ }
+ const values=()=>({incoming:into.value,outgoing:out.value,menu:[...box.children].map(r=>{const [k,l,w]=r.querySelectorAll("select,input");return {digit:k.value,label:l.value,note:w.value};})});
+ add.addEventListener("click",()=>{const used=new Set(values().menu.map(x=>x.digit));let n=1;while(used.has(String(n)))n++;const r=row({digit:String(n)});box.append(r);touch();r.querySelector("input").focus();});
+ for(const el of [into,out,know,box])el.addEventListener("input",()=>{dirty=true;});
+ for(const el of [incomingOn,outgoing])el.addEventListener("change",show);
+ return {
+  paint(d){
+   if(d&&!dirty){into.value=d.incoming;out.value=d.outgoing;box.replaceChildren(...d.menu.map(row));know.checked=d.knowledge;before=JSON.stringify([values(),know.checked]);}
+   if(d)id("opening-knowledge-count").textContent="("+d.knowledge_ready+" ready)";
+   const heard=d?.heard?.[incomingOn.checked?"incoming":"outgoing"]||"";
+   id("opening-heard").hidden=!heard;id("opening-heard-text").textContent=heard;id("opening-heard-text").dir=/[\u0600-\u06ff]/.test(heard)?"auto":"ltr";
+   show();
+  },
+  async save(){
+   if(JSON.stringify([values(),know.checked])===before){dirty=false;return;}
+   const d=await api("save_opening",{agent:agent.value,values:values(),knowledge:know.checked},true);
+   if(d.saved!==true){const e=Error(d.reason||"Not saved");e.shown=true;throw e;}
+   dirty=false;
+  },
+  reset(){dirty=false;}
+ };
+})();
 async function load(message){
  const n=++run;clearTimeout(timer);
  if(!agent.value){state=null;paint();return;}
@@ -73,7 +110,7 @@ async function act(method,data,failed){
 accept.addEventListener("change",()=>paint());
 on.addEventListener("click",()=>{if(!on.disabled&&state?.digest)act("turn_on",{agent:agent.value,digest:state.digest,accepted:accept.checked},"Calling was not turned on. Check the list and try again.");});
 off.addEventListener("click",async()=>{if(!off.disabled&&await window.EngageNotice.confirm("Turn calling off? No new calls will start. End a call that is in progress first."))act("turn_off",{agent:agent.value},"Not confirmed.");});
-agent.addEventListener("change",()=>{state=null;paint();load();});
+agent.addEventListener("change",()=>{opening.reset();state=null;paint();load();});
 window.addEventListener("engage-live-config-updated",()=>load());
 id("live-operator-stop").addEventListener("click",()=>setTimeout(()=>load(),4000));
 for(const el of [calls,again,from,to,auto])el.addEventListener("change",()=>{followDirty=true;showAuto();});
@@ -84,6 +121,7 @@ window.EngageFollowups={
  get calls(){return outgoing.checked&&calls.checked;},
  get auto(){return this.calls&&auto.value==="auto";},
  async save(){
+  await opening.save();
   if(!state?.followups||(state.followups.calls===this.calls&&state.followups.auto===this.auto&&state.followups.unanswered===again.value&&state.followups.start===Number(from.value)&&state.followups.end===Number(to.value))){followDirty=false;return;}
   const d=await api("save_followups",{calls:this.calls,auto:this.auto,unanswered:again.value,start:Number(from.value),end:Number(to.value)},true);
   if(d.saved!==true){const e=Error(d.reason||"Not saved");e.shown=true;throw e;};
