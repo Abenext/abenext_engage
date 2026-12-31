@@ -2,8 +2,7 @@
 body.engage-workspace{--field-line:#8391A7;--pink-line:linear-gradient(90deg,#C20D49,#F2115C,#FF759F)}
 
 /* Page card: soft pink glow and the thin brand line from the website cards. */
-body.engage-workspace .workspace-main>.studio{position:relative;padding:28px 32px 32px;background:radial-gradient(560px 240px at 100% 0,rgba(242,17,92,.08),transparent 68%),#fff}
-body.engage-workspace .workspace-main>.studio::before{content:"";position:absolute;inset:-1px -1px auto;height:4px;border-radius:16px 16px 0 0;background:var(--pink-line)}
+body.engage-workspace .workspace-main>.studio{position:relative;padding:28px 32px 32px;border-top-color:transparent;background:linear-gradient(90deg,#C20D49,#F2115C,#FF759F) border-box 0 0/100% 4px no-repeat,radial-gradient(560px 240px at 100% 0,rgba(242,17,92,.08),transparent 68%) padding-box,#fff padding-box}
 body.engage-workspace .workspace-main>.studio>.studio-heading{margin-bottom:26px;padding:0;border:0;background:none}
 body.engage-workspace .workspace-main>.studio>.studio-heading h2{font-size:28px;font-weight:800;letter-spacing:-.03em}
 body.engage-workspace .workspace-main>.studio>.studio-heading p{margin:4px 0 0;font-size:15px;color:#526178}
@@ -185,3 +184,50 @@ body.engage-workspace .engage-empty-row td::before{content:"";display:block;widt
  body.engage-workspace .provider-table[data-connect-list] tbody tr.engage-empty-row td{display:block;text-align:center}
 }
 body.engage-workspace #{display:none}
+
+/* Our own tick box: the browser one breaks at the corners on sharp screens. */
+body.engage-workspace input[type=checkbox]{appearance:none;-webkit-appearance:none;box-sizing:border-box;width:18px;height:18px;margin:0;border:1.5px solid #8391A7;border-radius:5px;background:#fff center/12px no-repeat;cursor:pointer;transition:background-color .12s,border-color .12s}
+body.engage-workspace input[type=checkbox]::before,body.engage-workspace input[type=checkbox]::after{content:none!important}
+body.engage-workspace input[type=checkbox]:hover:not(:disabled){border-color:#C20D49}
+body.engage-workspace input[type=checkbox]:checked{border-color:#C20D49;background-color:#C20D49;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' fill='none' stroke='%23fff' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m2.5 6.3 2.4 2.4 4.6-5'/%3E%3C/svg%3E")}
+body.engage-workspace input[type=checkbox]:indeterminate{border-color:#C20D49;background-color:#C20D49;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' stroke='%23fff' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='M3 6h6'/%3E%3C/svg%3E")}
+body.engage-workspace input[type=checkbox]:focus-visible{outline:2px solid #C20D49;outline-offset:2px}
+body.engage-workspace input[type=checkbox]:disabled{opacity:.5;cursor:not-allowed}
+
+/* List rows with more life: brand header, bold name, chips, one clear action. */
+body.engage-workspace .provider-table-wrap{border-radius:14px;box-shadow:0 2px 8px rgba(0,11,32,.04)}
+body.engage-workspace .provider-table thead th{padding:14px 16px;border:0;background:#000B20;color:#D5DDE8;letter-spacing:.02em}
+body.engage-workspace .provider-table thead th.engage-sortable:hover{color:#fff}
+body.engage-workspace .provider-table thead th.engage-sortable[aria-sort]:is([aria-sort=ascending],[aria-sort=descending]){color:#fff}
+body.engage-workspace .provider-table thead th[aria-sort]::after{color:#FF759F!important}
+body.engage-workspace .provider-table thead input[type=checkbox]:not(:checked):not(:indeterminate){background-color:transparent;border-color:#A8B5C9}
+body.engage-workspace .provider-table tbody td{padding-block:16px}
+body.engage-workspace .provider-table tbody tr.engage-row-link{cursor:pointer}
+body.engage-workspace .provider-table tbody tr:not(.engage-empty-row) td:first-child{box-shadow:inset 0 0 0 #C20D49;transition:box-shadow .16s,background .16s}
+body.engage-workspace .provider-table tbody tr:not(.engage-empty-row):is(:hover,:focus-within,:has(.engage-select-cell input:checked)) td:first-child{box-shadow:inset 3px 0 0 #C20D49}
+body.engage-workspace .provider-table td.engage-title-cell{font-size:15px}
+body.engage-workspace .engage-title-cell[data-initials]{padding-inline-start:72px!important;height:76px}
+body.engage-workspace .engage-title-cell[data-initials]::before{top:calc(50% - 22px);width:44px;height:44px;border-radius:12px;background:linear-gradient(135deg,#F2115C,#A90B40);color:#fff;font-size:14px;letter-spacing:.02em;box-shadow:0 4px 10px rgba(194,13,73,.22)}
+body.engage-workspace .engage-title-cell[data-sub]::after{content:attr(data-sub);display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:1;overflow:hidden;max-width:340px;margin-top:3px;color:#526178;font:400 13px/18px Inter,system-ui,sans-serif}
+body.engage-workspace .engage-chip{display:inline-block;padding:4px 10px;border:1px solid #E2E8F0;border-radius:8px;background:#F5F7FA;color:#000B20;font:500 13px/18px Inter,system-ui,sans-serif;white-space:nowrap}
+body.engage-workspace .provider-table :is(th.engage-actions-heading,td.engage-action-cell){width:112px;white-space:nowrap}
+body.engage-workspace .engage-row-main{display:inline-grid;place-items:center;width:36px;height:36px;margin-inline-end:4px;padding:0;border:1px solid #E2E8F0;border-radius:8px;background:#fff;color:#C20D49;cursor:pointer;vertical-align:middle;transition:background .16s,border-color .16s,color .16s}
+body.engage-workspace .engage-row-main svg{width:17px;height:17px}
+body.engage-workspace tr:hover .engage-row-main,body.engage-workspace .engage-row-main:hover{background:#C20D49;border-color:#C20D49;color:#fff}
+@media(max-width:760px){
+ body.engage-workspace .provider-table[data-connect-list] tbody tr:not(.engage-empty-row) td:first-child{box-shadow:none!important}
+ body.engage-workspace .provider-table[data-connect-list] tbody td.engage-title-cell{padding-right:120px!important}
+ body.engage-workspace .provider-table[data-connect-list] tbody td.engage-title-cell[data-initials]{display:block;min-height:56px;height:auto;padding:0 120px 12px 58px!important;line-height:22px}
+ body.engage-workspace .provider-table[data-connect-list] tbody td.engage-title-cell[data-initials]:not([data-sub]){padding-top:11px!important}
+ body.engage-workspace .provider-table[data-connect-list] tbody td.engage-select-cell{right:104px;top:20px}
+ body.engage-workspace .provider-table[data-connect-list] tbody td.engage-action-cell{top:12px}
+}
+body.engage-workspace .provider-table td[data-label=Subject],body.engage-workspace .provider-table td:is([data-label=Reason],[data-label="What happened"],[data-label=Question]){min-width:190px}
+body.engage-workspace .provider-table td[data-label=Status]:has(.engage-callback-reason){min-width:220px;white-space:normal}
+@media(max-width:1300px){body.engage-workspace .provider-table :is(thead th,tbody td){padding-inline:12px}}
+@media(max-width:760px){body.engage-workspace .provider-table td[data-label]{min-width:0!important}}
+@media(max-width:760px){
+ body.engage-workspace .provider-table[data-connect-list] tbody td.engage-action-cell{display:flex;align-items:center;justify-content:flex-end;width:auto!important;min-width:0}
+ body.engage-workspace .provider-table[data-connect-list] tbody tr:not(.engage-row-link) td.engage-select-cell{right:58px}
+ body.engage-workspace .provider-table[data-connect-list] tbody tr:not(.engage-row-link) td.engage-title-cell{padding-bottom:16px}
+}

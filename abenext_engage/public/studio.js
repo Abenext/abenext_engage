@@ -85,11 +85,11 @@
       const tr=document.createElement("tr");
       const name=document.createElement("td"),link=document.createElement("button");
       const open=()=>openEditor(row.name);
-      link.type="button";link.className="engage-record-name";link.textContent=row.agent_name||"Unnamed agent";link.disabled=busy||!loaded;link.addEventListener("click",open);name.append(link);tr.append(name);
-      for(const value of [row.language,row.ai_provider,row.custom_provider||row.voice_provider]){const td=document.createElement("td");td.textContent=value||"—";tr.append(td);}
+      link.type="button";link.className="engage-record-name";link.textContent=row.agent_name||"Unnamed agent";link.disabled=busy||!loaded;link.addEventListener("click",open);name.append(link);if(row.greeting)name.dataset.sub=row.greeting;tr.append(name);
+      for(const value of [row.language,row.ai_provider,row.voice,row.custom_provider||row.voice_provider,row.calling?"On":"Off"]){const td=document.createElement("td");td.textContent=value||"—";tr.append(td);}
       const td=document.createElement("td"),edit=document.createElement("button");edit.type="button";edit.textContent="Edit";edit.className="studio-reset";edit.disabled=busy||!loaded;edit.addEventListener("click",open);const del=document.createElement("button");del.type="button";del.textContent="Delete";del.className="provider-delete";del.disabled=busy||!loaded||!csrf;del.addEventListener("click",()=>requestDelete(row));td.append(edit,del);tr.append(td);list.append(tr);
     }
-    if(!drafts.length){const tr=document.createElement("tr"),td=document.createElement("td");td.colSpan=5;td.textContent=loaded?"No saved agents.":"Agent list unavailable.";tr.append(td);list.append(tr);}
+    if(!drafts.length){const tr=document.createElement("tr"),td=document.createElement("td");td.colSpan=7;td.textContent=loaded?"No saved agents.":"Agent list unavailable.";tr.append(td);list.append(tr);}
   }
   function setBusy(value) {
     busy = value;

@@ -24,7 +24,21 @@ def public_draft(doc):
 @frappe.whitelist(methods=["GET"])
 def list_agents():
     require_admin()
-    return [public_draft(row) for row in frappe.get_all(DT, fields=FIELDS, order_by="modified desc", limit_page_length=100)]
+    rows=[public_draft(row) for row in frappe.get_all(DT, fields=FIELDS, order_by="modified desc", limit_page_length=100)]
+    from abenext_engage.agent_ai import resolve
+    from abenext_engage.live_phone_api import load
+    from abenext_engage.live_operator_api import runtime_state
+    calling=None
+    try:
+        saved=load()
+        if saved and runtime_state().get("live_enabled") is True:calling=saved["agent"]
+    except Exception:pass
+    for row in rows:
+        # For the list only: which voice callers hear and whether this agent takes calls now.
+        try:row["voice"]=resolve(row.get("ai_provider"))["ai_voice"] or ""
+        except Exception:row["voice"]=""
+        row["calling"]=row["name"]==calling
+    return rows
 
 
 @frappe.whitelist(methods=["POST"])

@@ -129,7 +129,7 @@
           if(note||row.callback_state){
             const detail=document.createElement("div");detail.className="engage-callback-reason";
             detail.dataset.kind=note?.kind||"info";detail.setAttribute("aria-live","polite");
-            detail.textContent=note?.text||("Callback: "+row.callback_state+(row.callback_reason?" — "+row.callback_reason:""));td.append(detail);
+            detail.textContent=note?.text||(row.callback_reason||"Callback: "+row.callback_state);td.append(detail);
           }
         }
         tr.append(td);

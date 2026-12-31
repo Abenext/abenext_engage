@@ -14,7 +14,7 @@ function closeRowMenu(restore=false){
 }
 function actionKind(text){return /^(edit|rename)$/i.test(text)?"edit":/^(view|open|preview|details)$/i.test(text)?"view":/^(delete|remove)$/i.test(text)?"delete":"generic";}
 function controlsIn(cell){
- return Array.from(cell.querySelectorAll("button,a[href]")).filter(b=>!b.classList.contains("engage-row-menu-trigger")&&!b.closest("[hidden]")&&(b.getAttribute("aria-label")||b.title||b.textContent.trim()));
+ return Array.from(cell.querySelectorAll("button,a[href]")).filter(b=>!b.matches(".engage-row-menu-trigger,.engage-row-main")&&!b.closest("[hidden]")&&(b.getAttribute("aria-label")||b.title||b.textContent.trim()));
 }
 function controlLabel(b){return b.getAttribute("aria-label")||b.title||b.textContent.trim();}
 function disabledControl(b){return !!b.disabled||b.getAttribute("aria-disabled")==="true";}
@@ -73,7 +73,7 @@ document.addEventListener("scroll",e=>{if(active&&!popup?.contains(e.target))clo
 // ---- How a value reads on screen. The records and the server values do not change.
 const MONTHS=["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
 const WORDS={"completed":"Completed","no-answer":"No answer","busy":"Busy","failed":"Failed","canceled":"Cancelled","outgoing":"Outgoing","incoming":"Incoming","terminal":"Finished","submitted":"In progress","reserved":"Preparing","uncertain":"Not confirmed","Unknown":"—"};
-const TONES=[["success",/^(active|ready|completed|saved|reviewed|reached|connected|yes)$/i],["warning",/^(pending|due|retry scheduled|awaiting outcome|busy|no answer|not answered|paused|not confirmed|in progress)$/i],["error",/^(blocked|failed|no|unavailable)$/i],["info",/^(scheduled|incoming|outgoing|preparing)$/i]];
+const TONES=[["success",/^(on|active|ready|completed|saved|reviewed|reached|connected|yes)$/i],["warning",/^(pending|due|retry scheduled|awaiting outcome|busy|no answer|not answered|paused|not confirmed|in progress)$/i],["error",/^(blocked|failed|no|unavailable)$/i],["info",/^(scheduled|incoming|outgoing|preparing)$/i]];
 const tone=text=>(TONES.find(([,test])=>test.test(text))||["neutral"])[0];
 const inline=text=>text.replace(/\b(\d{4})-(\d{2})-(\d{2})(?:[ T](\d{2}:\d{2}))?(?![\d:-])/g,(_,y,m,d,t)=>MONTHS[m-1]?Number(d)+" "+MONTHS[m-1]+" "+y+(t?", "+t:""):_);
 function readable(text){
@@ -82,7 +82,7 @@ function readable(text){
  const t=/^(\d{2}:\d{2}):00$/.exec(text);
  return t?t[1]:Object.hasOwn(WORDS,text)?WORDS[text]:inline(text);
 }
-const PILL=/^(status|state|direction|result)$/i,TITLED=/^(agent name|contact name|connection name|channel|contact)$/i,TIGHT=/^(status|state|direction|result|language|type|due date|due time|timezone|call time|next call|utc|created|mobile number|reference|duration|attempts|retries)$/i;
+const PILL=/^(status|state|direction|result|calls)$/i,CHIP=/^(language|ai provider|voice provider|provider|type|ai agent|voice|match|source|action|kind)$/i,TITLED=/^(agent name|contact name|connection name|channel|contact)$/i,TIGHT=/^(status|state|direction|result|language|type|due date|due time|timezone|call time|next call|utc|created|mobile number|reference|duration|attempts|retries)$/i;
 function dress(row,labels,action){
  labels.forEach((label,i)=>{
   const cell=row.cells[i+1];if(!cell||i===action||cell.dataset.label)return;
@@ -93,6 +93,7 @@ function dress(row,labels,action){
    const plain=node.nodeValue.trim(),text=table_words(row,label,readable(plain));
    if(text!==node.nodeValue)node.nodeValue=text;
    if(PILL.test(label)&&text&&text!=="—"){const pill=make("span","engage-pill",text);pill.dataset.tone=tone(text);node.replaceWith(pill);}
+   else if(CHIP.test(label)&&i>0&&text&&text!=="—")node.replaceWith(make("span","engage-chip",text));
   }
   for(const extra of cell.children)if(!extra.children.length&&!extra.matches("button,a,.engage-pill")){const text=inline(extra.textContent);if(text!==extra.textContent)extra.textContent=text;}
   if(i===0){cell.classList.add("engage-title-cell");if(TITLED.test(label))cell.dataset.initials=raw.split(/\s+/).slice(0,2).map(w=>[...w][0]||"").join("").toUpperCase();}
@@ -192,6 +193,15 @@ function enhance(table){
    for(const node of [...cell.childNodes])if(node.nodeType===3&&node.nodeValue.trim()==="—")node.remove();
    for(const b of controlsIn(cell))b.classList.add("engage-original-row-action");
    if(!cell.querySelector(".engage-row-menu-trigger")){
+    // The usual next step has its own button; everything else stays in the menu.
+    const main=()=>controlsIn(cell).find(b=>/^(edit|open|view)$/i.test(controlLabel(b))&&!b.classList.contains("engage-row-main"));
+    if(main()){
+     const quick=make("button","engage-row-main");quick.type="button";const text=controlLabel(main());
+     quick.title=text;quick.setAttribute("aria-label",text+": "+row.cells[1].textContent.trim().slice(0,100));quick.append(icon(actionKind(text)));
+     quick.addEventListener("click",()=>{const b=main();if(b&&!disabledControl(b))b.click();});cell.append(quick);
+     row.classList.add("engage-row-link");
+     row.addEventListener("click",e=>{if(e.target.closest("button,a,input,label,select,textarea")||String(getSelection()))return;const b=main();if(b&&!disabledControl(b))b.click();});
+    }
     const trigger=make("button","engage-row-menu-trigger","⋮");trigger.type="button";
     trigger.setAttribute("aria-label","Actions for "+row.cells[1].textContent.trim().slice(0,100));
     trigger.setAttribute("aria-expanded","false");trigger.title="Actions";
