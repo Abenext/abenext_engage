@@ -58,6 +58,74 @@ class CarrierTests(unittest.IsolatedAsyncioTestCase):
             self.assertTrue(done["carrier_termination_confirmed"])
             self.assertEqual(ledger.history()[0]["terminal"],"completed")
 
+    def outgoing(self,tmp,row,**extra):
+        from abenext_engage.call_opening import validate
+        from abenext_engage.live_artifact_crypto import initialize
+        initialize(Path(tmp));ledger=Ledger(Path(tmp))
+        route={"authorized":True,"digest":"d"*64,"account_sid":"AC"+"a"*32,"auth_token":"b"*32,"calling_number":"+12025550101",
+               "public_origin":"https://voice.example.invalid","language":"Urdu","voice":"Charon","consent_tts_voice":"Google.hi-IN-Chirp3-HD-Charon",
+               "company_name":"Example","settings":{**defaults(),"incoming":True,"outgoing":True},
+               "opening":validate({"menu":[{"digit":"1","label":"Sales"},{"digit":"2","label":"Support"}]}),**extra}
+        async def current():return route.copy()
+        async def original(digest):return route.copy()
+        opener=Opener(row)
+        carrier=Carrier(ledger,current,original,opener=opener)
+        return ledger,opener,carrier,CallFlow(ledger,current,None),route
+
+    async def call(self,flow,carrier,request="f"*32):
+        return await flow.outgoing(request,"+12025550102","AUTHORIZE_APPROVED_OUTGOING_CALL_AND_CHARGES",carrier=carrier)
+
+    async def test_outgoing_call_with_a_menu_is_sent(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            row={"sid":"CA"+"c"*32,"account_sid":"AC"+"a"*32,"from":"+12025550101","to":"+12025550102","direction":"outbound-api","status":"queued"}
+            _,opener,carrier,flow,_=self.outgoing(tmp,row)
+            self.assertTrue((await self.call(flow,carrier))["submitted"])
+            self.assertNotIn("Support",parse_qs(opener.requests[0].data.decode())["Twiml"][0])
+
+    async def test_refused_or_unsent_calls_free_the_line(self):
+        import io,urllib.error
+        with tempfile.TemporaryDirectory() as tmp:
+            ledger,opener,carrier,flow,route=self.outgoing(tmp,{})
+            def refuse(request,timeout):raise urllib.error.HTTPError("https://x",400,"no",{},io.BytesIO(b'{"code":21219}'))
+            opener.open=refuse
+            result=await self.call(flow,carrier)
+            self.assertFalse(result["uncertain"]);self.assertIn("trial",result["reason"])
+            self.assertEqual(ledger.active_calls(),[])
+            route["settings"]={**route["settings"],"blocked_numbers":[]}
+            async def slow():raise TimeoutError
+            carrier.load=slow
+            result=await self.call(flow,carrier,"a"*32)
+            self.assertFalse(result["uncertain"]);self.assertIn("nothing was charged",result["reason"])
+            self.assertEqual(ledger.active_calls(),[])
+
+    async def test_lost_answer_is_looked_up_and_never_dialled_again(self):
+        import time
+        from email.utils import format_datetime
+        import datetime as dt
+        for listed,state in ((True,"uncertain"),(False,"terminal")):
+            with self.subTest(listed=listed),tempfile.TemporaryDirectory() as tmp:
+                ledger,opener,carrier,flow,_=self.outgoing(tmp,{})
+                def broken(request,timeout):raise OSError
+                good,opener.open=opener.open,broken
+                self.assertTrue((await self.call(flow,carrier))["uncertain"])
+                request="out:"+"f"*32;created=time.time()
+                self.assertEqual(await carrier.recover(request,created,now=created+30),"waiting")
+                call={"sid":"CA"+"c"*32,"account_sid":"AC"+"a"*32,"to":"+12025550102","direction":"outbound-api",
+                      "date_created":format_datetime(dt.datetime.fromtimestamp(created,dt.timezone.utc))}
+                opener.open=good;opener.row={"calls":[{**call,"to":"+12025550109"}]+([call] if listed else [])}
+                self.assertEqual(await carrier.recover(request,created,now=created+200),"found" if listed else "released")
+                self.assertTrue(all(r.data is None for r in opener.requests))
+                rows=ledger.history();self.assertEqual(rows[0]["state"],state)
+                self.assertEqual(bool(ledger.active_calls()),listed)
+
+    async def test_call_blocked_before_this_version_is_released(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            ledger=Ledger(Path(tmp));request="out:"+"a"*32
+            ledger.reserve(request,"b"*64,"outgoing","+12025550102",{**defaults(),"outgoing":True})
+            ledger.uncertain(request)
+            self.assertTrue(ledger.release_unsent(request))
+            self.assertEqual(ledger.active_calls(),[])
+
     async def test_durable_claim_prevents_second_write_before_bind(self):
         with tempfile.TemporaryDirectory() as tmp:
             ledger=Ledger(Path(tmp));settings={**defaults(),"outgoing":True}

@@ -7,6 +7,7 @@ import asyncio
 import contextlib
 import datetime as dt
 import json
+import logging
 import os
 import stat
 import socket
@@ -22,8 +23,8 @@ from abenext_engage.live_media_service import create_app
 from abenext_engage.gemini_telephone_session import connection
 from abenext_engage.live_phone_policy import permits
 
-# The monitor confirms the route every 20 seconds.
-RECENT=30
+# The monitor confirms the route every 30 seconds; each confirmation is valid for 120.
+RECENT=100
 
 class Production:
     def __init__(self,private,site,source,*,claim_call=None):
@@ -53,12 +54,16 @@ class Production:
                 await asyncio.to_thread(self.ledger.archive_route,route)
                 self.route=route;self.expiry=expiry;self.loaded=time.monotonic()
                 return dict(route)
+            except TimeoutError:
+                # A slow server is not a refusal: the last confirmation stays good until its own end.
+                raise
             except Exception:
                 self.expiry=0
                 raise
     async def recent(self):
         """The route the monitor confirmed moments ago, so a caller does not wait for a new check.
-        Starting a call always checks again; a stop or a switched-off site ends this at once."""
+        Just before Twilio is asked to dial, the licence claim checks the route once more by itself;
+        a stop or a switched-off site ends this at once."""
         if self.route and time.time()<self.expiry and time.monotonic()-self.loaded<=RECENT and not stopped(self.private):
             return dict(self.route)
         return await self.current()
@@ -117,7 +122,7 @@ class Production:
             if data["confirmation"]!="AUTHORIZE_APPROVED_OUTGOING_CALL_AND_CHARGES" or data["contact_permission"] is not True or data["charges_confirmed"] is not True:
                 raise PermissionError("Explicit call permission and charges required")
             if not self.serving:raise PermissionError("Media listener not ready")
-            r=await self.current()
+            r=await self.recent()
             if (r["agent"],r["revision"])!=(data["agent"],data["revision"]) or not permits(r["settings"],"outgoing",data["number"]):
                 raise PermissionError("Exact saved route and approved destination required")
             from abenext_engage.execution_policy import callback_route_allowed,callback_number_policy
@@ -125,7 +130,7 @@ class Production:
                 raise PermissionError("Exact approved callback route required")
             # Bind the operator selection throughout the dispatch; do not silently use a newly saved agent.
             async def exact():
-                latest=await self.current()
+                latest=await self.recent()
                 if not self.serving or latest["digest"]!=r["digest"] or (scheduled and not callback_route_allowed(latest)):raise PermissionError("Route changed")
                 return latest
             carrier=Carrier(self.ledger,exact,self.original,claim_call=self.claim_call,purpose=data.get("purpose"))
@@ -148,15 +153,23 @@ class Production:
             writer.close()
             with contextlib.suppress(Exception):await writer.wait_closed()
     async def monitor(self):
-        refresh=0
+        refresh=search=0
         while True:
             try:
                 if not stopped(self.private) and time.monotonic()>=refresh:
-                    refresh=time.monotonic()+20
+                    refresh=time.monotonic()+30
                     try:await self.current()
+                    except TimeoutError:refresh=time.monotonic()+3 # try again well before the confirmation ends
                     except Exception:pass
                 for row in await asyncio.to_thread(self.ledger.active_calls):
-                    if not row["sid"] or row["state"]=="reserved":continue
+                    if not row["sid"]:
+                        created=dt.datetime.fromisoformat(row["created"]).timestamp()
+                        if row["direction"]=="outgoing" and time.time()-created>60 and time.monotonic()>=search:
+                            search=time.monotonic()+30
+                            try:await self.carrier.recover(row["request"],created)
+                            except Exception as exc:logging.getLogger("uvicorn.error").warning("Engage lost call not settled: %s",type(exc).__name__)
+                        continue
+                    if row["state"]=="reserved":continue
                     try:
                         original=await self.original(row["digest"])
                         age=time.time()-dt.datetime.fromisoformat(row["created"]).timestamp()
@@ -175,7 +188,7 @@ def broker(private,site,*,standby=False):
         proc=await asyncio.create_subprocess_exec(str(python),str(script),"--sites",str(bench/"sites"),"--site",site,*(["--local-standby"] if standby else []),
                   stdout=asyncio.subprocess.PIPE,stderr=asyncio.subprocess.DEVNULL)
         try:
-            raw,_=await asyncio.wait_for(proc.communicate(),8.5)
+            raw,_=await asyncio.wait_for(proc.communicate(),20)
             if proc.returncode!=0 or len(raw)>65536:raise PermissionError("Authorized saved route unavailable")
             return json.loads(raw)
         finally:

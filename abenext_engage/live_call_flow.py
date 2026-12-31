@@ -97,7 +97,7 @@ class CallFlow:
         self.again=set()
 
     async def route(self):
-        route=await asyncio.wait_for(self.load(),5)
+        route=await asyncio.wait_for(self.load(),9)
         if route.get("authorized") is not True:
             raise ValueError("Live route not authorized")
         validate(route["settings"])
@@ -206,9 +206,20 @@ class CallFlow:
             sid=await asyncio.wait_for(submit(to=number,from_=r["calling_number"],twiml=body,
                 timeout=20,time_limit=r["settings"]["max_seconds"],record=False,
                 status_callback=r["public_origin"]+STATUS,status_callback_method="POST",
-                status_callback_event=["completed"]),25)
+                status_callback_event=["completed"]),45)
             await asyncio.to_thread(self.ledger.bind,request,sid)
             return {"submitted":True}
-        except Exception:
+        except Exception as exc:
+            import logging
+            from abenext_engage.call_problems import text
+            from abenext_engage.live_carrier import Refused
+            logging.getLogger("uvicorn.error").warning("Engage outgoing call not submitted: %s",type(exc).__name__)
+            if isinstance(exc,Refused):
+                await asyncio.to_thread(self.ledger.release_lost,request)
+                return {"submitted":False,"uncertain":False,"reason":text(str(exc))}
+            if carrier is not None and request not in carrier.sent:
+                # Nothing left this server: free the line at once.
+                await asyncio.to_thread(self.ledger.release_lost,request)
+                return {"submitted":False,"uncertain":False,"reason":text("not_sent")}
             await asyncio.to_thread(self.ledger.uncertain,request)
             return {"submitted":False,"uncertain":True}

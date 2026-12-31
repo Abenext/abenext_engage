@@ -235,6 +235,41 @@ class Ledger:
             except sqlite3.IntegrityError:raise Denied("Provider write already claimed; no retry") from None
         return True
 
+    def release_unsent(self,request):
+        """A reservation that never reached the provider write is a failed call, not an open one."""
+        if not isinstance(request,str) or not request.startswith("out:") or not REQUEST.fullmatch(request):raise Denied("Invalid request")
+        with self.transaction() as db:
+            changed=db.execute("""UPDATE attempts SET state='terminal',terminal='failed' WHERE request=? AND sid IS NULL
+                AND state IN ('reserved','uncertain') AND request NOT IN (SELECT request FROM carrier_dispatch)""",(request,)).rowcount
+            if changed:db.execute("DELETE FROM live_callback_context WHERE request=?",(request,))
+            return changed==1
+
+    def release_lost(self,request):
+        """Only after the provider refused the call, or its own list shows that it does not exist."""
+        if not isinstance(request,str) or not request.startswith("out:") or not REQUEST.fullmatch(request):raise Denied("Invalid request")
+        with self.transaction() as db:
+            changed=db.execute("UPDATE attempts SET state='terminal',terminal='failed' WHERE request=? AND sid IS NULL AND state IN ('reserved','uncertain')",(request,)).rowcount
+            if changed:db.execute("DELETE FROM live_callback_context WHERE request=?",(request,))
+            return changed==1
+
+    def lost_call(self,request):
+        with self.transaction() as db:
+            row=db.execute("""SELECT a.request,a.digest,c.peer_hash FROM attempts a JOIN live_context c ON c.request=a.request
+                WHERE a.request=? AND a.direction='outgoing' AND a.sid IS NULL AND a.state IN ('reserved','uncertain')""",(request,)).fetchone()
+            if not row:raise Denied("No lost call")
+            return dict(row)
+
+    @staticmethod
+    def is_peer(lost,number):
+        return isinstance(number,str) and hmac.compare_digest(lost["peer_hash"],hashlib.sha256((lost["digest"]+number).encode()).hexdigest())
+
+    def adopt(self,request,sid):
+        """Bind the provider's own record of a lost call; it then ends like any other."""
+        if not isinstance(sid,str) or not CALL_SID.fullmatch(sid):raise Denied("Invalid carrier identity")
+        with self.transaction() as db:
+            if db.execute("UPDATE attempts SET sid=?,state='uncertain' WHERE request=? AND sid IS NULL AND state IN ('reserved','uncertain')",(sid,request)).rowcount!=1:
+                raise Denied("Cannot bind carrier identity")
+
     def bound_attempt(self,request):
         if not isinstance(request,str) or not REQUEST.fullmatch(request):raise Denied("Invalid request")
         with self.transaction() as db:

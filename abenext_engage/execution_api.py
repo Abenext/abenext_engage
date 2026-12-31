@@ -331,7 +331,7 @@ def process_callbacks():
                     "revision":fresh["revision"],"route_digest":fresh["digest"],"number":current["number"],
                     "purpose":current["subject"],"request":request,
                     "contact_permission":True,"charges_confirmed":True,
-                    "confirmation":"AUTHORIZE_APPROVED_OUTGOING_CALL_AND_CHARGES"},timeout=40)
+                    "confirmation":"AUTHORIZE_APPROVED_OUTGOING_CALL_AND_CHARGES"},timeout=60)
                 if result.get("submitted") is not True:
                     callback_write(doc,{"reason":"Submission not confirmed; reconcile exact request; no automatic redial"})
                 frappe.db.commit()

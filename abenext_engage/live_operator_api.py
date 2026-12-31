@@ -127,7 +127,7 @@ def start_call(agent,number,revision,request_id,contact_permission=False,charges
         from abenext_engage.live_call_ledger import Ledger
         Ledger(private_dir()).note_contact("out:"+request_id,contact_id)
         return exchange(private_dir(),{"action":"start","agent":agent,"revision":revision,"number":number,"request":request_id,
-                     "contact_permission":True,"charges_confirmed":True,"confirmation":confirmation},timeout=40)
+                     "contact_permission":True,"charges_confirmed":True,"confirmation":confirmation},timeout=60)
     except Exception:return {"submitted":False,"uncertain":True,"reason":"Call submission not confirmed; review history before retrying."}
 
 @frappe.whitelist(methods=["POST"])

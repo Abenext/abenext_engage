@@ -12,8 +12,27 @@ TEXT={
  "ai_connect":"This server could not reach Google Gemini. Check its internet access, then call again.",
  "ai_ended":"Gemini ended the conversation early. Call again; if it repeats, check the Gemini account.",
  "consent":"The answer to the consent message could not be processed. Call again.",
+ "not_sent":"The call was not sent to Twilio, so nothing was charged. Try again in a moment.",
+ "twilio_auth":"Twilio did not accept the account. Check the Account SID, the Auth Token and that the Twilio account is active.",
+ "twilio_country":"Twilio is not allowed to call this country. In Twilio open Voice, Settings, Geo permissions and allow it.",
+ "twilio_to":"Twilio cannot call this number. Check the contact's mobile number with its country code.",
+ "twilio_trial":"Your Twilio account is a trial. It can only call numbers that you verified in Twilio; verify this number or upgrade the account.",
+ "twilio_from":"Twilio does not accept your calling number. Check that the number belongs to this account and can make voice calls.",
+ "twilio_other":"Twilio refused this call. Its error log in the Twilio Console shows why.",
  "other":"The call ended because of a problem on this server. The server administrator can see the step in the voice service log.",
 }
+
+
+TWILIO={20003:"twilio_auth",20005:"twilio_auth",21215:"twilio_country",21408:"twilio_country",13227:"twilio_country",21211:"twilio_to",21214:"twilio_to",21217:"twilio_to",
+ 21216:"twilio_to",21219:"twilio_trial",21210:"twilio_from",21212:"twilio_from",21213:"twilio_from",21606:"twilio_from"}
+
+
+def refused(status,raw):
+    """Twilio's own refusal: the call does not exist. Only its number code is read."""
+    import json
+    try:number=json.loads(raw).get("code")
+    except (ValueError,AttributeError):number=None
+    return TWILIO.get(number) or ("twilio_auth" if status in (401,403) else "twilio_other")
 
 
 def text(code):
