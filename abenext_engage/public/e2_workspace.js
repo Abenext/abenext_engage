@@ -126,10 +126,14 @@
         const td=document.createElement("td");td.textContent=label(key,row[key]);
         if(key==="status"&&canSchedule){
           const note=callbackFeedback.get(row.name);
-          if(note||row.callback_state){
+          if(note||row.callback_state||row.call_note){
             const detail=document.createElement("div");detail.className="engage-callback-reason";
-            detail.dataset.kind=note?.kind||"info";detail.setAttribute("aria-live","polite");
-            detail.textContent=note?.text||(row.callback_reason||"Callback: "+row.callback_state);td.append(detail);
+            detail.dataset.kind=note?.kind||(!row.callback_state&&row.call_note_kind)||"info";detail.setAttribute("aria-live","polite");
+            detail.textContent=note?.text||(row.callback_state?row.callback_reason||"Callback: "+row.callback_state:row.call_note);td.append(detail);
+            if(row.call_can_approve&&!row.callback_state&&!note){
+              const approve=document.createElement("button");approve.type="button";approve.className="engage-approve-call";approve.textContent="Approve Call";
+              approve.disabled=!loaded||!csrf||busy;approve.addEventListener("click",()=>scheduleCallback(row));td.append(approve);
+            }
           }
         }
         tr.append(td);
@@ -138,7 +142,7 @@
       button.type="button";button.textContent="Edit";button.className="studio-reset provider-dismiss";
       button.disabled=!loaded||!csrf||busy;button.addEventListener("click",()=>open(row));td.append(button);if(canSchedule&&row.status==="Pending"&&!row.callback_state){
         const schedule=document.createElement("button");schedule.type="button";schedule.className="studio-reset";
-        schedule.textContent="Schedule AI Callback";schedule.disabled=!loaded||!csrf||busy;
+        schedule.textContent="Approve Call";schedule.disabled=!loaded||!csrf||busy;
         schedule.addEventListener("click",()=>scheduleCallback(row));td.append(schedule);
       }tr.append(td);tbody.append(tr);
     });

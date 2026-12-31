@@ -15,6 +15,8 @@ def tick():
     from abenext_engage.execution_api import callbacks_enabled,process_callbacks
     if callbacks_enabled():
         try:
+            from abenext_engage.auto_callbacks import approve_due
+            approve_due()
             process_callbacks()
         except RuntimeError as exc:
             if str(exc)!="Another E1 operation is active":raise

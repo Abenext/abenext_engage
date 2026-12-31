@@ -47,7 +47,9 @@ def _followups():
     flag=frappe.conf.get(CALLBACKS)
     from abenext_engage.calling_hours import SETTING,hours
     start,end=hours(frappe.conf.get(SETTING))
-    return {"calls":type(flag) is int and flag==1,"unanswered":plan(),"start":start,"end":end}
+    from abenext_engage.auto_callbacks import SETTING as AUTO
+    auto=frappe.conf.get(AUTO)
+    return {"calls":type(flag) is int and flag==1,"auto":type(auto) is int and auto==1,"unanswered":plan(),"start":start,"end":end}
 
 
 def _state(agent):
@@ -106,15 +108,17 @@ def status(agent):
 
 
 @frappe.whitelist(methods=["POST"])
-def save_followups(calls=False,unanswered=None,start=None,end=None):
+def save_followups(calls=False,unanswered=None,start=None,end=None,auto=False):
     """Follow-up choices in Call settings. A changed call choice needs calling turned on again."""
     require_admin()
     from abenext_engage.unanswered_followups import SETTING
     from abenext_engage.unanswered_policy import CHOICES
     from abenext_engage import calling_hours
-    if (not protected_post() or type(calls) is not bool or unanswered not in CHOICES or type(start) is not int or type(end) is not int
+    if (not protected_post() or type(calls) is not bool or type(auto) is not bool or unanswered not in CHOICES or type(start) is not int or type(end) is not int
             or not calling_hours.EARLIEST<=start<=calling_hours.LATEST or not calling_hours.EARLIEST<=end<=calling_hours.LATEST):
         frappe.throw("Choose the follow-up settings",frappe.PermissionError)
+    from abenext_engage.auto_callbacks import SETTING as AUTO
+    auto=auto and calls
     if calls and frappe.conf.get(PUBLIC_SEARCH):
         return {"saved":False,"reason":"Automatic follow-up calls cannot be used together with public search.",**_followups()}
     if end<=start:return {"saved":False,"reason":"The end of working hours must be after the start.",**_followups()}
@@ -125,6 +129,7 @@ def save_followups(calls=False,unanswered=None,start=None,end=None):
         require_writable()
         old=_followups()
         if old["calls"]!=calls:update_site_config(CALLBACKS,int(calls))
+        if old["auto"]!=auto:update_site_config(AUTO,int(auto))
         if old["unanswered"]!=unanswered:update_site_config(SETTING,unanswered)
         if (old["start"],old["end"])!=(start,end):update_site_config(calling_hours.SETTING,str(start)+"-"+str(end))
         rule="ABX Engage Automation Rule"

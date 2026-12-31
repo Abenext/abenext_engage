@@ -117,6 +117,9 @@ def list_records(kind):
             if job:
                 row["callback_state"]=job.state
                 row["callback_reason"]=job.reason
+        if kind=="followups":
+            from abenext_engage.auto_callbacks import explain
+            explain(result)
     return {"rows":result,"truncated":len(rows)>100}
 
 

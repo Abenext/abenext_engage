@@ -188,24 +188,33 @@ def authorize_callback(follow_up,rule,approval_digest,rule_revision,contact_perm
     if (not protected_post() or confirmation!="AUTHORIZE_SCHEDULED_CALLBACK"
             or contact_permission is not True or charges_confirmed is not True):
         frappe.throw("Explicit recipient permission and charges authorization required",frappe.PermissionError)
-    name=live_job_id(follow_up)
     with lock():
-        if frappe.db.exists(DT,name):
-            raise ValueError("A live execution already exists; review Execution Monitor")
-        record,config,rr,route,plan=exact_callback(follow_up,rule,for_update=True)
-        if rr!=rule_revision or plan["digest"]!=approval_digest or utc(plan["scheduled_utc"])<now()-dt.timedelta(minutes=5):
-            raise ValueError("Callback approval or schedule changed; review again")
-        doc=frappe.get_doc({"doctype":DT,"follow_up":follow_up,"rule":rule,
+        doc=schedule(follow_up,rule,(approval_digest,rule_revision))
+        frappe.db.commit()
+        return public(doc)
+
+def schedule(follow_up,rule,seen=None):
+    """Store one approved call. The caller holds the lock and commits.
+    seen is what the owner approved on screen; without it, the owner's standing approval applies."""
+    if seen is None:
+        from abenext_engage.auto_callbacks import enabled
+        if not enabled():raise PermissionError("Standing approval required")
+    name=live_job_id(follow_up)
+    if frappe.db.exists(DT,name):
+        raise ValueError("A live execution already exists; review Execution Monitor")
+    record,config,rr,route,plan=exact_callback(follow_up,rule,for_update=True)
+    if (seen is not None and seen!=(plan["digest"],rr)) or utc(plan["scheduled_utc"])<now()-dt.timedelta(minutes=5):
+        raise ValueError("Callback approval or schedule changed; review again")
+    doc=frappe.get_doc({"doctype":DT,"follow_up":follow_up,"rule":rule,
              "action_type":"Callback","scheduled_utc":utc(plan["scheduled_utc"]).isoformat(timespec="microseconds"),
              "state":"Scheduled","attempts":0,"last_outcome":"Not attempted",
              "reason":"Approved; will be called at this time","rule_revision":rr,
              "follow_revision":record["modified"],"mode":LIVE_MODE,"approval_digest":plan["digest"],
              "approval_until":plan["until"],"approved_route_digest":plan["route_digest"]})
-        doc.flags.engage_callback_write=True
-        doc.insert(ignore_permissions=True,set_name=name)
-        if doc.name!=name:raise RuntimeError("Callback identity mismatch")
-        frappe.db.commit()
-        return public(doc)
+    doc.flags.engage_callback_write=True
+    doc.insert(ignore_permissions=True,set_name=name)
+    if doc.name!=name:raise RuntimeError("Callback identity mismatch")
+    return doc
 
 def callback_write(doc,change):
     if doc.mode!=LIVE_MODE:raise PermissionError("Live execution required")

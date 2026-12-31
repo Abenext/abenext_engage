@@ -299,7 +299,7 @@ class DashboardTests(unittest.TestCase):
             self.assertIn("e2_workspace.js?v=0.1.150&amp;ui=15",self.render(page))
         js=(ROOT/"abenext_engage/public/e2_workspace.js").read_text()
         api=(ROOT/"abenext_engage/execution_api.py").read_text()
-        self.assertIn("Schedule AI Callback",js)
+        self.assertIn("Approve Call",js)
         self.assertIn('callbackApi("direct_callback_options"',js)
         self.assertIn('callbackApi("callback_preview"',js)
         self.assertIn('EngageNotice.confirm(text,"Approve this call?")',js)
