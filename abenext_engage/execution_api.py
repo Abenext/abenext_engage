@@ -56,7 +56,7 @@ def callback_source(follow_up,rule,*,for_update=False):
     if not row or not cfg:
         raise ValueError("Callback source unavailable")
     contact=frappe.db.get_value("ABX Engage Contact",row.contact,
-                    ["name","status","mobile_number","modified","reference"],as_dict=True,for_update=for_update)
+                    ["name","status","mobile_number","modified","reference","timezone"],as_dict=True,for_update=for_update)
     if not contact:
         raise ValueError("Contact unavailable")
     record=dict(row)
@@ -75,6 +75,11 @@ def callback_source(follow_up,rule,*,for_update=False):
     person=resolved_contact(contact,for_update=for_update);person["modified"]=str(person["modified"])
     return record,{k:cfg[k] for k in RULE_FIELDS},person,str(cfg.modified)
 
+def calling_for(contact):
+    """Timezone and working hours for this contact's country."""
+    from abenext_engage.calling_hours import SETTING,hours,zone_for
+    return zone_for(contact.get("mobile_number"),contact.get("timezone")),hours(frappe.conf.get(SETTING))
+
 def exact_callback(follow_up,rule,until=None,*,for_update=False):
     from abenext_engage.live_route_source import authorized
     from abenext_engage.live_operator_api import runtime_state
@@ -90,7 +95,7 @@ def exact_callback(follow_up,rule,until=None,*,for_update=False):
         approved_until=effective_until()
     elif route.get("authorization_mode")=="central" and route.get("central_callback_entitled") is True:
         from abenext_engage.execution_policy import central_callback_until
-        approved_until=central_callback_until(record,config,route,now())
+        approved_until=central_callback_until(record,config,route,now(),calling_for(contact))
     else:
         raise PermissionError("Approved callback authorization required")
     until=until or approved_until
@@ -98,13 +103,14 @@ def exact_callback(follow_up,rule,until=None,*,for_update=False):
         raise PermissionError("Existing owner approval window required")
     if utc(until)<=now():
         raise PermissionError("Owner approval expired. Renew live authorization.")
-    plan=callback_approval(record,config,contact,route,until,now())
+    plan=callback_approval(record,config,contact,route,until,now(),calling_for(contact))
     return record,config,rr,route,plan
 
 # Only explicitly recognized validation messages may reach the browser.
 CALLBACK_REASONS={
     "Invalid callback links":"Invalid follow-up or rule. Refresh the list.",
     "Callback source unavailable":"Follow-up or automation rule is missing.",
+    "Contact timezone required":"Set the timezone on this contact first.",
     "Contact unavailable":"Contact is missing.",
     "Commitment contact mismatch":"Linked commitment belongs to another contact.",
     "Standalone owner authorization required":"Standalone owner authorization is not available.",
@@ -232,7 +238,9 @@ def check_callback(doc,*,for_update=False):
     if (rr!=doc.rule_revision or record["modified"]!=doc.follow_revision or plan["digest"]!=doc.approval_digest
             or route["digest"]!=doc.approved_route_digest):
         raise PermissionError("Approved sources or route changed")
-    return record,config,route,plan
+    contact=frappe.db.get_value("ABX Engage Contact",record["contact"],["mobile_number","timezone"],as_dict=True)
+    # The approved number includes the one resolved from a linked Connect customer.
+    return record,config,route,plan,calling_for({"mobile_number":plan["number"],"timezone":contact.timezone})
 
 def process_callbacks():
     """One paid attempt at most per scheduler tick, only after exact approval.
@@ -260,8 +268,8 @@ def process_callbacks():
                     callback_write(doc,{"state":"Completed","last_outcome":"Completed","reason":"Carrier call completed; review follow-up before closing task"})
                 else:
                     try:
-                        _,config,route,_=check_callback(doc,for_update=True)
-                        change=callback_result(terminal,doc.attempts,config,now(),doc.approval_until,route["settings"]["max_seconds"])
+                        _,config,route,_,calling=check_callback(doc,for_update=True)
+                        change=callback_result(terminal,doc.attempts,config,now(),doc.approval_until,route["settings"]["max_seconds"],calling)
                     except (ValueError,PermissionError):
                         change={"state":"Blocked","last_outcome":{"busy":"Busy","no-answer":"No answer","failed":"Failed","canceled":"Cancelled"}.get(terminal,"Uncertain"),"reason":"Approval or source unavailable; no retry"}
                     callback_write(doc,change)
@@ -282,8 +290,10 @@ def process_callbacks():
         for name in names:
             doc=frappe.get_doc(DT,name)
             try:
-                record,config,route,plan=check_callback(doc,for_update=True)
+                record,config,route,plan,calling=check_callback(doc,for_update=True)
                 stamp=now()
+                from abenext_engage.calling_hours import is_open
+                if not is_open(stamp,*calling):raise ValueError("Outside working hours")
                 if stamp>utc(doc.scheduled_utc)+dt.timedelta(minutes=5):
                     raise ValueError("Missed callback window")
                 if stamp+dt.timedelta(seconds=route["settings"]["max_seconds"]+60)>utc(doc.approval_until):
@@ -305,8 +315,8 @@ def process_callbacks():
             frappe.db.commit()
             try:
                 if not callbacks_enabled():raise PermissionError("Callback disabled")
-                _,_,fresh,current=check_callback(doc,for_update=True)
-                if now()>utc(doc.scheduled_utc)+dt.timedelta(minutes=5) or now()+dt.timedelta(seconds=fresh["settings"]["max_seconds"]+60)>utc(doc.approval_until):
+                _,_,fresh,current,calling=check_callback(doc,for_update=True)
+                if now()>utc(doc.scheduled_utc)+dt.timedelta(minutes=5) or not is_open(now(),*calling) or now()+dt.timedelta(seconds=fresh["settings"]["max_seconds"]+60)>utc(doc.approval_until):
                     raise PermissionError("Callback window expired")
                 result=exchange(private_dir(),{"action":"scheduled_callback","agent":fresh["agent"],
                     "revision":fresh["revision"],"route_digest":fresh["digest"],"number":current["number"],

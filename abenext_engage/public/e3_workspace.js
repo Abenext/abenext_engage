@@ -64,7 +64,7 @@
     form.addEventListener("submit",async e=>{
       e.preventDefault();if(busy||!loaded||!csrf||!form.reportValidity())return;
       const values=Object.fromEntries(Object.entries(fields).map(([k,v])=>[k,v.value]));
-      if(values.action_type==="Reminder"){values.max_retries=0;values.retry_minutes=30;}
+      if(values.action_type==="Reminder"){values.max_retries=0;values.retry_minutes=120;}
       const payload={values};if(selected){payload.name=selected.name;payload.expected_modified=selected.modified;}
       busy=true;id("e3-save").setAttribute("aria-busy","true");sync();id("e3-message").textContent="Saving…";
       try{

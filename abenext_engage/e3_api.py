@@ -87,6 +87,12 @@ def queue_preview(rule=None):
         try:
             if config:
                 plan = preview(data, config, now)
+                if config["action_type"] == "Callback" and plan["scheduled_utc"]:
+                    from abenext_engage.e2_api import resolved_contact
+                    from abenext_engage.execution_api import calling_for
+                    from abenext_engage.execution_policy import first_call
+                    person = frappe.db.get_value("ABX Engage Contact", data["contact"], ["mobile_number", "timezone", "reference", "modified"], as_dict=True)
+                    plan = first_call(plan, calling_for(resolved_contact(person)))
             else:
                 from zoneinfo import ZoneInfo
                 due = due_utc(data)

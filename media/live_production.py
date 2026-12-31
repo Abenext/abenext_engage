@@ -206,7 +206,8 @@ async def serve(private,site,port,*,standby=False,central_standby=False):
         # Default production startup still requires current authorization.
         await runtime.current()
     path=directory(private,True)/"control.sock"
-    if os.path.lexists(path):raise RuntimeError("Existing control socket requires reviewed cleanup")
+    from abenext_engage.live_control import clear_stale
+    clear_stale(path)
     old=os.umask(0o077)
     try:control=await asyncio.start_unix_server(runtime.handle,path=str(path),limit=MAX)
     finally:os.umask(old)

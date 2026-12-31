@@ -9,16 +9,15 @@ UTC = dt.timezone.utc
 
 
 class UnansweredFollowUps(unittest.TestCase):
-    def test_next_due_uses_contact_timezone(self):
-        late = dt.datetime(2026, 12, 31, 20, 30, tzinfo=UTC)  # already 1 January in Karachi
-        self.assertEqual(next_due("next_day", "Asia/Karachi", late), ("2027-01-02", "10:00:00"))
-        self.assertEqual(next_due("next_day", "UTC", late), ("2027-01-01", "10:00:00"))
-        self.assertEqual(next_due("3h", "Asia/Karachi", late), ("2027-01-01", "04:30:00"))
-        self.assertEqual(next_due("1h", "UTC", late), ("2026-12-31", "21:30:00"))
-
-    def test_clock_change_moves_to_a_valid_hour(self):
-        before = dt.datetime(2026, 3, 8, 6, 30, tzinfo=UTC)  # 01:30 in New York, 02:30 does not exist
-        self.assertEqual(next_due("1h", "America/New_York", before), ("2026-03-08", "03:30:00"))
+    def test_next_due_is_in_working_hours_of_that_country(self):
+        thursday = dt.datetime(2026, 12, 31, 16, 47, tzinfo=UTC)  # 21:47 in Karachi
+        self.assertEqual(next_due("next_day", "Asia/Karachi", thursday), ("2027-01-01", "10:00:00"))
+        self.assertEqual(next_due("1h", "Asia/Karachi", thursday), ("2027-01-01", "09:00:00"))
+        # Friday and Saturday are the weekend in Riyadh, Saturday and Sunday in London.
+        self.assertEqual(next_due("next_day", "Asia/Riyadh", thursday), ("2027-01-03", "10:00:00"))
+        self.assertEqual(next_due("next_day", "Europe/London", thursday + dt.timedelta(days=1)), ("2027-01-04", "10:00:00"))
+        self.assertEqual(next_due("next_day", "Asia/Karachi", thursday + dt.timedelta(days=2)), ("2027-01-04", "10:00:00"))
+        self.assertEqual(next_due("1h", "America/New_York", thursday), ("2026-12-31", "12:47:00"))
 
     def test_choice_and_identity(self):
         self.assertEqual(choice(None), "next_day")

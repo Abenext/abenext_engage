@@ -30,7 +30,7 @@ def validate_rule(values):
         "action_type": action,
         "lead_minutes": integer(values.get("lead_minutes", 0), 0, 10080) if action == "Reminder" else 0,
         "max_retries": integer(values.get("max_retries", 0), 0, 5) if action == "Callback" else 0,
-        "retry_minutes": integer(values.get("retry_minutes", 30), 1, 1440),
+        "retry_minutes": integer(values.get("retry_minutes", 120), 1, 1440),
         "status": status,
     }
 

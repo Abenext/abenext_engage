@@ -42,21 +42,38 @@ def callback_number_policy(route):
     return route.get("authorization_mode")=="central" or route["settings"]["outgoing_mode"]=="approved"
 
 
-def central_callback_until(record,rule,route,now):
-    """Bounded deterministic approval window, never an extension of a signed grant."""
+def first_call(plan,calling):
+    """Move a planned time into working hours. calling is (timezone, hours) or None."""
+    if not calling:return plan
+    from zoneinfo import ZoneInfo
+    from abenext_engage.calling_hours import next_open
+    due=utc(plan["scheduled_utc"])
+    when=next_open(due,*calling)
+    return {**plan,"scheduled_utc":when.isoformat(),"scheduled_local":when.astimezone(ZoneInfo(calling[0])).isoformat()}
+
+
+def central_callback_until(record,rule,route,now,calling=None):
+    """Bounded deterministic approval window, never an extension of a signed grant.
+    The first call must fit in 24 hours; its agreed retries may continue on the next working day."""
     rule=validate_rule(rule)
     plan=preview(record,rule,now)
     if plan["state"] not in ("Due","Scheduled"):
         raise PermissionError("Pending active callback required")
-    due=utc(plan["scheduled_utc"])
+    due=utc(first_call(plan,calling)["scheduled_utc"])
     duration=route["settings"]["max_seconds"]+60
-    end=due+dt.timedelta(seconds=300+duration*(1+rule["max_retries"])+60*rule["retry_minutes"]*rule["max_retries"])
-    if end>now+dt.timedelta(hours=24) or end<=now:
+    last=due
+    for _ in range(rule["max_retries"]):
+        last+=dt.timedelta(seconds=300+duration,minutes=rule["retry_minutes"])
+        if calling:
+            from abenext_engage.calling_hours import next_open
+            last=next_open(last,*calling)
+    end=last+dt.timedelta(seconds=300+duration)
+    if due+dt.timedelta(seconds=300+duration)>now+dt.timedelta(hours=24) or end<=now:
         raise PermissionError("Commercial callback must fit within the next 24 hours")
     return end.isoformat(timespec="microseconds")
 
 
-def callback_approval(record,rule,contact,route,until,now):
+def callback_approval(record,rule,contact,route,until,now,calling=None):
     import json
     from abenext_engage.live_phone_policy import permits
     rule=validate_rule(rule)
@@ -65,6 +82,7 @@ def callback_approval(record,rule,contact,route,until,now):
         raise PermissionError("Pending active callback required")
     if not callback_route_allowed(route):
         raise PermissionError("Approved callback authorization required")
+    plan=first_call(plan,calling)
     if route["settings"].get("automatic_greeting") is not True:
         raise PermissionError("Enable the saved automatic greeting for scheduled callbacks")
     if not callback_number_policy(route) or not permits(route["settings"],"outgoing",contact.get("mobile_number")):
@@ -89,7 +107,7 @@ def callback_approval(record,rule,contact,route,until,now):
             "until":until,"max_attempts":1+rule["max_retries"],"max_seconds":route["settings"]["max_seconds"],
             "route_digest":route["digest"]}
 
-def callback_result(terminal,attempts,rule,now,until,max_seconds):
+def callback_result(terminal,attempts,rule,now,until,max_seconds,calling=None):
     """Only independently confirmed busy/no-answer may produce another attempt."""
     rule=validate_rule(rule)
     if terminal=="completed":
@@ -97,7 +115,10 @@ def callback_result(terminal,attempts,rule,now,until,max_seconds):
     if terminal in ("busy","no-answer"):
         outcome="Busy" if terminal=="busy" else "No answer"
         next_time=now+dt.timedelta(minutes=rule["retry_minutes"])
+        if calling:
+            from abenext_engage.calling_hours import next_open
+            next_time=next_open(next_time,*calling)
         if 1<=attempts<=rule["max_retries"] and next_time+dt.timedelta(seconds=max_seconds+60)<=utc(until):
-            return {"state":"Retry scheduled","last_outcome":outcome,"scheduled_utc":next_time.isoformat(timespec="microseconds"),"reason":"Confirmed carrier outcome; retry within approval"}
+            return {"state":"Retry scheduled","last_outcome":outcome,"scheduled_utc":next_time.isoformat(timespec="microseconds"),"reason":"Not answered; will be called again at this time"}
         return {"state":"Blocked","last_outcome":outcome,"reason":"Retry limit or approval window reached"}
     return {"state":"Blocked","last_outcome":{"failed":"Failed","canceled":"Cancelled"}.get(terminal,"Uncertain"),"reason":"No automatic retry for this outcome"}
