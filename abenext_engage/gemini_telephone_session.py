@@ -20,6 +20,8 @@ ACK_TIMEOUT=8
 MAX_TURNS=12
 MAX_SECONDS=90
 MAX_LOCAL_SECONDS=300
+# One Gemini connection lasts about ten minutes; stay below it, no session handle needed.
+MAX_CALL_SECONDS=540
 
 class ResumeSession(Exception):
     """Internal planned provider rotation; never expose a session handle."""
@@ -173,11 +175,11 @@ async def configure(ai,configuration):
                 return
     raise ValueError("Provider setup not confirmed")
 
-async def relay(carrier,ai,bridge,configuration,seconds=MAX_SECONDS,greet=False,greeting_prompt=None,*,extended_local=False,resume_state=None):
+async def relay(carrier,ai,bridge,configuration,seconds=MAX_SECONDS,greet=False,greeting_prompt=None,*,extended_local=False,resume_state=None,licensed=False):
     """Injected sockets; caller owns verified carrier handshake and cleanup.
     No retries, no persistent audio/transcripts, no carrier API actions.
     """
-    limit=(MAX_PROVIDER_SECONDS if resume_state is not None else MAX_LOCAL_SECONDS) if extended_local is True else MAX_SECONDS
+    limit=(MAX_PROVIDER_SECONDS if resume_state is not None else MAX_LOCAL_SECONDS) if extended_local is True else MAX_CALL_SECONDS if licensed is True else MAX_SECONDS
     if type(seconds) is not int or not 1<=seconds<=limit:
         raise ValueError("Invalid deadline")
     multiplier=max(1,(seconds+MAX_SECONDS-1)//MAX_SECONDS)

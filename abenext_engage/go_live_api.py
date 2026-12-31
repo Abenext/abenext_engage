@@ -60,7 +60,7 @@ def _state(agent):
     from abenext_engage.live_phone_api import load
     from abenext_engage.live_route_source import snapshot,flag
     from abenext_engage.live_runtime_api import local_health
-    out={"on":False,"starting":False,"changed":False,"digest":None,"needs":[],"agent_need":None,"incoming_url":None,"outgoing":False,"followups":_followups()}
+    out={"on":False,"starting":False,"changed":False,"digest":None,"needs":[],"agent_need":None,"incoming_url":None,"outgoing":False,"problem":"","followups":_followups()}
     out["agent_need"]=_agent_need(agent)
     saved=None
     try:saved=load()
@@ -94,6 +94,10 @@ def _state(agent):
             runtime=runtime_state()
             out["on"]=not out["needs"] and runtime.get("live_enabled") is True
             out["starting"]=not out["needs"] and not out["on"]
+            last=runtime.get("problem")
+            if isinstance(last,dict):
+                from abenext_engage.call_problems import text
+                out["problem"]=text(last.get("code"))
         else:out["changed"]=True
     if not out["on"] and not out["starting"] and Ledger(private_dir()).active_calls():
         out["needs"].append(_need("An earlier call has not been confirmed as finished. Check Call History.","/engage_history"))

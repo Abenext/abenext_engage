@@ -22,6 +22,9 @@ from abenext_engage.live_media_service import create_app
 from abenext_engage.gemini_telephone_session import connection
 from abenext_engage.live_phone_policy import permits
 
+# The monitor confirms the route every 20 seconds.
+RECENT=30
+
 class Production:
     def __init__(self,private,site,source,*,claim_call=None):
         self.private=Path(private)
@@ -31,6 +34,8 @@ class Production:
         self.ledger=Ledger(private)
         self.route=None
         self.expiry=0
+        self.loaded=0
+        self.problem=None
         self.serving=False
         self.refresh_lock=asyncio.Lock()
         self.carrier=Carrier(self.ledger,self.current,self.original,claim_call=self.claim_call)
@@ -46,11 +51,19 @@ class Production:
                 if route.get("authorization_mode","central")!="central" or route.get("authorized") is not True or route["public_origin"]!="https://"+self.site or not time.time()<expiry<=time.time()+300 or stopped(self.private):
                     raise PermissionError("Verified exact short-lived route required")
                 await asyncio.to_thread(self.ledger.archive_route,route)
-                self.route=route;self.expiry=expiry
+                self.route=route;self.expiry=expiry;self.loaded=time.monotonic()
                 return dict(route)
             except Exception:
                 self.expiry=0
                 raise
+    async def recent(self):
+        """The route the monitor confirmed moments ago, so a caller does not wait for a new check.
+        Starting a call always checks again; a stop or a switched-off site ends this at once."""
+        if self.route and time.time()<self.expiry and time.monotonic()-self.loaded<=RECENT and not stopped(self.private):
+            return dict(self.route)
+        return await self.current()
+    def note(self,code):
+        self.problem={"code":code,"at":int(time.time())} if code else None
     async def original(self,digest):
         return await asyncio.to_thread(self.ledger.original_route,digest)
     def validator(self,route):
@@ -76,8 +89,8 @@ class Production:
         from starlette.responses import JSONResponse
         from starlette.routing import Route
         from abenext_engage.live_runtime_policy import HEALTH_PATH,production_health
-        app=create_app(self.ledger,self.current,self.validator,lambda r:connection(r["ai_key"]),self.summary,
-                       stop_check=lambda: not self.serving or self.disabled(),call_stop_check=self.ledger.end_requested,claim_call=self.claim_call,licensed_summary=True)
+        app=create_app(self.ledger,self.recent,self.validator,lambda r:connection(r["ai_key"]),self.summary,
+                       stop_check=lambda: not self.serving or self.disabled(),call_stop_check=self.ledger.end_requested,claim_call=self.claim_call,licensed_summary=True,on_problem=self.note)
         async def health(request):
             return JSONResponse(production_health(self.site,__version__,self.serving and not self.disabled()),headers={"Cache-Control":"no-store"})
         app.router.routes=[Route(HEALTH_PATH,health)]+[r for r in app.routes if r.path!=HEALTH_PATH]
@@ -93,7 +106,7 @@ class Production:
         return {"site":self.site,"version":__version__,"live_enabled":enabled,"dispatch_available":enabled and not active and r["settings"]["outgoing"],
                 "agent":r.get("agent"),"revision":r.get("revision"),"active":active,
                 "authorization_mode":r.get("authorization_mode","central") if enabled else None,
-                "stop_requested":stopped(self.private)}
+                "problem":self.problem,"stop_requested":stopped(self.private)}
     async def command(self,data):
         if not isinstance(data,dict):raise ValueError("Control object required")
         action=data.get("action")
@@ -162,7 +175,7 @@ def broker(private,site,*,standby=False):
         proc=await asyncio.create_subprocess_exec(str(python),str(script),"--sites",str(bench/"sites"),"--site",site,*(["--local-standby"] if standby else []),
                   stdout=asyncio.subprocess.PIPE,stderr=asyncio.subprocess.DEVNULL)
         try:
-            raw,_=await asyncio.wait_for(proc.communicate(),4.5)
+            raw,_=await asyncio.wait_for(proc.communicate(),8.5)
             if proc.returncode!=0 or len(raw)>65536:raise PermissionError("Authorized saved route unavailable")
             return json.loads(raw)
         finally:

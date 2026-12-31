@@ -14,7 +14,8 @@ from xml.etree.ElementTree import Element,SubElement,tostring
 
 from abenext_engage.live_phone_policy import validate
 from abenext_engage.live_call_ledger import DIGEST,CALL_SID
-from abenext_engage.gemini_telephone_session import Bridge,relay,relay_resumable,setup,MAX_LOCAL_SECONDS
+from abenext_engage.gemini_telephone_session import Bridge,relay,relay_resumable,setup,MAX_LOCAL_SECONDS,MAX_CALL_SECONDS
+from abenext_engage import call_problems
 
 MEDIA="/engage-live/media"
 HEALTH="/engage-live/health"
@@ -198,7 +199,7 @@ def live_setup(route):
         config["setup"].pop("outputAudioTranscription",None)
     return config
 
-def create_app(ledger,load_authorized_route,validator_factory,connect_ai,summary_provider=None,*,stop_check=None,call_stop_check=None,claim_call=None,licensed_summary=False):
+def create_app(ledger,load_authorized_route,validator_factory,connect_ai,summary_provider=None,*,stop_check=None,call_stop_check=None,claim_call=None,licensed_summary=False,on_problem=None):
     """Persistent ASGI app with injectable dependencies; no implicit live enablement.
 
     load_authorized_route must check live entitlement, operator stop switch,
@@ -216,6 +217,11 @@ def create_app(ledger,load_authorized_route,validator_factory,connect_ai,summary
     from abenext_engage.live_admission import stopped,guarded_relay
     stop_check=stop_check if stop_check is not None else lambda: stopped(ledger.private)
     flow=CallFlow(ledger,load_authorized_route,validator_factory,claim_call=claim_call)
+    # Calls that were told to open the voice stream and have not arrived yet.
+    awaiting=set()
+
+    def problem(code):
+        if on_problem is not None:on_problem(code)
 
     async def form(request):
         if request.url.query or request.headers.get("content-type","").split(";")[0].strip().lower()!="application/x-www-form-urlencoded":
@@ -228,17 +234,27 @@ def create_app(ledger,load_authorized_route,validator_factory,connect_ai,summary
         return bytes(body),request.headers.get("x-twilio-signature")
 
     async def webhook(request):
+        path=request.url.path
         try:
             raw,sig=await form(request)
-            path=request.url.path
             if path!=STATUS and stop_check():
                 raise PermissionError("Operator stop requested")
             if path==STATUS:
                 await flow.terminal(raw,sig)
+                if awaiting:
+                    awaiting.clear()
+                    logging.getLogger("uvicorn.error").warning("Engage media never connected after consent")
+                    problem("no_stream")
                 return PlainTextResponse("OK")
             result=await flow.incoming(raw,sig) if path==INCOMING else await flow.consent(raw,sig,path==ARTIFACTS)
+            if "<Stream " in result:
+                awaiting.add(True)
+                problem(None)
             return PlainTextResponse(result,media_type="application/xml")
-        except Exception:
+        except Exception as exc:
+            # Path and exception type only: no message, number, token or form value.
+            logging.getLogger("uvicorn.error").warning("Engage webhook %s exception=%s",path,type(exc).__name__)
+            if path in (CONSENT,ARTIFACTS):problem("route" if isinstance(exc,(PermissionError,TimeoutError)) else "consent")
             return PlainTextResponse("Unavailable",status_code=403)
 
     @asynccontextmanager
@@ -269,10 +285,11 @@ def create_app(ledger,load_authorized_route,validator_factory,connect_ai,summary
         options=None
         relay_ok=False
         stage="admission"
+        awaiting.clear()
         try:
             if stop_check():raise PermissionError("Operator stop requested")
             stage="authorized_route"
-            route=await asyncio.wait_for(load_authorized_route(),5)
+            route=await asyncio.wait_for(load_authorized_route(),9)
             if route.get("authorized") is not True or ws.url.query:
                 raise ValueError("Live route unavailable")
             options=validate(route["settings"])
@@ -296,7 +313,7 @@ def create_app(ledger,load_authorized_route,validator_factory,connect_ai,summary
                         break
                 sid,stream,token=start_identity(start,route["account_sid"])
             stage="route_recheck"
-            current=await asyncio.wait_for(load_authorized_route(),5)
+            current=await asyncio.wait_for(load_authorized_route(),9)
             if (current.get("authorized") is not True
                     or not hmac.compare_digest(current["digest"],route["digest"])):
                 raise ValueError("Route changed during handshake")
@@ -314,8 +331,10 @@ def create_app(ledger,load_authorized_route,validator_factory,connect_ai,summary
                     "If the caller declines, respect that. Follow-up purpose: "+json.dumps(purpose,ensure_ascii=False))
             bridge=Bridge(stream,tracks=Tracks(options["recording"]),retain_transcript=options["transcript"])
             stage="ai_relay"
+            licensed=current.get("authorization_mode")=="central"
+            seconds=min(options["max_seconds"],MAX_CALL_SECONDS) if licensed else options["max_seconds"]
             async def run_relay():
-                if options["max_seconds"]>MAX_LOCAL_SECONDS:
+                if not licensed and seconds>MAX_LOCAL_SECONDS:
                     if current.get("authorization_mode")!="local-owner" or current.get("session_resumption") is not True:
                         raise PermissionError("Extended provider session approval required")
                     await relay_resumable(ws,lambda:connect_ai(current),bridge,config,
@@ -323,18 +342,22 @@ def create_app(ledger,load_authorized_route,validator_factory,connect_ai,summary
                         greeting_prompt=greeting_prompt(current))
                     return
                 async with connect_ai(current) as ai:
-                    await relay(ws,ai,bridge,config,seconds=options["max_seconds"],
+                    await relay(ws,ai,bridge,config,seconds=seconds,licensed=licensed,
                                 greet=options["automatic_greeting"],
                                 greeting_prompt=greeting_prompt(current),
                                 extended_local=(current.get("authorization_mode")=="local-owner"
                                                 and not any(options[k] for k in ("recording","transcript","automatic_summary"))))
-            async with asyncio.timeout(options["max_seconds"]):
+            async with asyncio.timeout(seconds):
                 await guarded_relay(run_relay,lambda: stop_check() or (call_stop_check is not None and call_stop_check(request)))
             relay_ok=True
             # Never treat a media stop as a terminal carrier status.
         except Exception as exc:
             # No exception messages, tokens, caller identifiers or audio in logs.
             logging.getLogger("uvicorn.error").warning("Engage media stage=%s exception=%s",stage,type(exc).__name__)
+            code=call_problems.media(stage,exc)
+            # Reaching the time limit or the caller hanging up mid-sentence is a normal end.
+            talked=bridge is not None and bridge.sent>0
+            if not (talked and (isinstance(exc,TimeoutError) or type(exc).__name__=="WebSocketDisconnect")):problem(code)
         finally:
             if request is not None:
                 # Until independently authenticated terminal carrier evidence

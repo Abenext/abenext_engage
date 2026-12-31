@@ -298,3 +298,4 @@ body.engage-workspace :is(#e6-update-refresh,#e6-update-report):hover{border-col
 body.engage-workspace .engage-approve-call{min-height:32px;margin-top:8px;padding:0 12px;border:1px solid #C20D49;border-radius:8px;background:#fff;color:#C20D49!important;font:600 13px/18px Inter,system-ui,sans-serif;cursor:pointer}
 body.engage-workspace .engage-approve-call:hover:not(:disabled){background:#C20D49;color:#fff!important}
 body.engage-workspace #follow-up-auto-row{margin:12px 0}
+body.engage-workspace .engage-call-problem{margin:16px 0 0;padding:12px 16px;border:1px solid #F3C9A5;border-radius:10px;background:#FFF3D6;color:#7A3E00;font-size:14px;line-height:1.5}

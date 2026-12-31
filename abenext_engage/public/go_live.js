@@ -38,6 +38,7 @@ function paint(message){
  }
  incoming.hidden=!d?.incoming_url;id("go-live-incoming-url").textContent=d?.incoming_url||"";
  call.hidden=!(live&&d.outgoing);
+ const last=id("go-live-problem");last.hidden=!d?.problem;last.textContent=d?.problem?"Last call: "+d.problem:"";
  step.dataset.state=live?"done":"pending";label.textContent=live?"On":d?.starting?"Starting":"Off";
  if(d?.followups&&!followDirty){calls.checked=d.followups.calls;again.value=d.followups.unanswered;from.value=d.followups.start;to.value=d.followups.end;auto.value=d.followups.auto?"auto":"ask";}
  showAuto();
@@ -79,5 +80,7 @@ window.EngageFollowups={
   followDirty=false;state.followups={calls:d.calls,auto:d.auto,unanswered:d.unanswered,start:d.start,end:d.end};
  }
 };
+// A call can end with a problem while this page is open.
+setInterval(()=>{if(state?.on&&!busy&&!document.hidden)load();},15000);
 paint();load();
 })();
