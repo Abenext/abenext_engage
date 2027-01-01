@@ -79,6 +79,9 @@ def snapshot():
         opening_digest=hashlib.sha256(canonical(opening)).hexdigest()
         route["opening"]=opening
         route["digest"]=hashlib.sha256(canonical({"base_digest":route["digest"],"opening":opening_digest})).hexdigest()
+        # What the AI knows, not what callers are promised: a change is used at once, without turning calling on again.
+        from abenext_engage.business import for_calls
+        route["business"]=for_calls()
     if mode==local.MODE:
         route["consent_language"]=consent_language
         if extended:route["session_resumption"]=True

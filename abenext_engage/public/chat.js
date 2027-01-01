@@ -149,10 +149,10 @@ async function startCall(language,on){
  }catch(x){end(["mic","full","who"].includes(x.message)?x.message:"fail");}
  // When the newest voice model is not open to this account, the next one is tried, without the visitor noticing.
  async function connect(){
-  let d=null;for(;attempt<3;attempt++){d=await call("talk",{id,language,agree:true,attempt:String(attempt)});if(done)return;if(d.full)throw Error("full");if(d.who)throw Error("who");if(d.token||!d.again)break;}
+  let d=null;for(;attempt<4;attempt++){d=await call("talk",{id,language,agree:true,attempt:String(attempt)});if(done)return;if(d.full)throw Error("full");if(d.who)throw Error("who");if(d.token||!d.again)break;}
   if(!d?.token)throw Error("fail");left=d.seconds;
   const mine=ws=new WebSocket(LIVE+encodeURIComponent(d.token));mine.binaryType="arraybuffer";
-  const next=()=>{clearTimeout(open);if(done||ready||ws!==mine)return;attempt++;if(attempt<3)connect().catch(()=>end("fail"));else end("fail");};
+  const next=()=>{clearTimeout(open);if(done||ready||ws!==mine)return;attempt++;if(attempt<4)connect().catch(()=>end("fail"));else end("fail");};
   clearTimeout(open);open=setTimeout(()=>{const old=mine;next();old.close(1000,"slow");},8000);
   mine.onopen=()=>mine.send(JSON.stringify({setup:{}}));
   mine.onclose=()=>{if(ws!==mine)return;if(ready)end("over");else next();};
@@ -163,6 +163,7 @@ async function startCall(language,on){
    const c=m.serverContent;if(!c)return;
    if(c.inputTranscription?.text){if(ai.trim())flush();you+=c.inputTranscription.text;quiet=0;on.said(you,ai);}
    if(c.outputTranscription?.text){ai+=c.outputTranscription.text;on.said(you,ai);}
+   if(c.groundingMetadata?.webSearchQueries?.length)on.pages(c.groundingMetadata.webSearchQueries.map(q=>({page:"Google: "+q,url:GOOGLE+encodeURIComponent(q)})));
    if(c.interrupted)silence();
    for(const p of c.modelTurn?.parts||[])if(/^audio\/pcm/.test(p.inlineData?.mimeType||""))play(p.inlineData.data);
   };
@@ -177,6 +178,8 @@ async function startCall(language,on){
   if(!done&&socket.readyState===1)socket.send(JSON.stringify({toolResponse:{functionResponses:[{id:f.id,name:f.name,response}]}}));
  }
 }
+const GOOGLE="https://www.google.com/search?q=";
+function googled(q){const a=el("a","","Google: "+q);a.href=GOOGLE+encodeURIComponent(q);a.target="_blank";a.rel="noopener";a.dir="auto";return a;}
 /* Before the first message or call: who is it? Where Urdu is offered, in both languages, because none is chosen yet. */
 function gate(done){
  const f=el("form","gate"),fields={};f.noValidate=true;
@@ -237,7 +240,7 @@ function build(opened){
   wait.remove();
   // The server forgets the details after a day; the message stays in the box for after the form.
   if(answer?.who){talk.lines.pop();talk.known=false;keep();lines.lastChild.remove();input.value=text;busy=go.disabled=false;enter();return;}
-  if(answer?.answer)add("",answer.answer);else show("note",answer?.message||t.fail);busy=go.disabled=false;input.focus();});
+  if(answer?.answer){add("",answer.answer);if(answer.looked?.length){const from=el("p","links");for(const q of answer.looked)from.append(googled(q));lines.append(from);lines.scrollTop=lines.scrollHeight;}}else show("note",answer?.message||t.fail);busy=go.disabled=false;input.focus();});
  askButton.addEventListener("click",()=>page(true));back.addEventListener("click",()=>look.chat?page(false):shut());
  leave.addEventListener("submit",async e=>{e.preventDefault();if(save.disabled)return;bad.textContent="";save.disabled=true;try{const d=await call("leave",{name:person.value,phone:phone.value,agree:tick.checked});if(d.saved){leave.reset();if(look.chat){page(false);add("note",t.thanks);}else{bad.textContent="";bad.append(el("span","ok",t.thanks));}}else bad.textContent=d.message||t.fail;}catch(_){bad.textContent=t.fail;}finally{save.disabled=false;}});
  if(look.voice){

@@ -45,7 +45,9 @@ class SitePagesTest(unittest.TestCase):
         self.assertEqual(pages.Index([]).find("x"),[])
 
     def test_functions_follow_the_model(self):
-        self.assertEqual(choices("gemini-3.8-live"),[*NEWEST,"gemini-3.8-live"])
+        self.assertEqual([m for m,web in choices("gemini-3.8-live")],[*NEWEST,"gemini-3.8-live"])
+        online=choices("gemini-3.8-live",True);self.assertEqual(online,[(NEWEST[0],True),(NEWEST[1],True),(NEWEST[1],False),("gemini-3.8-live",False)])
+        self.assertEqual(prepare("gemini-4-live","Kore","x",True,web=True)["tools"][0],{"googleSearch":{}})
         self.assertEqual(functions("gemini-live-1",True,True)[0]["behavior"],"BLOCKING")
         self.assertNotIn("behavior",functions("gemini-3.1-flash-live-preview",True,True)[0])
         self.assertNotIn("tools",prepare("gemini-live-1","Kore","x"));self.assertEqual(len(prepare("gemini-live-1","Kore","x",True,True)["tools"][0]["functionDeclarations"]),2)
@@ -67,6 +69,24 @@ class SitePagesTest(unittest.TestCase):
         self.assertEqual(sent[1]["contents"][1]["parts"][0]["thoughtSignature"],"abc")
         self.assertIn("2,500",json.dumps(sent[1]["contents"][2]))
 
+
+    def test_google_search_and_without_it(self):
+        import urllib.error
+        seen=[]
+        class Opener:
+            def open(s,request,timeout):
+                body=json.loads(request.data);seen.append(body)
+                if s.free and "googleSearch" in json.dumps(body):raise urllib.error.HTTPError(request.full_url,400,"not available",{},None)
+                class R:
+                    def __enter__(r):return r
+                    def __exit__(r,*a):pass
+                    def read(r,n):return json.dumps({"candidates":[{"finishReason":"STOP","groundingMetadata":{"webSearchQueries":["usd rate","usd rate"]},"content":{"parts":[{"text":"Hi"}]}}]}).encode()
+                return R()
+        o=Opener();o.free=False;find=pages.Index(self.found).find
+        self.assertEqual(ask("AIza"+"x"*35,"rules",[("user","dollar?")],o,search=find,web=True)["looked"],["usd rate"])
+        self.assertEqual(seen[0]["toolConfig"],{"includeServerSideToolInvocations":True,"functionCallingConfig":{"mode":"VALIDATED"}})
+        o.free=True;seen.clear();self.assertEqual(ask("AIza"+"x"*35,"rules",[("user","dollar?")],o,search=find,web=True)["model"],"gemini-3.8-flash")
+        self.assertEqual(len(seen),2);self.assertEqual(seen[1]["toolConfig"]["functionCallingConfig"]["mode"],"AUTO")
 
     def test_chat_goes_to_the_next_model(self):
         import urllib.error

@@ -60,6 +60,12 @@ def _agents():
     return frappe.db.count("ABX Engage Agent")
 
 
+def _business():
+    from abenext_engage.business import load
+    from abenext_engage.business_policy import filled
+    return filled(load())
+
+
 def summary():
     unavailable={"name":"Status unavailable","state":"Open Setup & Readiness","tone":"neutral"}
     voice,ai,licence=_safe(_voice,unavailable),_safe(_ai,unavailable),_safe(_licence,unavailable)
@@ -69,4 +75,4 @@ def summary():
     elif live:badge={"text":"Live calling on","url":"/engage_studio","locked":False}
     else:badge={"text":"Live calling off","url":"/engage_studio","locked":True}
     return {"voice":voice,"ai":ai,"licence":licence,"live":live,"badge":badge,
-            "recording":_safe(_recording,False),"agents":_safe(_agents,None)}
+            "business":_safe(_business,True),"recording":_safe(_recording,False),"agents":_safe(_agents,None)}

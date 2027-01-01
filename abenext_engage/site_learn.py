@@ -36,13 +36,13 @@ def start(sites,force=False):
     return True
 
 
-def refresh(data):
+def refresh(learn,sites):
     """Called when a visitor comes; costs one look at a file date."""
     try:
-        if not data["learn"]:return
-        try:old=dt.datetime.now().timestamp()-path().stat().st_mtime>86400 or index(data["sites"]) is None
+        if not learn:return
+        try:old=dt.datetime.now().timestamp()-path().stat().st_mtime>86400 or index(sites) is None
         except FileNotFoundError:old=True
-        if old:start(data["sites"])
+        if old:start(sites)
     except Exception as exc:
         frappe.logger().warning("Engage: website reading not started: "+type(exc).__name__)
 

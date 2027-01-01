@@ -20,8 +20,10 @@ ASKED_TO_WAIT=(*NEWEST,"gemini-3.8-live")
 URL="https://generativelanguage.googleapis.com/v1beta/auth_tokens"
 
 
-def choices(own):
-    return [m for m in NEWEST if m!=own]+[own]
+def choices(own,web=False):
+    """(model, with Google Search), best first. A free account has no Google Search."""
+    plain=[m for m in NEWEST if m!=own]+[own]
+    return [(m,True) for m in NEWEST]+[(m,False) for m in plain if m!=NEWEST[0]] if web else [(m,False) for m in plain]
 
 
 def functions(model,pages,lead):
@@ -37,12 +39,13 @@ def functions(model,pages,lead):
     return found
 
 
-def prepare(model,voice,system,pages=False,lead=False):
+def prepare(model,voice,system,pages=False,lead=False,web=False):
     if model not in (*NEWEST,*MODELS) or voice not in VOICES or not isinstance(system,str) or not system:raise ValueError("Unsupported call setup")
     found=functions(model,pages,lead)
+    tools=([{"googleSearch":{}}] if web else [])+([{"functionDeclarations":found}] if found else [])
     return {"model":"models/"+model,"generationConfig":{"responseModalities":["AUDIO"],"speechConfig":{"voiceConfig":{"prebuiltVoiceConfig":{"voiceName":voice}}}},
             "systemInstruction":{"parts":[{"text":system}]},"inputAudioTranscription":{},"outputAudioTranscription":{},
-            "realtimeInputConfig":{"automaticActivityDetection":{"startOfSpeechSensitivity":"START_SENSITIVITY_LOW","prefixPaddingMs":200,"silenceDurationMs":600}},**({"tools":[{"functionDeclarations":found}]} if found else {})}
+            "realtimeInputConfig":{"automaticActivityDetection":{"startOfSpeechSensitivity":"START_SENSITIVITY_LOW","prefixPaddingMs":200,"silenceDurationMs":600}},**({"tools":tools} if tools else {})}
 
 
 def ticket(key,setup,seconds,opener=None,now=None):

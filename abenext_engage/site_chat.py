@@ -12,7 +12,8 @@ import re
 from contextlib import contextmanager
 import frappe
 from abenext_engage import site_chat_policy as rules
-from abenext_engage import site_learn
+from abenext_engage import business_policy as business_rules
+from abenext_engage import business,site_learn
 from abenext_engage.agent_policy import valid_id
 
 CONV="ABX Engage Conversation"
@@ -141,7 +142,7 @@ def widget_version():
 def hello(key=None):
     data=enter(key)
     agent=agent_of(channel())
-    site_learn.refresh(data)
+    site_learn.refresh(data["learn"],business.websites())
     from abenext_engage.e6_api import company_name
     return {"title":data["title"] or company_name() or agent.agent_name,"welcome":data["welcome"],"color":data["color"],"lead":data["lead"] and not data["ask"],"ask":data["ask"],"urdu":data["urdu"],"language":agent.language if data["urdu"] else "English","chat":data["on"],"voice":data["voice"],"ball_style":data["ball_style"],"ball_colors":data["ball_colors"],"version":widget_version()}
 
@@ -226,7 +227,7 @@ def send():
             for number in range(2):
                 try:
                     with private_lock(private_dir(),"engage-site-chat-%d.lock"%number):
-                        return {"answer":answer(agent,data,label,name,question,turns,person)}
+                        return answer(agent,data,label,name,question,turns,person)
                 except BlockingIOError:continue
             return {"busy":True}
         except Exception as exc:
@@ -253,14 +254,14 @@ def answer(agent,data,label,name,question,turns,person=""):
     from abenext_engage.engage_license_api import licensed_provider_call
     from abenext_engage.gemini_chat import ask
     from abenext_engage.usage_policy import token_pair
-    source=channel()["source"]
-    pages=site_learn.index(data["sites"]) if data["learn"] else None
+    source=channel()["source"];profile=business.load()
+    pages=site_learn.index(business.websites()) if data["learn"] else None
     system=rules.instructions(company_name(),agent.language,str(frappe.db.get_value("ABX Engage Agent",agent.name,"instructions") or "")[:4000],
-                              knowledge(data["sources"] or ([] if pages else [source]),"English + Urdu"),data["lead"] and not data["ask"],pages.overview() if pages else "",person,not data["urdu"])
+                              knowledge(data["sources"] or ([] if pages else [source]),"English + Urdu"),data["lead"] and not data["ask"],pages.overview() if pages else "",person,not data["urdu"],business_rules.card(profile),profile["web"],frappe.utils.now_datetime())
     past=frappe.get_all(CONV,filters={"session_label":label,"source_title":CHAT},fields=["question","answer"],order_by="turn_number desc",limit_page_length=rules.MEMORY)[::-1]
     talk=[x for row in past for x in (("user",row.question),("model",row.answer))]+[("user",question)]
     result=licensed_provider_call("engage.chat_preview",["site-chat",name],agent.name,{"question":question,"turn":turns+1},
-        lambda:ask(gemini_setup.load(),system,talk,search=pages.find if pages else None),confirmed=lambda r:r.get("verified") is True)
+        lambda:ask(gemini_setup.load(),system,talk,search=pages.find if pages else None,web=profile["web"]),confirmed=lambda r:r.get("verified") is True)
     reply=rules.plain(result["answer"])[:2000]
     title=frappe.db.get_value(KNOW,source,["title","modified"],as_dict=True)
     doc=frappe.get_doc({"doctype":CONV,"session_label":label,"language":agent.language,"question":question,"answer":reply,"match_status":"AI assisted",
@@ -270,7 +271,7 @@ def answer(agent,data,label,name,question,turns,person=""):
     doc.insert(ignore_permissions=True,set_name=name)
     frappe.db.commit()
     forget("chat answer failed")
-    return reply
+    return {"answer":reply,"looked":result.get("looked") or []}
 
 
 def forget(what):
@@ -289,7 +290,7 @@ def talk():
     The sound goes between the visitor's browser and Google; the Gemini key never leaves this server."""
     asked=body("key","visitor","id","language","agree",optional=("attempt",));asked.setdefault("attempt","0") # older copies of chat.js
     data=enter(asked["key"])
-    if (data["voice"] is not True or asked["agree"] is not True or asked["language"] not in rules.CALL_LANGUAGES or asked["attempt"] not in ("0","1","2")
+    if (data["voice"] is not True or asked["agree"] is not True or asked["language"] not in rules.CALL_LANGUAGES or asked["attempt"] not in ("0","1","2","3")
             or not re.fullmatch(r"[0-9a-f]{32}",str(asked["visitor"])) or not re.fullmatch(r"[0-9a-f]{32}",str(asked["id"]))):
         frappe.throw("Not available",frappe.PermissionError)
     person=known(asked["visitor"]) if data["ask"] else ""
@@ -310,22 +311,22 @@ def talk():
             from abenext_engage.spoken_urdu import gender
             saved=channel()
             agent=agent_of(saved)
-            doc,profile=selected(agent.name)
+            doc,profile=selected(agent.name);own=business.load()
             language=asked["language"] if data["urdu"] else "English"
-            pages=site_learn.index(data["sites"]) if data["learn"] else None
+            pages=site_learn.index(business.websites()) if data["learn"] else None
             earlier=[(r.question,r.answer) for r in frappe.get_all(CONV,filters={"session_label":("WEB-"+identity("visitor",asked["visitor"])+" "+person).strip(),"source_title":CHAT},
                      fields=["question","answer"],order_by="turn_number desc",limit_page_length=6)[::-1]]
             system=rules.call_instructions(company_name(),language,gender(profile["ai_voice"])=="male",str(doc.instructions or "")[:4000],
-                                           knowledge(data["sources"] or ([] if pages else [saved["source"]]),"English + Urdu"),data["lead"] and not data["ask"],pages.overview() if pages else "",person,not data["urdu"],earlier)
-            models=choices(profile["ai_model"])
+                                           knowledge(data["sources"] or ([] if pages else [saved["source"]]),"English + Urdu"),data["lead"] and not data["ask"],pages.overview() if pages else "",person,not data["urdu"],earlier,business_rules.card(own),own["web"],frappe.utils.now_datetime())
+            models=choices(profile["ai_model"],own["web"]);skip="engage-site-model"+("-web" if own["web"] else "")
             # What did not connect for the last visitor is left out for an hour.
-            step=max(attempt,int(frappe.cache.get_value("engage-site-model") or 0))
+            step=max(attempt,int(frappe.cache.get_value(skip) or 0))
             if attempt:
                 step=max(step,int(frappe.cache.get_value("engage-site-step:"+call) or 0)+1)
                 if step>=len(models):return {"failed":True}
-                frappe.cache.set_value("engage-site-model",step,expires_in_sec=3600)
-            step=min(step,len(models)-1);model=models[step]
-            setup=prepare(model,profile["ai_voice"],system,pages=pages is not None,lead=data["lead"] and not data["ask"])
+                frappe.cache.set_value(skip,step,expires_in_sec=3600)
+            step=min(step,len(models)-1);model,web=models[step]
+            setup=prepare(model,profile["ai_voice"],system,pages=pages is not None,lead=data["lead"] and not data["ask"],web=web)
             seconds=data["voice_minutes"]*60
             frappe.cache.set_value("engage-site-step:"+call,step,expires_in_sec=900)
             frappe.cache.set_value("engage-site-call:"+call,json.dumps([language,model,person]),expires_in_sec=seconds+900)
@@ -337,7 +338,7 @@ def talk():
             frappe.db.rollback();frappe.clear_messages()
             note("call not started",exc)
             frappe.db.commit()
-            return {"failed":True,"again":attempt<2}
+            return {"failed":True,"again":attempt<3}
 
 
 @frappe.whitelist(allow_guest=True,methods=["POST"])
@@ -349,7 +350,7 @@ def look():
         frappe.throw("Invalid message",frappe.PermissionError)
     call=identity("call",asked["visitor"],asked["id"])
     if not frappe.cache.get_value("engage-site-call:"+call) or count("look:"+call,3600)>rules.LOOKUPS:return {"results":[]}
-    pages=site_learn.index(data["sites"]) if data["learn"] else None
+    pages=site_learn.index(business.websites()) if data["learn"] else None
     return {"results":pages.find(asked["query"]) if pages else []}
 
 
@@ -414,7 +415,7 @@ def public(data):
     from abenext_engage.agent_api import require_admin
     require_admin()
     own=str(frappe.local.site)
-    return {k:v for k,v in data.items() if k!="key"}|{"today":messages_today(),"calls_today":min(data["voice_daily"],calls_today()),"website":site_learn.status(data["sites"]),"problem":frappe.cache.get_value("engage-site-problem"),
+    return {k:v for k,v in data.items() if k!="key"}|{"today":messages_today(),"calls_today":min(data["voice_daily"],calls_today()),"website":site_learn.status(business.websites()),"problem":frappe.cache.get_value("engage-site-problem"),
         "code":'<script async src="https://'+own+'/assets/abenext_engage/chat.js" data-key="'+data["key"]+'"></script>' if data["key"] else "","ball_original":rules.DEFAULT["ball_colors"]}
 
 
@@ -453,7 +454,8 @@ def save_settings(values):
         old=settings()
         new["key"]=old["key"] or frappe.generate_hash(length=32)
         if new!=old:update_site_config(rules.SETTING,new)
-    if new["learn"] and (new["sites"]!=old["sites"] or not site_learn.status(new["sites"])["pages"]):site_learn.start(new["sites"])
+    reading=business.websites()
+    if new["learn"] and reading and not site_learn.status(reading)["pages"]:site_learn.start(reading)
     return {"saved":True,**public(new)}
 
 
@@ -467,5 +469,6 @@ def read_website():
     if not protected_post():frappe.throw("Protected request required",frappe.PermissionError)
     require_writable()
     data=settings()
-    if not data["learn"] or not data["sites"]:return {"started":False,"reason":"Write the website, tick the box and save first."}
-    return {"started":site_learn.start(data["sites"],force=True),**public(data)}
+    reading=business.websites()
+    if not data["learn"] or not reading:return {"started":False,"reason":"Write the website, tick the box and save first."}
+    return {"started":site_learn.start(reading,force=True),**public(data)}
