@@ -5,10 +5,12 @@ import ssl
 import urllib.error
 import urllib.request
 from abenext_engage.gemini_policy import NoRedirect,validate_key
-from abenext_engage.gemini_review_policy import MODELS
 from abenext_engage.usage_policy import gemini_token_pair
 
 
+# Google closed gemini-2.5-flash in December 2026. The second is cheaper, faster and has its own limits.
+MODELS=("gemini-3.8-flash","gemini-3.5-flash-lite")
+THINKING={"gemini-3.8-flash":{"thinkingLevel":"LOW"}} # the other one thinks as little as it can by itself
 ROUNDS=3 # searches before the answer must come
 
 
@@ -25,7 +27,7 @@ def ask(key,system,talk,opener=None,search=None):
     contents=[{"role":role,"parts":[{"text":text}]} for role,text in talk];usage=None;models=list(MODELS);turn=0
     while models:
         model=models[0]
-        body={"systemInstruction":{"parts":[{"text":system}]},"contents":contents,"generationConfig":{"maxOutputTokens":2048,"temperature":0.4}}
+        body={"systemInstruction":{"parts":[{"text":system}]},"contents":contents,"generationConfig":{"maxOutputTokens":4096,**({"thinkingConfig":THINKING[model]} if model in THINKING else {})}}
         if search:body.update(tools=[{"functionDeclarations":functions("",True,False)}],toolConfig={"functionCallingConfig":{"mode":"AUTO" if turn<ROUNDS else "NONE"}})
         body=json.dumps(body,ensure_ascii=False).encode()
         request=urllib.request.Request("https://generativelanguage.googleapis.com/v1beta/models/"+model+":generateContent",data=body,method="POST",
@@ -33,8 +35,13 @@ def ask(key,system,talk,opener=None,search=None):
         try:
             with opener.open(request,timeout=20) as response:data=json.loads(response.read(262144))
         except urllib.error.HTTPError as exc:
-            if exc.code==404 and len(models)>1 and not turn:
-                models.pop(0);continue # that model is retired
+            # Retired, not open to this account, out of its limit or overloaded: the next model may still answer.
+            if exc.code in (400,403,404,429,500,503) and len(models)>1 and not turn:
+                models.pop(0);continue
+            raise
+        except (TimeoutError,urllib.error.URLError):
+            if len(models)>1 and not turn:
+                models.pop(0);continue
             raise
         first=(data.get("candidates") or [{}])[0]
         now=gemini_token_pair(data.get("usageMetadata"));usage=both(usage,now) if turn else now

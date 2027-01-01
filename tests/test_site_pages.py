@@ -68,4 +68,21 @@ class SitePagesTest(unittest.TestCase):
         self.assertIn("2,500",json.dumps(sent[1]["contents"][2]))
 
 
+    def test_chat_goes_to_the_next_model(self):
+        import urllib.error
+        seen=[]
+        class Opener:
+            def open(s,request,timeout):
+                body=json.loads(request.data);seen.append((request.full_url.split("/models/")[1],body["generationConfig"]))
+                if len(seen)==1:raise urllib.error.HTTPError(request.full_url,429,"limit",{},None)
+                class R:
+                    def __enter__(r):return r
+                    def __exit__(r,*a):pass
+                    def read(r,n):return json.dumps({"candidates":[{"finishReason":"STOP","content":{"parts":[{"text":"Hi"}]}}]}).encode()
+                return R()
+        self.assertEqual(ask("AIza"+"x"*35,"rules",[("user","hi")],Opener())["model"],"gemini-3.5-flash-lite")
+        self.assertEqual([x[0] for x in seen],["gemini-3.8-flash:generateContent","gemini-3.5-flash-lite:generateContent"])
+        self.assertTrue(all("temperature" not in x[1] for x in seen));self.assertNotIn("thinkingConfig",seen[1][1])
+
+
 if __name__=="__main__":unittest.main()

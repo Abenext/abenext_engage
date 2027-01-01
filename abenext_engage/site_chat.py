@@ -89,6 +89,33 @@ def problem(exc):
     return type(exc).__name__+" "+str(getattr(exc,"code",""))+" at "+last.filename.rsplit("/",1)[-1]+":"+str(last.lineno)
 
 
+def told(exc):
+    """The same error for the owner, in words that say what to do."""
+    import urllib.error
+    place=problem(exc)
+    if isinstance(exc,urllib.error.HTTPError):
+        google="googleapis.com" in str(exc.url or "")
+        try:said=str(json.loads(exc.read(20000))["error"]["message"])[:220] if google else ""
+        except Exception:said=""
+        if not google:return "The licence server answered with error "+str(exc.code)+". Press Check License in Licensing."
+        return {400:"Google did not accept the request or the API key.",401:"Google did not accept the API key.",403:"Google refused this API key or its project.",404:"Google does not offer the AI model to this account.",
+                429:"The Gemini account is out of its limit or balance. Check billing in Google AI Studio."}.get(exc.code,"Google could not answer (error "+str(exc.code)+").")+(" Google says: "+said if said else "")
+    if isinstance(exc,PermissionError) and "licen" in place:return "The Engage licence did not allow it: "+str(exc)[:160]+"."
+    if isinstance(exc,(TimeoutError,urllib.error.URLError)):
+        import traceback
+        licence=any("engage_license_client" in f.filename for f in traceback.extract_tb(exc.__traceback__))
+        return "No connection in time to "+("the licence server." if licence else "Google.")
+    return "An error in Engage: "+place
+
+
+def note(what,exc):
+    """For the Error Log, and for the owner in the Website Live Chat form."""
+    place=problem(exc)
+    try:frappe.cache.set_value("engage-site-problem",{"what":what,"text":told(exc),"at":frappe.utils.now_datetime().strftime("%d %b, %H:%M")},expires_in_sec=7*86400)
+    except Exception:pass
+    frappe.log_error("Engage: website "+what,place)
+
+
 def identity(*parts):
     secret=hashlib.sha256(("engage-site-chat:"+str(frappe.conf.get("encryption_key"))).encode()).digest()
     return hmac.new(secret,json.dumps(parts).encode(),hashlib.sha256).hexdigest()[:32]
@@ -152,7 +179,7 @@ def send():
             return {"busy":True}
         except Exception as exc:
             frappe.db.rollback();frappe.clear_messages()
-            frappe.log_error("Engage: website chat answer failed",problem(exc))
+            note("chat answer failed",exc)
             frappe.db.commit()
             return {"message":rules.fallback(language,data["lead"])}
 
@@ -190,7 +217,14 @@ def answer(agent,data,label,name,question,turns):
     doc.flags.engage_ai_exchange=True
     doc.insert(ignore_permissions=True,set_name=name)
     frappe.db.commit()
+    forget("chat answer failed")
     return reply
+
+
+def forget(what):
+    """It works again, so the old problem is no longer shown."""
+    old=frappe.cache.get_value("engage-site-problem")
+    if old and old.get("what")==what:frappe.cache.delete_value("engage-site-problem")
 
 
 def calls_today():
@@ -241,10 +275,11 @@ def talk():
             frappe.cache.set_value("engage-site-call:"+call,json.dumps([language,model]),expires_in_sec=seconds+900)
             result=licensed_provider_call("engage.voice_preview",["site-call",call,step],agent.name,
                 {"language":language,"seconds":seconds,"model":model},lambda:ticket(gemini_setup.load(),setup,seconds),confirmed=lambda r:r.get("verified") is True)
+            forget("call not started")
             return {"token":result["token"],"seconds":seconds,"first":rules.first_words(language)}
         except Exception as exc:
             frappe.db.rollback();frappe.clear_messages()
-            frappe.log_error("Engage: website call not started",problem(exc))
+            note("call not started",exc)
             frappe.db.commit()
             return {"failed":True,"again":attempt<2}
 
@@ -329,7 +364,7 @@ def public(data):
     from abenext_engage.agent_api import require_admin
     require_admin()
     own=str(frappe.local.site)
-    return {k:v for k,v in data.items() if k!="key"}|{"today":messages_today(),"calls_today":min(data["voice_daily"],calls_today()),"website":site_learn.status(data["sites"]),
+    return {k:v for k,v in data.items() if k!="key"}|{"today":messages_today(),"calls_today":min(data["voice_daily"],calls_today()),"website":site_learn.status(data["sites"]),"problem":frappe.cache.get_value("engage-site-problem"),
         "code":'<script async src="https://'+own+'/assets/abenext_engage/chat.js" data-key="'+data["key"]+'"></script>' if data["key"] else ""}
 
 
