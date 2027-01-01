@@ -95,8 +95,8 @@
   function renderHistory(){
     const query=id("e4-search").value.trim().toLowerCase();
     // One line for each website visitor, with the whole chat inside.
-    const web=r=>/^WEB-[0-9a-f]{32}$/.test(r.session_label),turns=r=>web(r)?rows.filter(x=>x.session_label===r.session_label).sort((a,b)=>String(a.creation).localeCompare(String(b.creation))):[r];
-    const title=r=>web(r)?"Website visitor "+r.session_label.slice(4,8).toUpperCase():r.session_label;
+    const web=r=>/^WEB-[0-9a-f]{32}( |$)/.test(r.session_label),turns=r=>web(r)?rows.filter(x=>x.session_label===r.session_label).sort((a,b)=>String(a.creation).localeCompare(String(b.creation))):[r];
+    const title=r=>web(r)?(r.session_label.slice(37)||"Website visitor "+r.session_label.slice(4,8).toUpperCase()):r.session_label;
     const first=rows.filter((r,i)=>!web(r)||rows.findIndex(x=>x.session_label===r.session_label)===i);
     const matches=first.filter(r=>turns(r).some(x=>[title(x),x.question,x.answer,x.source_title,x.match_status].some(v=>String(v||"").toLowerCase().includes(query))));
     id("e4-rows").replaceChildren();

@@ -40,7 +40,8 @@ def validate_links(kind, values):
 
 
 def record_fields(spec):
-    return ["name", *spec["fields"], "modified"]
+    # A field that is newer than this site's table is left out until the record type is reloaded.
+    return ["name", *(f for f in spec["fields"] if f!="email_id" or frappe.db.has_column(spec["doctype"],f)), "modified"]
 
 
 def connect_customer(reference,*,for_update=False):
@@ -185,6 +186,8 @@ def save_record(kind, values, name=None, expected_modified=None):
             values = json.loads(values)
         if kind=="contacts" and name and valid_id(name) and isinstance(values,dict) and "mobile_number" not in values:
             values={**values,"mobile_number":frappe.db.get_value(spec["doctype"],name,"mobile_number") or ""}
+        if kind=="contacts" and name and valid_id(name) and isinstance(values,dict) and "email_id" not in values and "email_id" in record_fields(spec):
+            values={**values,"email_id":frappe.db.get_value(spec["doctype"],name,"email_id") or ""}
         if kind=="followups" and name and valid_id(name) and isinstance(values,dict):
             # The unified editor no longer exposes the legacy commitment link.
             # Keep existing references even when an older/newer client omits it.

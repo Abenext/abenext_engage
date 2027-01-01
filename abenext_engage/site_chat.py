@@ -1,4 +1,4 @@
-"""Website chat and website calls. Six guest calls (hello, send, talk, look, heard, leave) and the owner's settings.
+"""Website chat and website calls. Seven guest calls (hello, join, send, talk, look, heard, leave) and the owner's settings.
 
 A visitor can do three things only: write to the AI, talk to it, and leave a name and number. The owner's list of
 websites, limits per visitor, address and day, and two requests at a time protect the AI budget
@@ -143,28 +143,80 @@ def hello(key=None):
     agent=agent_of(channel())
     site_learn.refresh(data)
     from abenext_engage.e6_api import company_name
-    return {"title":data["title"] or company_name() or agent.agent_name,"welcome":data["welcome"],"color":data["color"],"lead":data["lead"],"language":agent.language,"chat":data["on"],"voice":data["voice"],"version":widget_version()}
+    return {"title":data["title"] or company_name() or agent.agent_name,"welcome":data["welcome"],"color":data["color"],"lead":data["lead"] and not data["ask"],"ask":data["ask"],"language":agent.language,"chat":data["on"],"voice":data["voice"],"version":widget_version()}
+
+
+def known(visitor):
+    """The name that this visitor gave before the chat or call, for a day."""
+    return frappe.cache.get_value("engage-site-known:"+identity("visitor",visitor)) or ""
+
+
+def save_contact(visitor,person,number,address_=""):
+    """A new number becomes a contact. What the owner wrote himself is never changed."""
+    contact="ABX Engage Contact"
+    zone=str(frappe.db.get_single_value("System Settings","time_zone") or "UTC")
+    mail=frappe.db.has_column(contact,"email_id")
+    old=frappe.db.get_value(contact,{"mobile_number":number},["name","reference",*(["email_id"] if mail else [])],as_dict=True)
+    if old:
+        if mail and address_ and not old.email_id and str(old.reference).startswith("WEB-"):
+            frappe.db.set_value(contact,old.name,"email_id",address_)
+    else:
+        from abenext_engage.calling_hours import zone_for
+        frappe.get_doc({"doctype":contact,"contact_name":person,"company_name":"Website chat","mobile_number":number,"email_id":address_,
+            "reference":"WEB-"+identity("visitor",visitor)[:12]+"-"+identity("number",number)[:6],"timezone":zone_for(number,zone),"status":"Active"}).insert(ignore_permissions=True)
+    frappe.db.commit()
+
+
+@frappe.whitelist(allow_guest=True,methods=["POST"])
+def join():
+    """Full name, email and mobile number, before the first message or call."""
+    asked=body("key","visitor","name","email","phone")
+    data=enter(asked["key"])
+    if data["ask"] is not True or not re.fullmatch(r"[0-9a-f]{32}",str(asked["visitor"])):frappe.throw("Not available",frappe.PermissionError)
+    wrong={}
+    person=number=mail=""
+    for field,check in (("name",lambda v:rules.text(v,60,"The name").replace("\n"," ")),("email",rules.email),
+                        ("phone",lambda v:rules.phone(v,str(frappe.db.get_single_value("System Settings","time_zone") or "UTC")))):
+        try:value=check(asked[field])
+        except ValueError as exc:wrong[field]=str(exc);continue
+        if field=="name":person=value
+        elif field=="email":mail=value
+        else:number=value
+    if "name" not in wrong and not re.search(r"[^\W\d_]{2}",person):wrong["name"]="Write your full name."
+    if wrong:return {"wrong":wrong}
+    if count("join:"+address(),3600)>15 or count("join-day:"+frappe.utils.nowdate(),86400)>1000:return {"message":"Please try again later."}
+    with as_owner():
+        try:save_contact(asked["visitor"],person,number,mail)
+        except Exception as exc:
+            frappe.db.rollback();frappe.clear_messages()
+            note("contact not saved",exc);frappe.db.commit()
+            return {"message":"This could not be saved. Please try again later."}
+    frappe.cache.set_value("engage-site-known:"+identity("visitor",asked["visitor"]),person,expires_in_sec=86400)
+    return {"saved":True}
 
 
 @frappe.whitelist(allow_guest=True,methods=["POST"])
 def send():
     # The key is read first, so that a stranger's body is never parsed for a site without a chat.
-    asked=body("key","visitor","id","text")
+    asked=body("key","visitor","id","text",optional=("language",))
+    chosen=asked.get("language") if asked.get("language") in rules.CALL_LANGUAGES else ""
     data=enter(asked["key"])
     if data["on"] is not True or not re.fullmatch(r"[0-9a-f]{32}",str(asked["visitor"])) or not re.fullmatch(r"[0-9a-f]{32}",str(asked["id"])):
         frappe.throw("Invalid message",frappe.PermissionError)
     try:question=rules.text(asked["text"],rules.QUESTION,"The message")
     except ValueError as exc:return {"message":str(exc)}
     if not question:return {"message":"Write a message first."}
+    person=known(asked["visitor"]) if data["ask"] else ""
+    if data["ask"] and not person:return {"who":True}
     if count("address:"+address(),3600)>rules.PER_ADDRESS:return {"message":rules.fallback("",data["lead"]),"stop":True}
     from abenext_engage.channel_budget import private_lock
     from abenext_engage.provider_credentials import private_dir
-    label="WEB-"+identity("visitor",asked["visitor"])
+    label=("WEB-"+identity("visitor",asked["visitor"])+" "+person).strip()
     name=identity("message",asked["visitor"],asked["id"])
     language=""
     with as_owner():
         try:
-            agent=agent_of(channel());language=agent.language
+            agent=agent_of(channel());language=chosen or agent.language;agent.language=language
             earlier=frappe.db.get_value(CONV,name,["session_label","question","answer"],as_dict=True)
             if earlier:return {"answer":earlier.answer} if (earlier.session_label,earlier.question)==(label,question) else {"message":rules.fallback(language,data["lead"])}
             turns=frappe.db.count(CONV,{"session_label":label,"source_title":CHAT})
@@ -174,7 +226,7 @@ def send():
             for number in range(2):
                 try:
                     with private_lock(private_dir(),"engage-site-chat-%d.lock"%number):
-                        return {"answer":answer(agent,data,label,name,question,turns)}
+                        return {"answer":answer(agent,data,label,name,question,turns,person)}
                 except BlockingIOError:continue
             return {"busy":True}
         except Exception as exc:
@@ -194,7 +246,7 @@ def knowledge(ids,language):
     return live_context([{k:r[k] for k in KNOWLEDGE_FIELDS} for r in rows],language)
 
 
-def answer(agent,data,label,name,question,turns):
+def answer(agent,data,label,name,question,turns,person=""):
     from abenext_engage import gemini_setup
     from abenext_engage.chat_test_policy import MODE
     from abenext_engage.e6_api import company_name
@@ -204,7 +256,7 @@ def answer(agent,data,label,name,question,turns):
     source=channel()["source"]
     pages=site_learn.index(data["sites"]) if data["learn"] else None
     system=rules.instructions(company_name(),agent.language,str(frappe.db.get_value("ABX Engage Agent",agent.name,"instructions") or "")[:4000],
-                              knowledge(data["sources"] or ([] if pages else [source]),agent.language),data["lead"],pages.overview() if pages else "")
+                              knowledge(data["sources"] or ([] if pages else [source]),"English + Urdu"),data["lead"] and not data["ask"],pages.overview() if pages else "",person)
     past=frappe.get_all(CONV,filters={"session_label":label,"source_title":CHAT},fields=["question","answer"],order_by="turn_number desc",limit_page_length=rules.MEMORY)[::-1]
     talk=[x for row in past for x in (("user",row.question),("model",row.answer))]+[("user",question)]
     result=licensed_provider_call("engage.chat_preview",["site-chat",name],agent.name,{"question":question,"turn":turns+1},
@@ -240,6 +292,8 @@ def talk():
     if (data["voice"] is not True or asked["agree"] is not True or asked["language"] not in rules.CALL_LANGUAGES or asked["attempt"] not in ("0","1","2")
             or not re.fullmatch(r"[0-9a-f]{32}",str(asked["visitor"])) or not re.fullmatch(r"[0-9a-f]{32}",str(asked["id"]))):
         frappe.throw("Not available",frappe.PermissionError)
+    person=known(asked["visitor"]) if data["ask"] else ""
+    if data["ask"] and not person:return {"who":True}
     call=identity("call",asked["visitor"],asked["id"])
     attempt=int(asked["attempt"])
     # A second or third attempt belongs to a call that is already counted, and is used once.
@@ -260,7 +314,7 @@ def talk():
             language=asked["language"]
             pages=site_learn.index(data["sites"]) if data["learn"] else None
             system=rules.call_instructions(company_name(),language,gender(profile["ai_voice"])=="male",str(doc.instructions or "")[:4000],
-                                           knowledge(data["sources"] or ([] if pages else [saved["source"]]),"English + Urdu"),data["lead"],pages.overview() if pages else "")
+                                           knowledge(data["sources"] or ([] if pages else [saved["source"]]),"English + Urdu"),data["lead"] and not data["ask"],pages.overview() if pages else "",person)
             models=choices(profile["ai_model"])
             # What did not connect for the last visitor is left out for an hour.
             step=max(attempt,int(frappe.cache.get_value("engage-site-model") or 0))
@@ -269,10 +323,10 @@ def talk():
                 if step>=len(models):return {"failed":True}
                 frappe.cache.set_value("engage-site-model",step,expires_in_sec=3600)
             step=min(step,len(models)-1);model=models[step]
-            setup=prepare(model,profile["ai_voice"],system,pages=pages is not None,lead=data["lead"])
+            setup=prepare(model,profile["ai_voice"],system,pages=pages is not None,lead=data["lead"] and not data["ask"])
             seconds=data["voice_minutes"]*60
             frappe.cache.set_value("engage-site-step:"+call,step,expires_in_sec=900)
-            frappe.cache.set_value("engage-site-call:"+call,json.dumps([language,model]),expires_in_sec=seconds+900)
+            frappe.cache.set_value("engage-site-call:"+call,json.dumps([language,model,person]),expires_in_sec=seconds+900)
             result=licensed_provider_call("engage.voice_preview",["site-call",call,step],agent.name,
                 {"language":language,"seconds":seconds,"model":model},lambda:ticket(gemini_setup.load(),setup,seconds),confirmed=lambda r:r.get("verified") is True)
             forget("call not started")
@@ -308,15 +362,15 @@ def heard():
         frappe.throw("Invalid message",frappe.PermissionError)
     call=identity("call",asked["visitor"],asked["id"])
     key=frappe.cache.make_key("engage-site-call:"+call)
-    known=frappe.cache.get_value("engage-site-call:"+call)
+    started=frappe.cache.get_value("engage-site-call:"+call)
     # Only a call that this site started, and only its first report.
-    if not known or frappe.cache.delete(key)!=1:return {"saved":False}
-    language,model=json.loads(known)
+    if not started or frappe.cache.delete(key)!=1:return {"saved":False}
+    language,model,person=[*json.loads(started),""][:3]
     from abenext_engage.chat_test_policy import MODE
     with as_owner():
         try:
             for number,(question,reply) in enumerate(lines):
-                doc=frappe.get_doc({"doctype":CONV,"session_label":"WEB-"+identity("visitor",asked["visitor"]),"language":language,"question":question or ("Call from the website" if not number else "(no words heard)"),
+                doc=frappe.get_doc({"doctype":CONV,"session_label":("WEB-"+identity("visitor",asked["visitor"])+" "+person).strip(),"language":language,"question":question or ("Call from the website" if not number else "(no words heard)"),
                     "answer":reply or "(no answer)","match_status":"AI assisted","source_title":CALL,"mode":MODE,"ai_model":model,"turn_number":number+1,"usage_json":"null"})
                 doc.flags.engage_ai_exchange=True
                 doc.insert(ignore_permissions=True,set_name=identity("call-line",call,number))
@@ -343,19 +397,13 @@ def leave():
     except ValueError as exc:return {"message":str(exc)}
     if not person:return {"message":"Write your name."}
     if count("leave:"+address(),3600)>5 or count("leave-day:"+frappe.utils.nowdate(),86400)>200:return {"message":"Please try again later."}
-    contact="ABX Engage Contact"
     with as_owner():
         try:
-            if not frappe.db.exists(contact,{"mobile_number":number}):
-                from abenext_engage.calling_hours import zone_for
-                frappe.get_doc({"doctype":contact,"contact_name":person,"company_name":"Website chat","mobile_number":number,
-                    "reference":"WEB-"+identity("visitor",asked["visitor"])[:12]+"-"+identity("number",number)[:6],"timezone":zone_for(number,zone),"status":"Active"}).insert(ignore_permissions=True)
-                frappe.db.commit()
+            save_contact(asked["visitor"],person,number)
             return {"saved":True}
         except Exception as exc:
             frappe.db.rollback();frappe.clear_messages()
-            frappe.log_error("Engage: website chat contact not saved",problem(exc))
-            frappe.db.commit()
+            note("contact not saved",exc);frappe.db.commit()
             return {"message":"This could not be saved. Please try again later."}
 
 

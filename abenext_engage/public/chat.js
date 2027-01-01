@@ -48,7 +48,10 @@ textarea{height:46px}::placeholder{color:#64748B}
 .said{font-size:15px;line-height:1.55;max-height:94px;overflow:hidden;display:flex;flex-direction:column;justify-content:flex-end}.said.you{color:#526178}
 .links{display:flex;flex-direction:column;gap:6px}.links a{display:block;padding:9px 12px;border:1px solid #E2E8F0;border-radius:10px;background:#F6F8FB;color:#000B20;font-size:14px;text-decoration:underline;overflow-wrap:anywhere}
 .mini{flex-direction:column;gap:8px;padding:12px;border:1px solid #E2E8F0;border-radius:12px;text-align:start}.mini input[type=text],.mini input[type=tel]{flex:none}
-.pane{max-height:calc(100dvh - 90px);overflow-y:auto}.wide{width:100%}.plain{min-height:40px;text-decoration:underline;color:#334155}
+.pane{max-height:calc(100dvh - 90px);overflow-y:auto}.gate{flex-direction:column;gap:12px;padding:0;border:0;text-align:start}.gate label{display:flex;flex-direction:column;gap:5px;font-size:14px;font-weight:600}.gate input{flex:none;width:100%;padding:11px 12px;border:1px solid #94A3B8;border-radius:10px;background:#fff;color:#000B20;font-size:16px;line-height:22px}.gate input[aria-invalid]{border-color:#B42318}
+.both{display:flex;justify-content:space-between;gap:12px}.both span{min-width:0}.mid{justify-content:center}.strong{font-size:16px;font-weight:700}.gate .bad{font-weight:400}
+.step{flex:1;justify-content:flex-start}.swap{min-height:34px;padding:0 12px;border:1px solid currentColor;border-radius:17px;font-size:13px;font-weight:600}
+.wide{width:100%}.plain{min-height:40px;text-decoration:underline;color:#334155}
 .pulse{width:64px;height:64px;margin:4px auto;border-radius:50%;background:var(--c);opacity:.3}.pulse.on{opacity:1}
 @media(prefers-reduced-motion:no-preference){.pulse.on{animation:beat 1.6s ease-in-out infinite}@keyframes beat{50%{transform:scale(.86);opacity:.7}}}
 @media(max-width:480px){.box{inset:0;width:100%;max-width:none;height:100dvh;max-height:none;border-radius:0}.card{inset:auto 0 0 0;height:auto;border-radius:16px 16px 0 0}}
@@ -97,10 +100,10 @@ async function startCall(language,on){
   source.connect(node);node.connect(ctx.destination);
   await connect();
   addEventListener("pagehide",leavePage);
- }catch(x){end(["mic","full"].includes(x.message)?x.message:"fail");}
+ }catch(x){end(["mic","full","who"].includes(x.message)?x.message:"fail");}
  // When the newest voice model is not open to this account, the next one is tried, without the visitor noticing.
  async function connect(){
-  let d=null;for(;attempt<3;attempt++){d=await call("talk",{id,language,agree:true,attempt:String(attempt)});if(done)return;if(d.full)throw Error("full");if(d.token||!d.again)break;}
+  let d=null;for(;attempt<3;attempt++){d=await call("talk",{id,language,agree:true,attempt:String(attempt)});if(done)return;if(d.full)throw Error("full");if(d.who)throw Error("who");if(d.token||!d.again)break;}
   if(!d?.token)throw Error("fail");left=d.seconds;
   const mine=ws=new WebSocket(LIVE+encodeURIComponent(d.token));mine.binaryType="arraybuffer";
   const next=()=>{clearTimeout(open);if(done||ready||ws!==mine)return;attempt++;if(attempt<3)connect().catch(()=>end("fail"));else end("fail");};
@@ -128,38 +131,67 @@ async function startCall(language,on){
   if(!done&&socket.readyState===1)socket.send(JSON.stringify({toolResponse:{functionResponses:[{id:f.id,name:f.name,response}]}}));
  }
 }
-function build(){
- const t=words[look.language==="Urdu"?"ur":"en"],host=el("div");host.lang=look.language==="Urdu"?"ur":"en";
+/* Before the first message or call: who is it? Both languages, because none is chosen yet. */
+function gate(done){
+ const f=el("form","gate"),fields={};f.noValidate=true;
+ const two=(tag,cls,en,ur)=>{const n=el(tag,cls),a=el("span","",en),b=el("span","",ur);a.lang="en";a.dir="ltr";b.lang="ur";b.dir="rtl";n.append(a,b);return n;};
+ f.append(two("p","both strong","Please introduce yourself","\u067e\u06c1\u0644\u06d2 \u0627\u067e\u0646\u0627 \u062a\u0639\u0627\u0631\u0641 \u06a9\u0631\u0627\u0626\u06cc\u06ba"));
+ for(const [name,type,auto,en,ur,hint,enBad,urBad] of [["name","text","name","Full name","\u067e\u0648\u0631\u0627 \u0646\u0627\u0645","","Write your full name.","\u0627\u067e\u0646\u0627 \u067e\u0648\u0631\u0627 \u0646\u0627\u0645 \u0644\u06a9\u06be\u06cc\u06ba\u06d4"],["email","email","email","Email","\u0627\u06cc \u0645\u06cc\u0644","name@example.com","Write a correct email address.","\u062f\u0631\u0633\u062a \u0627\u06cc \u0645\u06cc\u0644 \u0644\u06a9\u06be\u06cc\u06ba\u06d4"],["phone","tel","tel","Mobile number","\u0645\u0648\u0628\u0627\u0626\u0644 \u0646\u0645\u0628\u0631","+92 300 1234567","Write the number with its country code.","\u0646\u0645\u0628\u0631 \u0645\u0644\u06a9 \u06a9\u06d2 \u06a9\u0648\u0688 \u06a9\u06d2 \u0633\u0627\u062a\u06be \u0644\u06a9\u06be\u06cc\u06ba\u06d4"]]){
+  const label=el("label"),input=el("input"),bad=two("span","both bad",enBad,urBad);input.type=type;input.name=name;input.autocomplete=auto;input.maxLength=name==="name"?60:100;input.required=true;input.placeholder=hint;input.dir=name==="name"?"auto":"ltr";input.setAttribute("aria-label",en+" / "+ur);bad.hidden=true;bad.setAttribute("role","alert");label.append(two("span","both",en,ur),input,bad);f.append(label);fields[name]=[input,bad];
+  input.addEventListener("input",()=>{bad.hidden=true;input.removeAttribute("aria-invalid");});}
+ const go=el("button","go wide"),wrong=el("p","bad");go.type="submit";go.append(two("span","both mid","Continue","\u0622\u06af\u06d2 \u0628\u0691\u06be\u06cc\u06ba"));wrong.setAttribute("role","alert");
+ f.append(two("p","both small","We may use these details to contact you about your question.","\u06c1\u0645 \u0622\u067e \u06a9\u06d2 \u0633\u0648\u0627\u0644 \u06a9\u06d2 \u0628\u0627\u0631\u06d2 \u0645\u06cc\u06ba \u0627\u0646 \u062a\u0641\u0635\u06cc\u0644\u0627\u062a \u067e\u0631 \u0631\u0627\u0628\u0637\u06c1 \u06a9\u0631 \u0633\u06a9\u062a\u06d2 \u06c1\u06cc\u06ba\u06d4"),wrong,go);
+ f.addEventListener("submit",async e=>{e.preventDefault();if(go.disabled)return;go.disabled=true;wrong.textContent="";
+  try{const values={};for(const k in fields)values[k]=fields[k][0].value.trim();const d=await call("join",values);
+   if(d.saved){talk.known=true;keep();done();return;}
+   let first=null;for(const k in fields){if(!d.wrong?.[k])continue;fields[k][1].hidden=false;fields[k][0].setAttribute("aria-invalid","true");first=first||fields[k][0];}first?.focus();if(d.message)wrong.textContent=d.message;
+  }catch(_){wrong.textContent="Not sent. Please try again. / \u062f\u0648\u0628\u0627\u0631\u06c1 \u06a9\u0648\u0634\u0634 \u06a9\u0631\u06cc\u06ba\u06d4";}finally{go.disabled=false;}});
+ f.start=()=>fields.name[0].focus();return f;
+}
+function languages(pick){const row=el("div","picks"),out=[];for(const [value,text,lang] of [["Urdu","\u0627\u0631\u062f\u0648","ur"],["English","English","en"]]){const b=el("button","pick",text);b.type="button";b.lang=lang;b.addEventListener("click",()=>pick(value));row.append(b);out.push(b);}
+ const h=el("p","ask2","\u0627\u067e\u0646\u06cc \u0632\u0628\u0627\u0646 \u0686\u0646\u06cc\u06ba");h.dir="rtl";h.lang="ur";return [h,el("p","ask2","Choose your language"),row,out[0]];}
+let shown=null;
+function build(opened){
+ shown?.remove();const tongue=talk.lang||look.language,urdu=tongue==="Urdu",t=words[urdu?"ur":"en"],host=shown=el("div");host.lang=urdu?"ur":"en";
  const root=host.attachShadow({mode:"open"});
  // A style sheet object also works on websites whose security policy forbids inline styles.
  try{const sheet=new CSSStyleSheet();sheet.replaceSync(css);root.adoptedStyleSheets=[sheet];}catch(_){root.append(el("style","",css));}
  host.style.setProperty("--c",look.color);host.style.setProperty("--on",ink(look.color));
  const open=el("button","open");open.type="button";open.setAttribute("aria-label",t.open);
  open.innerHTML='<svg viewBox="0 0 28 28" aria-hidden="true"><path fill="currentColor" d="M7 3h14a5 5 0 0 1 5 5v8a5 5 0 0 1-5 5h-7.2l-5 4.3A1.1 1.1 0 0 1 7 24.5V21a5 5 0 0 1-5-5V8a5 5 0 0 1 5-5z"/><g fill="var(--c)"><circle class="dot" cx="8.8" cy="12" r="1.7"/><circle class="dot" cx="14" cy="12" r="1.7"/><circle class="dot" cx="19.2" cy="12" r="1.7"/></g></svg>';
- const tag=(button,en,ur)=>{const n=el("span","tag",look.language==="Urdu"?ur:en);n.setAttribute("aria-hidden","true");button.prepend(el("span","ring"),n);};tag(open,"Chat with us","\u0686\u06cc\u0679 \u06a9\u0631\u06cc\u06ba");
- const box=el("div","box");box.hidden=true;box.setAttribute("role","dialog");box.setAttribute("aria-label",look.title);if(look.language==="Urdu")box.dir="rtl";
- const head=el("div","head"),name=el("div"),x=el("button","x","\u00d7");x.type="button";x.setAttribute("aria-label",t.close);name.append(el("strong","",look.title),el("small","",t.ai));head.append(name,x);
+ const tag=(button,en,ur)=>{const n=el("span","tag",urdu?ur:en);n.setAttribute("aria-hidden","true");button.prepend(el("span","ring"),n);};tag(open,"Chat with us","\u0686\u06cc\u0679 \u06a9\u0631\u06cc\u06ba");
+ const box=el("div","box");box.hidden=true;box.setAttribute("role","dialog");box.setAttribute("aria-label",look.title);if(urdu)box.dir="rtl";
+ const head=el("div","head"),name=el("div"),x=el("button","x","\u00d7");x.type="button";x.setAttribute("aria-label",t.close);name.append(el("strong","",look.title),el("small","",t.ai));
+ const swap=el("button","swap",urdu?"English":"\u0627\u0631\u062f\u0648");swap.type="button";swap.lang=urdu?"en":"ur";swap.addEventListener("click",()=>{if(busy)return;talk.lang=urdu?"English":"Urdu";keep();build(true);});head.append(name,swap,x);
  const lines=el("div","lines");lines.setAttribute("role","log");lines.setAttribute("aria-live","polite");
  const form=el("form"),input=el("textarea"),go=el("button","go",t.send);input.maxLength=500;input.rows=1;input.dir="auto";input.placeholder=t.write;input.setAttribute("aria-label",t.write);go.type="submit";form.append(input,go);
  const ask=el("div","ask"),askButton=el("button","",t.lead);askButton.type="button";ask.append(askButton);ask.hidden=!look.lead;
  const leave=el("form","leave"),person=el("input"),phone=el("input"),tick=el("input"),label=el("label"),bad=el("p","bad"),save=el("button","go",t.save),back=el("button","",t.back);
  leave.hidden=true;leave.noValidate=true;person.type="text";person.maxLength=100;person.autocomplete="name";person.placeholder=t.name;person.setAttribute("aria-label",t.name);phone.type="tel";phone.maxLength=30;phone.autocomplete="tel";phone.dir="ltr";phone.placeholder=t.phone;phone.setAttribute("aria-label",t.phone);tick.type="checkbox";label.append(tick,el("span","",t.agree));bad.setAttribute("role","alert");save.type="submit";back.type="button";back.style.minHeight="40px";
  leave.append(el("strong","",t.lead),person,phone,label,bad,save,back);
- box.append(head,lines,form,ask,leave);root.append(open,box);document.body.append(host);
+ const step=el("div","pane step");step.hidden=true;box.append(head,step,lines,form,ask,leave);root.append(open,box);document.body.append(host);
  function show(who,text){const p=el("p","line "+who,text);p.dir="auto";lines.append(p);lines.scrollTop=lines.scrollHeight;return p;}
  function add(who,text){talk.lines.push([who,text]);keep();show(who,text);}
  function page(form2){lines.hidden=form.hidden=form2;bad.textContent="";ask.hidden=form2||!look.lead;leave.hidden=!form2;if(!box.hidden)(form2?person:input).focus();}
  if(look.welcome)show("",look.welcome);talk.lines.forEach(([who,text])=>show(who==="mine"||who==="note"?who:"",String(text)));
+ // Details, then language, then the chat.
+ function enter(){const who=look.ask&&!talk.known;step.hidden=!who&&Boolean(talk.lang);swap.hidden=!step.hidden;if(step.hidden){page(false);lines.scrollTop=lines.scrollHeight;return;}
+  lines.hidden=form.hidden=ask.hidden=leave.hidden=true;step.dir="ltr";
+  if(who){const f=gate(enter);step.replaceChildren(f);f.start();}
+  else{const [a,b,row,first]=languages(v=>{talk.lang=v;keep();build(true);});step.replaceChildren(a,b,row);first.focus();}}
  let hidePhone=()=>{};open.hidden=!look.chat;
- open.addEventListener("click",()=>{box.hidden=false;open.hidden=true;hidePhone(true);lines.scrollTop=lines.scrollHeight;input.focus();});
- const shut=()=>{box.hidden=true;open.hidden=!look.chat;hidePhone(false);page(false);open.focus();};
- const openLead=()=>{box.hidden=false;open.hidden=true;hidePhone(true);page(true);};x.addEventListener("click",shut);box.addEventListener("keydown",e=>{if(e.key==="Escape")shut();});
+ open.addEventListener("click",()=>{box.hidden=false;open.hidden=true;hidePhone(true);enter();});
+ const shut=()=>{box.hidden=true;open.hidden=!look.chat;hidePhone(false);step.hidden=true;page(false);open.focus();};
+ const openLead=()=>{step.hidden=true;box.hidden=false;open.hidden=true;hidePhone(true);page(true);};x.addEventListener("click",shut);box.addEventListener("keydown",e=>{if(e.key==="Escape")shut();});
  input.addEventListener("keydown",e=>{if(e.key==="Enter"&&!e.shiftKey&&!e.isComposing){e.preventDefault();form.requestSubmit();}});
  form.addEventListener("submit",async e=>{e.preventDefault();const text=input.value.trim();if(busy||!text)return;busy=go.disabled=true;input.value="";add("mine",text);const wait=show("note",t.wait),id=hex();
   let answer=null;
   // The same id is sent again when the server is busy, so a message is never answered twice.
-  try{for(let n=0;n<4;n++){answer=await call("send",{id,text});if(!answer.busy)break;await new Promise(r=>setTimeout(r,2500));}}catch(_){answer=null;}
-  wait.remove();if(answer?.answer)add("",answer.answer);else show("note",answer?.message||t.fail);busy=go.disabled=false;input.focus();});
+  try{for(let n=0;n<4;n++){answer=await call("send",{id,text,language:tongue==="Urdu"?"Urdu":"English"});if(!answer.busy)break;await new Promise(r=>setTimeout(r,2500));}}catch(_){answer=null;}
+  wait.remove();
+  // The server forgets the details after a day; the message stays in the box for after the form.
+  if(answer?.who){talk.lines.pop();talk.known=false;keep();lines.lastChild.remove();input.value=text;busy=go.disabled=false;enter();return;}
+  if(answer?.answer)add("",answer.answer);else show("note",answer?.message||t.fail);busy=go.disabled=false;input.focus();});
  askButton.addEventListener("click",()=>page(true));back.addEventListener("click",()=>look.chat?page(false):shut());
  leave.addEventListener("submit",async e=>{e.preventDefault();if(save.disabled)return;bad.textContent="";save.disabled=true;try{const d=await call("leave",{name:person.value,phone:phone.value,agree:tick.checked});if(d.saved){leave.reset();if(look.chat){page(false);add("note",t.thanks);}else{bad.textContent="";bad.append(el("span","ok",t.thanks));}}else bad.textContent=d.message||t.fail;}catch(_){bad.textContent=t.fail;}finally{save.disabled=false;}});
  if(look.voice){
@@ -169,9 +201,11 @@ function build(){
   const top=el("div","head"),who=el("div"),shutCard=el("button","x","\u00d7"),pane=el("div","pane");shutCard.type="button";shutCard.setAttribute("aria-label","Close");who.append(el("strong","",look.title),el("small","","AI voice assistant"));top.append(who,shutCard);card.append(top,pane);root.append(phone,card);
   let live=null,t2=null;
   const button=(cls,text,fn,lang)=>{const b=el("button",cls,text);b.type="button";if(lang)b.lang=lang;b.addEventListener("click",fn);return b;};
-  function choose(){pane.dir="ltr";const ur=button("pick","\u0627\u0631\u062f\u0648",()=>ring("Urdu"),"ur"),en=button("pick","English",()=>ring("English"),"en"),row=el("div","picks"),p1=el("p","small","\u0622\u067e \u0627\u06d2 \u0622\u0626\u06cc \u0633\u06d2 \u0628\u0627\u062a \u06a9\u0631\u06cc\u06ba \u06af\u06d2\u06d4 \u0622\u067e \u06a9\u06cc \u0622\u0648\u0627\u0632 \u06af\u0648\u06af\u0644 \u06a9\u06d2 \u0630\u0631\u06cc\u0639\u06d2 \u067e\u0631\u0627\u0633\u06cc\u0633 \u06c1\u0648\u06af\u06cc \u0627\u0648\u0631 \u06af\u0641\u062a\u06af\u0648 \u06a9\u06cc \u062a\u062d\u0631\u06cc\u0631 \u06c1\u0645\u0627\u0631\u06d2 \u067e\u0627\u0633 \u0631\u06c1\u06d2 \u06af\u06cc\u06d4"),h=el("p","ask2","\u0627\u067e\u0646\u06cc \u0632\u0628\u0627\u0646 \u0686\u0646\u06cc\u06ba");p1.dir=h.dir="rtl";p1.lang=h.lang="ur";row.append(ur,en);
-   pane.replaceChildren(h,el("p","ask2","Choose your language"),row,p1,el("p","small","You will talk to an AI. Google processes your voice, and we keep the text of the call."));ur.focus();}
-  function finish(language,why){live=null;if(card.hidden||why==="closed"){choose();return;}const note=el("p","state",why==="you"?t2.over:t2[why]||t2.over);note.setAttribute("role","status");const again=button("go wide",t2.again,choose);pane.replaceChildren(note,again);if(look.lead)pane.append(button("plain",t2.lead,()=>{close2();openLead();}));again.focus();}
+  function choose(){pane.dir="ltr";const [h1,h2,row,first]=languages(ring),p1=el("p","small","\u0622\u067e \u0627\u06d2 \u0622\u0626\u06cc \u0633\u06d2 \u0628\u0627\u062a \u06a9\u0631\u06cc\u06ba \u06af\u06d2\u06d4 \u0622\u067e \u06a9\u06cc \u0622\u0648\u0627\u0632 \u06af\u0648\u06af\u0644 \u06a9\u06d2 \u0630\u0631\u06cc\u0639\u06d2 \u067e\u0631\u0627\u0633\u06cc\u0633 \u06c1\u0648\u06af\u06cc \u0627\u0648\u0631 \u06af\u0641\u062a\u06af\u0648 \u06a9\u06cc \u062a\u062d\u0631\u06cc\u0631 \u06c1\u0645\u0627\u0631\u06d2 \u067e\u0627\u0633 \u0631\u06c1\u06d2 \u06af\u06cc\u06d4");p1.dir="rtl";p1.lang="ur";
+   pane.replaceChildren(h1,h2,row,p1,el("p","small","You will talk to an AI. Google processes your voice, and we keep the text of the call."));first.focus();}
+  // First the details, then the language: the call itself must start inside a click.
+  function begin(){if(look.ask&&!talk.known){pane.dir="ltr";const f=gate(choose);pane.replaceChildren(f);f.start();}else choose();}
+  function finish(language,why){live=null;if(why==="who"){talk.known=false;keep();begin();return;}if(card.hidden||why==="closed"){choose();return;}const note=el("p","state",why==="you"?t2.over:t2[why]||t2.over);note.setAttribute("role","status");const again=button("go wide",t2.again,choose);pane.replaceChildren(note,again);if(look.lead)pane.append(button("plain",t2.lead,()=>{close2();openLead();}));again.focus();}
   function ring(language){t2=spoken[language];pane.dir=language==="Urdu"?"rtl":"ltr";const said=el("p","said"),links=el("div","links"),lead=el("form","mini"),state=el("p","state",t2.ask),time=el("p","time",""),row=el("div","picks"),pulse=el("div","pulse");state.setAttribute("role","status");
    const mute=button("pick",t2.mute,()=>{if(live){const m=live.mute();mute.textContent=m?t2.unmute:t2.mute;}}),stop=button("pick stop",t2.end,()=>live?.end());mute.disabled=true;row.append(mute,stop);said.dir="auto";said.hidden=links.hidden=lead.hidden=true;pane.replaceChildren(pulse,state,said,links,lead,time,row);stop.focus();
    // Filled from what the visitor said; only the visitor sends it.
@@ -183,12 +217,13 @@ function build(){
    startCall(language,{contact,pages,said:(you,ai)=>{const text=(ai||you).trim();said.hidden=!text;said.classList.toggle("you",!ai.trim());said.textContent=text.length>220?"\u2026"+text.slice(-220):text;},control:c=>{live=c;},state:s=>{put(s==="live"?t2.listening:t2.connecting);if(s==="live"){mute.disabled=false;pulse.classList.add("on");}},
     tick:(left,speaking,muted)=>{put(speaking?t2.speaking:muted?t2.muted:t2.listening);time.textContent=Math.floor(left/60)+":"+String(left%60).padStart(2,"0");},end:why=>finish(language,why)}).catch(()=>finish(language,"mic"));}
   const close2=()=>{card.hidden=true;phone.hidden=false;live?.end();if(look.chat)open.hidden=false;};
-  phone.addEventListener("click",()=>{if(!box.hidden)shut();card.hidden=false;phone.hidden=true;open.hidden=true;choose();});
+  phone.addEventListener("click",()=>{if(!box.hidden)shut();card.hidden=false;phone.hidden=true;open.hidden=true;begin();});
   shutCard.addEventListener("click",()=>{close2();phone.focus();});card.addEventListener("keydown",e=>{if(e.key==="Escape"){close2();phone.focus();}});
   hidePhone=v=>{phone.hidden=v;};
  }
+ if(opened&&look.chat){box.hidden=false;open.hidden=true;hidePhone(true);enter();}
 }
 // Browsers keep this file for a long time. "hello" is never kept, so it names the version to use.
-const start=()=>call("hello").then(d=>{const from=new URL(me.src);if(d.version&&!from.searchParams.has("v")){from.searchParams.set("v",d.version);const next=el("script");next.src=from.href;next.dataset.key=key;window.AbenextEngageChat=false;document.head.append(next);return;}look=d;build();}).catch(()=>{});
+const start=()=>call("hello").then(d=>{const from=new URL(me.src);if(d.version&&!from.searchParams.has("v")){from.searchParams.set("v",d.version);const next=el("script");next.src=from.href;next.dataset.key=key;window.AbenextEngageChat=false;document.head.append(next);return;}look=d;build(false);}).catch(()=>{});
 document.body?start():addEventListener("DOMContentLoaded",start);
 })();
