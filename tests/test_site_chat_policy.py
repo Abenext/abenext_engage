@@ -5,14 +5,14 @@ from abenext_engage import site_chat_policy as rules
 from abenext_engage.gemini_chat import ask
 
 ROOT=Path(__file__).resolve().parents[1]/"abenext_engage"
-GOOD={"on":True,"sites":["https://www.Shop.example/contact","shop.example"],"title":" ABC  Traders ","welcome":"Hello","color":"#c20d49","daily":200,"lead":True,"sources":[]}
+GOOD={"on":True,"sites":["https://www.Shop.example/contact","shop.example"],"title":" ABC  Traders ","welcome":"Hello","color":"#c20d49","daily":200,"lead":True,"sources":[],"voice":False,"voice_daily":30,"voice_minutes":3}
 
 
 class SiteChatTest(unittest.TestCase):
     def test_settings(self):
         clean=rules.validate(GOOD,lambda x:True)
         self.assertEqual((clean["sites"],clean["title"],clean["color"]),(["shop.example"],"ABC Traders","#C20D49"))
-        for bad in ({"sites":[]},{"sites":["*"]},{"sites":["localhost"]},{"color":"red;}"},{"daily":True},{"daily":9},{"on":1},{"title":"x"*41}):
+        for bad in ({"sites":[]},{"sites":["*"]},{"sites":["localhost"]},{"color":"red;}"},{"daily":True},{"daily":9},{"on":1},{"voice":1},{"voice_daily":0},{"voice_minutes":10},{"on":False,"voice":True,"sites":[]},{"title":"x"*41}):
             with self.assertRaises(ValueError,msg=bad):rules.validate({**GOOD,**bad},lambda x:True)
         with self.assertRaises(ValueError):rules.validate({**GOOD,"sources":["x"]},lambda x:False)
 
@@ -52,14 +52,44 @@ class SiteChatTest(unittest.TestCase):
         o.reply={"candidates":[{"finishReason":"SAFETY"}]}
         with self.assertRaises(ValueError):ask("AIza"+"x"*35,"rules",[("user","Hi")],o)
 
-    def test_guests_reach_only_three_calls(self):
+    def test_call_setup_is_locked_in_the_token(self):
+        import datetime as dt
+        from abenext_engage.gemini_site_call import prepare,ticket
+        class Opener:
+            def open(s,request,timeout):
+                self.assertNotIn("key=",request.full_url);s.sent=json.loads(request.data)
+                class R:
+                    def __enter__(r):return r
+                    def __exit__(r,*a):pass
+                    def read(r,n):return json.dumps({"name":s.name}).encode()
+                return R()
+        o=Opener();o.name="auth_tokens/abcdef123456"
+        setup=prepare("gemini-3.8-live","Charon",rules.call_instructions("ABC","Urdu",True,"","[]",True))
+        r=ticket("AIza"+"x"*35,setup,180,o,dt.datetime(2027,1,1,tzinfo=dt.timezone.utc))
+        self.assertEqual(r["token"],o.name)
+        self.assertEqual((o.sent["uses"],o.sent["newSessionExpireTime"],o.sent["expireTime"]),(1,"2027-01-01T00:01:00Z","2027-01-01T00:03:30Z"))
+        self.assertEqual(o.sent["bidiGenerateContentSetup"],setup);self.assertNotIn("fieldMask",o.sent);self.assertNotIn("tools",setup)
+        for bad in ("","AIzaSecret",None):
+            o.name=bad
+            with self.assertRaises(ValueError):ticket("AIza"+"x"*35,setup,180,o)
+        for model,voice,text in (("other","Kore","x"),("gemini-3.8-live","Other","x"),("gemini-3.8-live","Kore","")):
+            with self.assertRaises(ValueError):prepare(model,voice,text)
+
+    def test_call_words(self):
+        self.assertIn("Speak only natural, everyday Pakistani Urdu",rules.call_instructions("","Urdu",True,"","[]",False))
+        self.assertIn("Speak only English",rules.call_instructions("","English",False,"","[]",False))
+        self.assertEqual(rules.call_lines([["Hi\n","<b>Hello</b>"],["",""]]),[["Hi","\u2039b\u203aHello\u2039/b\u203a"]])
+        for bad in (None,[["a"]],[["a",1]],[["a","b"]]*61):
+            with self.assertRaises(ValueError):rules.call_lines(bad)
+
+    def test_guests_reach_only_five_calls(self):
         found={p.name:p.read_text().count("allow_guest=True") for p in ROOT.rglob("*.py") if "allow_guest=True" in p.read_text()}
-        self.assertEqual(found,{"site_chat.py":3})
+        self.assertEqual(found,{"site_chat.py":5})
 
     def test_widget(self):
         text=(ROOT/"public/chat.js").read_text(encoding="utf-8")
         self.assertTrue(text.isascii());self.assertNotIn("eval(",text)
-        self.assertEqual(text.count("innerHTML"),1) # the fixed icon; every message is textContent
+        self.assertEqual(text.count("innerHTML"),2) # the two fixed icons; every message is textContent
         self.assertIn('credentials:"omit"',text)
 
 

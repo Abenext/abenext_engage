@@ -35,11 +35,70 @@ textarea{height:46px}::placeholder{color:#64748B}
 .ask{padding:0 12px 12px;background:#fff;text-align:center}.ask button{min-height:32px;text-decoration:underline;color:#334155;font-size:14px}
 .leave{flex:1;overflow-y:auto;flex-direction:column;border:0;padding:20px;gap:14px}.leave input[type=text],.leave input[type=tel]{flex:none}.leave strong{font-size:17px}
 .leave label{display:flex;gap:10px;align-items:flex-start;font-size:14px}.leave input[type=checkbox]{width:20px;height:20px;margin:0;accent-color:var(--c);flex:none}
-.bad{color:#B42318;font-size:14px;margin:0}
-@media(max-width:480px){.box{inset:0;width:100%;max-width:none;height:100dvh;max-height:none;border-radius:0}}
+.ok{color:#067647}.bad{color:#B42318;font-size:14px;margin:0}
+.dial{inset-block-end:92px}
+.card{height:auto;width:340px}.pane{padding:20px;display:flex;flex-direction:column;gap:12px;text-align:center}
+.pane p{margin:0}.ask2{font-size:17px;font-weight:600}.small{font-size:13px;color:#526178}.picks{display:flex;gap:10px;margin:4px 0}
+.pick{flex:1;min-height:56px;padding:8px 10px;border-radius:12px;border:1px solid #94A3B8;background:#fff;color:#000B20;font-size:17px;font-weight:600}.pick:hover{border-color:var(--c)}.pick:disabled{opacity:.5}
+.stop{background:#B42318;border-color:#B42318;color:#fff}.state{font-size:17px;min-height:26px}.time{font-size:22px;font-variant-numeric:tabular-nums;min-height:33px}
+.wide{width:100%}.plain{min-height:40px;text-decoration:underline;color:#334155}
+.pulse{width:64px;height:64px;margin:4px auto;border-radius:50%;background:var(--c);opacity:.3}.pulse.on{opacity:1}
+@media(prefers-reduced-motion:no-preference){.pulse.on{animation:beat 1.6s ease-in-out infinite}@keyframes beat{50%{transform:scale(.86);opacity:.7}}}
+@media(max-width:480px){.box{inset:0;width:100%;max-width:none;height:100dvh;max-height:none;border-radius:0}.card{inset:auto 0 0 0;height:auto;border-radius:16px 16px 0 0}}
 @media(prefers-reduced-motion:no-preference){.open{transition:transform .15s}.open:hover{transform:scale(1.05)}}`;
 function el(tag,cls,text){const n=document.createElement(tag);if(cls)n.className=cls;if(text)n.textContent=text;return n;}
 function ink(color){const [r,g,b]=[1,3,5].map(i=>{const v=parseInt(color.slice(i,i+2),16)/255;return v<=.03928?v/12.92:((v+.055)/1.055)**2.4;});return 1.05/(.2126*r+.7152*g+.0722*b+.05)>=4.5?"#fff":"#000B20";}
+const spoken={English:{connecting:"Connecting\u2026",listening:"Listening. Please speak.",speaking:"The AI is speaking\u2026",muted:"Your microphone is off.",end:"End call",mute:"Mute",unmute:"Unmute",again:"Call again",lead:"Leave your name and number",mic:"Your microphone could not be used. Allow the microphone for this website in your browser, then try again.",full:"All calls for now are used. Please try again later.",fail:"The call could not be connected. Please try again.",over:"Call ended. Thank you.",time:"The time for this call is over. You can call again.",quiet:"The call ended because nobody was speaking.",ask:"Please allow the microphone\u2026"},
+ Urdu:{connecting:"\u06a9\u0627\u0644 \u0645\u0644 \u0631\u06c1\u06cc \u06c1\u06d2\u2026",listening:"\u0633\u0646 \u0631\u06c1\u0627 \u06c1\u06d2\u06d4 \u0628\u0627\u062a \u06a9\u06cc\u062c\u06cc\u06d2\u06d4",speaking:"\u0627\u06d2 \u0622\u0626\u06cc \u0628\u0648\u0644 \u0631\u06c1\u0627 \u06c1\u06d2\u2026",muted:"\u0622\u067e \u06a9\u0627 \u0645\u0627\u0626\u06cc\u06a9 \u0628\u0646\u062f \u06c1\u06d2\u06d4",end:"\u06a9\u0627\u0644 \u062e\u062a\u0645 \u06a9\u0631\u06cc\u06ba",mute:"\u0645\u0627\u0626\u06cc\u06a9 \u0628\u0646\u062f \u06a9\u0631\u06cc\u06ba",unmute:"\u0645\u0627\u0626\u06cc\u06a9 \u06a9\u06be\u0648\u0644\u06cc\u06ba",again:"\u062f\u0648\u0628\u0627\u0631\u06c1 \u06a9\u0627\u0644 \u06a9\u0631\u06cc\u06ba",lead:"\u0627\u067e\u0646\u0627 \u0646\u0627\u0645 \u0627\u0648\u0631 \u0646\u0645\u0628\u0631 \u0686\u06be\u0648\u0691\u06cc\u06ba",mic:"\u0645\u0627\u0626\u06cc\u06a9 \u0627\u0633\u062a\u0639\u0645\u0627\u0644 \u0646\u06c1\u06cc\u06ba \u06c1\u0648 \u0633\u06a9\u0627\u06d4 \u0628\u0631\u0627\u0624\u0632\u0631 \u0645\u06cc\u06ba \u0627\u0633 \u0648\u06cc\u0628 \u0633\u0627\u0626\u0679 \u06a9\u0648 \u0645\u0627\u0626\u06cc\u06a9 \u06a9\u06cc \u0627\u062c\u0627\u0632\u062a \u062f\u06cc\u06ba\u060c \u067e\u06be\u0631 \u062f\u0648\u0628\u0627\u0631\u06c1 \u06a9\u0648\u0634\u0634 \u06a9\u0631\u06cc\u06ba\u06d4",full:"\u0627\u0628\u06be\u06cc \u0645\u0632\u06cc\u062f \u06a9\u0627\u0644 \u0646\u06c1\u06cc\u06ba \u06c1\u0648 \u0633\u06a9\u062a\u06cc\u06d4 \u062a\u06be\u0648\u0691\u06cc \u062f\u06cc\u0631 \u0628\u0639\u062f \u06a9\u0648\u0634\u0634 \u06a9\u0631\u06cc\u06ba\u06d4",fail:"\u06a9\u0627\u0644 \u0646\u06c1\u06cc\u06ba \u0645\u0644 \u0633\u06a9\u06cc\u06d4 \u062f\u0648\u0628\u0627\u0631\u06c1 \u06a9\u0648\u0634\u0634 \u06a9\u0631\u06cc\u06ba\u06d4",over:"\u06a9\u0627\u0644 \u062e\u062a\u0645 \u06c1\u0648 \u06af\u0626\u06cc\u06d4 \u0634\u06a9\u0631\u06cc\u06c1\u06d4",time:"\u0627\u0633 \u06a9\u0627\u0644 \u06a9\u0627 \u0648\u0642\u062a \u067e\u0648\u0631\u0627 \u06c1\u0648 \u06af\u06cc\u0627\u06d4 \u0622\u067e \u062f\u0648\u0628\u0627\u0631\u06c1 \u06a9\u0627\u0644 \u06a9\u0631 \u0633\u06a9\u062a\u06d2 \u06c1\u06cc\u06ba\u06d4",quiet:"\u062e\u0627\u0645\u0648\u0634\u06cc \u06a9\u06cc \u0648\u062c\u06c1 \u0633\u06d2 \u06a9\u0627\u0644 \u062e\u062a\u0645 \u06c1\u0648 \u06af\u0626\u06cc\u06d4",ask:"\u0645\u0627\u0626\u06cc\u06a9 \u06a9\u06cc \u0627\u062c\u0627\u0632\u062a \u062f\u06cc\u06ba\u2026"}};
+
+/* A voice call with the AI. The server gives a token for one call; the sound then goes straight to Google. */
+const LIVE="wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContentConstrained?access_token=";
+const MIC='registerProcessor("engage-mic",class extends AudioWorkletProcessor{process(i){const c=i[0][0];if(c)this.port.postMessage(c.slice());return true;}});';
+const b64=bytes=>{let s="";for(let i=0;i<bytes.length;i+=8192)s+=String.fromCharCode(...bytes.subarray(i,i+8192));return btoa(s);};
+async function startCall(language,on){
+ // The context starts inside the click, otherwise a phone keeps it silent.
+ const Ctx=window.AudioContext||window.webkitAudioContext;if(!Ctx||!navigator.mediaDevices?.getUserMedia)throw Error("mic");
+ const ctx=new Ctx();ctx.resume().catch(()=>{});
+ let stream,ws,node,source,clock,done=false,muted=false,ready=false,playAt=0,playing=[],left=0,quiet=0,you="",ai="",kept=[];const id=hex();
+ const flush=()=>{if((you.trim()||ai.trim())&&kept.length<60)kept.push([you.trim().slice(0,2000),ai.trim().slice(0,2000)]);you=ai="";};
+ function report(){flush();if(!kept.length)return;const body=JSON.stringify({key,visitor:talk.visitor,id,lines:kept});kept=[];
+  if(!navigator.sendBeacon?.(base+"heard",new Blob([body],{type:"text/plain;charset=UTF-8"})))fetch(base+"heard",{method:"POST",credentials:"omit",keepalive:true,headers:{"Content-Type":"text/plain;charset=UTF-8"},body}).catch(()=>{});}
+ function silence(){playing.forEach(n=>{try{n.stop();}catch(_){}});playing=[];playAt=0;}
+ function end(why){if(done)return;done=true;clearInterval(clock);removeEventListener("pagehide",leavePage);silence();node?.disconnect();source?.disconnect();stream?.getTracks().forEach(t=>t.stop());if(ws&&ws.readyState<2)ws.close(1000,"done");ctx.close().catch(()=>{});report();on.end(why);}
+ const leavePage=()=>end("closed");
+ function play(data){const raw=atob(data),pcm=new Float32Array(raw.length>>1);for(let i=0;i<pcm.length;i++){let v=raw.charCodeAt(2*i)|raw.charCodeAt(2*i+1)<<8;if(v>32767)v-=65536;pcm[i]=v/32768;}
+  if(!pcm.length)return;const buffer=ctx.createBuffer(1,pcm.length,24000),n=ctx.createBufferSource();buffer.copyToChannel(pcm,0);n.buffer=buffer;n.connect(ctx.destination);playAt=Math.max(playAt,ctx.currentTime+.06);n.start(playAt);playAt+=buffer.duration;playing.push(n);n.onended=()=>{playing=playing.filter(x=>x!==n);};}
+ // The microphone's own rate becomes 16 kHz, 100 ms at a time.
+ let count=0,sum=0,seen=0;const out=new Int16Array(1600);let fill=0;const step=ctx.sampleRate/16000;
+ function mic(samples){if(!ready||ws.readyState!==1)return;for(const v of samples){sum+=v;seen++;if(++count>=step){count-=step;const s=Math.max(-1,Math.min(1,muted?0:sum/seen));sum=seen=0;out[fill++]=s*32767;if(fill===1600){fill=0;ws.send(JSON.stringify({realtimeInput:{audio:{mimeType:"audio/pcm;rate=16000",data:b64(new Uint8Array(out.buffer))}}}));}}}}
+ const api={end:()=>end("you"),mute(){muted=!muted;return muted;}};
+ on.control(api);
+ try{
+  try{stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true,channelCount:1}});}catch(_){throw Error("mic");}
+  if(done){stream.getTracks().forEach(t=>t.stop());return;}
+  on.state("connecting");
+  const d=await call("talk",{id,language,agree:true});if(done)return;if(d.full)throw Error("full");if(!d.token)throw Error("fail");left=d.seconds;
+  source=ctx.createMediaStreamSource(stream);
+  try{const url=URL.createObjectURL(new Blob([MIC],{type:"text/javascript"}));await ctx.audioWorklet.addModule(url);URL.revokeObjectURL(url);node=new AudioWorkletNode(ctx,"engage-mic");node.port.onmessage=e=>mic(e.data);}
+  catch(_){node=ctx.createScriptProcessor(4096,1,1);node.onaudioprocess=e=>mic(e.inputBuffer.getChannelData(0));} // a website that forbids worklets
+  if(done){node.disconnect();return;}
+  source.connect(node);node.connect(ctx.destination);
+  ws=new WebSocket(LIVE+encodeURIComponent(d.token));ws.binaryType="arraybuffer";
+  const open=setTimeout(()=>end("fail"),15000);
+  ws.onopen=()=>ws.send(JSON.stringify({setup:{}}));
+  ws.onclose=()=>{clearTimeout(open);end(ready?"over":"fail");};
+  ws.onmessage=e=>{let m;try{m=JSON.parse(typeof e.data==="string"?e.data:new TextDecoder().decode(e.data));}catch(_){return;}
+   if(m.setupComplete&&!ready){clearTimeout(open);ready=true;ws.send(JSON.stringify({realtimeInput:{text:d.first}}));on.state("live");
+    clock=setInterval(()=>{left--;quiet=playing.length||muted?0:quiet+1;on.tick(left,playing.length>0,muted);if(left<=0)end("time");else if(quiet>=45)end("quiet");},1000);}
+   const c=m.serverContent;if(!c)return;
+   if(c.inputTranscription?.text){if(ai.trim())flush();you+=c.inputTranscription.text;quiet=0;}
+   if(c.outputTranscription?.text)ai+=c.outputTranscription.text;
+   if(c.interrupted)silence();
+   for(const p of c.modelTurn?.parts||[])if(/^audio\/pcm/.test(p.inlineData?.mimeType||""))play(p.inlineData.data);
+  };
+  addEventListener("pagehide",leavePage);
+ }catch(x){end(["mic","full"].includes(x.message)?x.message:"fail");}
+}
 function build(){
  const t=words[look.language==="Urdu"?"ur":"en"],host=el("div");host.lang=look.language==="Urdu"?"ur":"en";
  const root=host.attachShadow({mode:"open"}),style=el("style");style.textContent=css;
@@ -57,18 +116,40 @@ function build(){
  box.append(head,lines,form,ask,leave);root.append(style,open,box);document.body.append(host);
  function show(who,text){const p=el("p","line "+who,text);p.dir="auto";lines.append(p);lines.scrollTop=lines.scrollHeight;return p;}
  function add(who,text){talk.lines.push([who,text]);keep();show(who,text);}
- function page(form2){lines.hidden=form.hidden=form2;ask.hidden=form2||!look.lead;leave.hidden=!form2;(form2?person:input).focus();}
+ function page(form2){lines.hidden=form.hidden=form2;bad.textContent="";ask.hidden=form2||!look.lead;leave.hidden=!form2;if(!box.hidden)(form2?person:input).focus();}
  if(look.welcome)show("",look.welcome);talk.lines.forEach(([who,text])=>show(who==="mine"||who==="note"?who:"",String(text)));
- open.addEventListener("click",()=>{box.hidden=false;open.hidden=true;lines.scrollTop=lines.scrollHeight;input.focus();});
- const shut=()=>{box.hidden=true;open.hidden=false;open.focus();};x.addEventListener("click",shut);box.addEventListener("keydown",e=>{if(e.key==="Escape")shut();});
+ let hidePhone=()=>{};open.hidden=!look.chat;
+ open.addEventListener("click",()=>{box.hidden=false;open.hidden=true;hidePhone(true);lines.scrollTop=lines.scrollHeight;input.focus();});
+ const shut=()=>{box.hidden=true;open.hidden=!look.chat;hidePhone(false);page(false);open.focus();};
+ const openLead=()=>{box.hidden=false;open.hidden=true;hidePhone(true);page(true);};x.addEventListener("click",shut);box.addEventListener("keydown",e=>{if(e.key==="Escape")shut();});
  input.addEventListener("keydown",e=>{if(e.key==="Enter"&&!e.shiftKey&&!e.isComposing){e.preventDefault();form.requestSubmit();}});
  form.addEventListener("submit",async e=>{e.preventDefault();const text=input.value.trim();if(busy||!text)return;busy=go.disabled=true;input.value="";add("mine",text);const wait=show("note",t.wait),id=hex();
   let answer=null;
   // The same id is sent again when the server is busy, so a message is never answered twice.
   try{for(let n=0;n<4;n++){answer=await call("send",{id,text});if(!answer.busy)break;await new Promise(r=>setTimeout(r,2500));}}catch(_){answer=null;}
   wait.remove();if(answer?.answer)add("",answer.answer);else show("note",answer?.message||t.fail);busy=go.disabled=false;input.focus();});
- askButton.addEventListener("click",()=>page(true));back.addEventListener("click",()=>page(false));
- leave.addEventListener("submit",async e=>{e.preventDefault();if(save.disabled)return;bad.textContent="";save.disabled=true;try{const d=await call("leave",{name:person.value,phone:phone.value,agree:tick.checked});if(d.saved){leave.reset();page(false);add("note",t.thanks);}else bad.textContent=d.message||t.fail;}catch(_){bad.textContent=t.fail;}finally{save.disabled=false;}});
+ askButton.addEventListener("click",()=>page(true));back.addEventListener("click",()=>look.chat?page(false):shut());
+ leave.addEventListener("submit",async e=>{e.preventDefault();if(save.disabled)return;bad.textContent="";save.disabled=true;try{const d=await call("leave",{name:person.value,phone:phone.value,agree:tick.checked});if(d.saved){leave.reset();if(look.chat){page(false);add("note",t.thanks);}else{bad.textContent="";bad.append(el("span","ok",t.thanks));}}else bad.textContent=d.message||t.fail;}catch(_){bad.textContent=t.fail;}finally{save.disabled=false;}});
+ if(look.voice){
+  const phone=el("button","open dial");phone.type="button";phone.setAttribute("aria-label","Talk to our AI assistant");if(!look.chat)phone.style.bottom="20px";
+  phone.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M5 3h4l2 5-2.5 1.5a11 11 0 0 0 6 6L16 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 5a2 2 0 0 1 2-2z"/></svg>';
+  const card=el("div","box card");card.hidden=true;card.setAttribute("role","dialog");card.setAttribute("aria-label",look.title);
+  const top=el("div","head"),who=el("div"),shutCard=el("button","x","\u00d7"),pane=el("div","pane");shutCard.type="button";shutCard.setAttribute("aria-label","Close");who.append(el("strong","",look.title),el("small","","AI voice assistant"));top.append(who,shutCard);card.append(top,pane);root.append(phone,card);
+  let live=null,t2=null;
+  const button=(cls,text,fn,lang)=>{const b=el("button",cls,text);b.type="button";if(lang)b.lang=lang;b.addEventListener("click",fn);return b;};
+  function choose(){pane.dir="ltr";const ur=button("pick","\u0627\u0631\u062f\u0648",()=>ring("Urdu"),"ur"),en=button("pick","English",()=>ring("English"),"en"),row=el("div","picks"),p1=el("p","small","\u0622\u067e \u0627\u06d2 \u0622\u0626\u06cc \u0633\u06d2 \u0628\u0627\u062a \u06a9\u0631\u06cc\u06ba \u06af\u06d2\u06d4 \u0622\u067e \u06a9\u06cc \u0622\u0648\u0627\u0632 \u06af\u0648\u06af\u0644 \u06a9\u06d2 \u0630\u0631\u06cc\u0639\u06d2 \u067e\u0631\u0627\u0633\u06cc\u0633 \u06c1\u0648\u06af\u06cc \u0627\u0648\u0631 \u06af\u0641\u062a\u06af\u0648 \u06a9\u06cc \u062a\u062d\u0631\u06cc\u0631 \u06c1\u0645\u0627\u0631\u06d2 \u067e\u0627\u0633 \u0631\u06c1\u06d2 \u06af\u06cc\u06d4"),h=el("p","ask2","\u0627\u067e\u0646\u06cc \u0632\u0628\u0627\u0646 \u0686\u0646\u06cc\u06ba");p1.dir=h.dir="rtl";p1.lang=h.lang="ur";row.append(ur,en);
+   pane.replaceChildren(h,el("p","ask2","Choose your language"),row,p1,el("p","small","You will talk to an AI. Google processes your voice, and we keep the text of the call."));ur.focus();}
+  function finish(language,why){live=null;if(card.hidden||why==="closed"){choose();return;}const note=el("p","state",why==="you"?t2.over:t2[why]||t2.over);note.setAttribute("role","status");const again=button("go wide",t2.again,choose);pane.replaceChildren(note,again);if(look.lead)pane.append(button("plain",t2.lead,()=>{close2();openLead();}));again.focus();}
+  function ring(language){t2=spoken[language];pane.dir=language==="Urdu"?"rtl":"ltr";const state=el("p","state",t2.ask),time=el("p","time",""),row=el("div","picks"),pulse=el("div","pulse");state.setAttribute("role","status");
+   const mute=button("pick",t2.mute,()=>{if(live){const m=live.mute();mute.textContent=m?t2.unmute:t2.mute;}}),stop=button("pick stop",t2.end,()=>live?.end());mute.disabled=true;row.append(mute,stop);pane.replaceChildren(pulse,state,time,row);stop.focus();
+   const put=text=>{if(state.textContent!==text)state.textContent=text;};
+   startCall(language,{control:c=>{live=c;},state:s=>{put(s==="live"?t2.listening:t2.connecting);if(s==="live"){mute.disabled=false;pulse.classList.add("on");}},
+    tick:(left,speaking,muted)=>{put(speaking?t2.speaking:muted?t2.muted:t2.listening);time.textContent=Math.floor(left/60)+":"+String(left%60).padStart(2,"0");},end:why=>finish(language,why)}).catch(()=>finish(language,"mic"));}
+  const close2=()=>{card.hidden=true;phone.hidden=false;live?.end();if(look.chat)open.hidden=false;};
+  phone.addEventListener("click",()=>{if(!box.hidden)shut();card.hidden=false;phone.hidden=true;open.hidden=true;choose();});
+  shutCard.addEventListener("click",()=>{close2();phone.focus();});card.addEventListener("keydown",e=>{if(e.key==="Escape"){close2();phone.focus();}});
+  hidePhone=v=>{phone.hidden=v;};
+ }
 }
 const start=()=>call("hello").then(d=>{look=d;build();}).catch(()=>{});
 document.body?start():addEventListener("DOMContentLoaded",start);

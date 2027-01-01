@@ -1,6 +1,6 @@
-"""Website chat. Three guest calls (hello, send, leave) and the owner's settings.
+"""Website chat and website calls. Five guest calls (hello, send, talk, heard, leave) and the owner's settings.
 
-A visitor can do two things only: ask the AI, and leave a name and number. The owner's list of
+A visitor can do three things only: write to the AI, talk to it, and leave a name and number. The owner's list of
 websites, limits per visitor, address and day, and two requests at a time protect the AI budget
 and the other sites on the server. Nothing is written before those checks.
 """
@@ -16,6 +16,8 @@ from abenext_engage.agent_policy import valid_id
 
 CONV="ABX Engage Conversation"
 KNOW="ABX Engage Knowledge"
+CHAT="Website chat"
+CALL="Website call"
 
 
 def settings():
@@ -35,7 +37,7 @@ def cors(response=None,request=None):
 def enter(key):
     """The site's own widget key, on a website that the owner listed."""
     data=settings()
-    if data["on"] is not True or not isinstance(key,str) or not data["key"] or not hmac.compare_digest(key.encode(),data["key"].encode()):
+    if not (data["on"] is True or data["voice"] is True) or not isinstance(key,str) or not data["key"] or not hmac.compare_digest(key.encode(),data["key"].encode()):
         frappe.throw("Chat is not available",frappe.PermissionError)
     if frappe.session.user!="Guest" and frappe.request.method=="POST":
         frappe.throw("Chat is for visitors",frappe.PermissionError)
@@ -48,13 +50,13 @@ def enter(key):
     return data
 
 
-def body(*names):
+def body(*names,most=4096):
     """A small JSON text; text/plain needs no preflight, which Frappe does not answer."""
     request=frappe.request
-    if (request.content_length or 0)>4096:frappe.throw("Too long",frappe.PermissionError)
+    if (request.content_length or 0)>most:frappe.throw("Too long",frappe.PermissionError)
     try:data=json.loads(request.get_data(as_text=True))
     except ValueError:data=None
-    if not isinstance(data,dict) or set(data)!=set(names) or any(not isinstance(v,(str,bool)) for v in data.values()):
+    if not isinstance(data,dict) or set(data)!=set(names) or any(not isinstance(v,(str,bool)) for k,v in data.items() if k!="lines"):
         frappe.throw("Invalid message",frappe.PermissionError)
     return data
 
@@ -108,7 +110,7 @@ def hello(key=None):
     data=enter(key)
     agent=agent_of(channel())
     from abenext_engage.e6_api import company_name
-    return {"title":data["title"] or company_name() or agent.agent_name,"welcome":data["welcome"],"color":data["color"],"lead":data["lead"],"language":agent.language}
+    return {"title":data["title"] or company_name() or agent.agent_name,"welcome":data["welcome"],"color":data["color"],"lead":data["lead"],"language":agent.language,"chat":data["on"],"voice":data["voice"]}
 
 
 @frappe.whitelist(allow_guest=True,methods=["POST"])
@@ -116,7 +118,7 @@ def send():
     # The key is read first, so that a stranger's body is never parsed for a site without a chat.
     asked=body("key","visitor","id","text")
     data=enter(asked["key"])
-    if not re.fullmatch(r"[0-9a-f]{32}",str(asked["visitor"])) or not re.fullmatch(r"[0-9a-f]{32}",str(asked["id"])):
+    if data["on"] is not True or not re.fullmatch(r"[0-9a-f]{32}",str(asked["visitor"])) or not re.fullmatch(r"[0-9a-f]{32}",str(asked["id"])):
         frappe.throw("Invalid message",frappe.PermissionError)
     try:question=rules.text(asked["text"],rules.QUESTION,"The message")
     except ValueError as exc:return {"message":str(exc)}
@@ -132,8 +134,8 @@ def send():
             agent=agent_of(channel());language=agent.language
             earlier=frappe.db.get_value(CONV,name,["session_label","question","answer"],as_dict=True)
             if earlier:return {"answer":earlier.answer} if (earlier.session_label,earlier.question)==(label,question) else {"message":rules.fallback(language,data["lead"])}
-            turns=frappe.db.count(CONV,{"session_label":label})
-            today=frappe.db.count(CONV,{"session_label":["like","WEB-%"],"creation":[">=",frappe.utils.nowdate()]})
+            turns=frappe.db.count(CONV,{"session_label":label,"source_title":CHAT})
+            today=messages_today()
             if turns>=rules.TURNS or max(today,count("day:"+frappe.utils.nowdate(),86400)-1)>=data["daily"]:
                 return {"message":rules.fallback(language,data["lead"]),"stop":True}
             for number in range(2):
@@ -147,6 +149,10 @@ def send():
             frappe.log_error("Engage: website chat answer failed",problem(exc))
             frappe.db.commit()
             return {"message":rules.fallback(language,data["lead"])}
+
+
+def messages_today():
+    return frappe.db.count(CONV,{"session_label":["like","WEB-%"],"source_title":CHAT,"creation":[">=",frappe.utils.nowdate()]})
 
 
 def knowledge(ids,language):
@@ -165,19 +171,92 @@ def answer(agent,data,label,name,question,turns):
     source=channel()["source"]
     system=rules.instructions(company_name(),agent.language,str(frappe.db.get_value("ABX Engage Agent",agent.name,"instructions") or "")[:4000],
                               knowledge(data["sources"] or [source],agent.language),data["lead"])
-    past=frappe.get_all(CONV,filters={"session_label":label},fields=["question","answer"],order_by="turn_number desc",limit_page_length=rules.MEMORY)[::-1]
+    past=frappe.get_all(CONV,filters={"session_label":label,"source_title":CHAT},fields=["question","answer"],order_by="turn_number desc",limit_page_length=rules.MEMORY)[::-1]
     talk=[x for row in past for x in (("user",row.question),("model",row.answer))]+[("user",question)]
     result=licensed_provider_call("engage.chat_preview",["site-chat",name],agent.name,{"question":question,"turn":turns+1},
         lambda:ask(gemini_setup.load(),system,talk),confirmed=lambda r:r.get("verified") is True)
     reply=rules.plain(result["answer"])[:2000]
     title=frappe.db.get_value(KNOW,source,["title","modified"],as_dict=True)
     doc=frappe.get_doc({"doctype":CONV,"session_label":label,"language":agent.language,"question":question,"answer":reply,"match_status":"AI assisted",
-        "knowledge_source":source if title else "","source_title":"Website chat","source_modified":str(title.modified) if title else "","mode":MODE,"ai_model":result["model"],
+        "knowledge_source":source if title else "","source_title":CHAT,"source_modified":str(title.modified) if title else "","mode":MODE,"ai_model":result["model"],
         "turn_number":turns+1,"usage_json":json.dumps(token_pair(result["usage"]))})
     doc.flags.engage_ai_exchange=True
     doc.insert(ignore_permissions=True,set_name=name)
     frappe.db.commit()
     return reply
+
+
+def calls_today():
+    return int(frappe.cache.get(frappe.cache.make_key("engage-site-chat:calls:"+frappe.utils.nowdate())) or 0)
+
+
+@frappe.whitelist(allow_guest=True,methods=["POST"])
+def talk():
+    """One voice call: a token that opens one Gemini session with our own setup, for a few minutes.
+    The sound goes between the visitor's browser and Google; the Gemini key never leaves this server."""
+    asked=body("key","visitor","id","language","agree")
+    data=enter(asked["key"])
+    if (data["voice"] is not True or asked["agree"] is not True or asked["language"] not in rules.CALL_LANGUAGES
+            or not re.fullmatch(r"[0-9a-f]{32}",str(asked["visitor"])) or not re.fullmatch(r"[0-9a-f]{32}",str(asked["id"]))):
+        frappe.throw("Not available",frappe.PermissionError)
+    if count("call:"+address(),3600)>rules.CALLS_PER_ADDRESS or count("calls:"+frappe.utils.nowdate(),86400)>data["voice_daily"]:return {"full":True}
+    with as_owner():
+        try:
+            from abenext_engage import gemini_setup
+            from abenext_engage.e6_api import company_name
+            from abenext_engage.engage_license_api import licensed_provider_call
+            from abenext_engage.gemini_site_call import prepare,ticket
+            from abenext_engage.live_phone_api import selected
+            from abenext_engage.spoken_urdu import gender
+            saved=channel()
+            agent=agent_of(saved)
+            doc,profile=selected(agent.name)
+            language=asked["language"]
+            system=rules.call_instructions(company_name(),language,gender(profile["ai_voice"])=="male",str(doc.instructions or "")[:4000],
+                                           knowledge(data["sources"] or [saved["source"]],"English + Urdu"),data["lead"])
+            setup=prepare(profile["ai_model"],profile["ai_voice"],system)
+            seconds=data["voice_minutes"]*60
+            result=licensed_provider_call("engage.voice_preview",["site-call",identity("call",asked["visitor"],asked["id"])],agent.name,
+                {"language":language,"seconds":seconds,"model":profile["ai_model"]},lambda:ticket(gemini_setup.load(),setup,seconds),confirmed=lambda r:r.get("verified") is True)
+            frappe.cache.set_value("engage-site-call:"+identity("call",asked["visitor"],asked["id"]),json.dumps([language,profile["ai_model"]]),expires_in_sec=seconds+900)
+            return {"token":result["token"],"seconds":seconds,"first":rules.first_words(language)}
+        except Exception as exc:
+            frappe.db.rollback();frappe.clear_messages()
+            frappe.log_error("Engage: website call not started",problem(exc))
+            frappe.db.commit()
+            return {"failed":True}
+
+
+@frappe.whitelist(allow_guest=True,methods=["POST"])
+def heard():
+    """The text of a finished call, once, for the Chat page. It comes from the visitor's browser."""
+    asked=body("key","visitor","id","lines",most=65536)
+    enter(asked["key"])
+    try:lines=rules.call_lines(asked["lines"])
+    except ValueError:lines=None
+    if lines is None or not re.fullmatch(r"[0-9a-f]{32}",str(asked["visitor"])) or not re.fullmatch(r"[0-9a-f]{32}",str(asked["id"])):
+        frappe.throw("Invalid message",frappe.PermissionError)
+    call=identity("call",asked["visitor"],asked["id"])
+    key=frappe.cache.make_key("engage-site-call:"+call)
+    known=frappe.cache.get_value("engage-site-call:"+call)
+    # Only a call that this site started, and only its first report.
+    if not known or frappe.cache.delete(key)!=1:return {"saved":False}
+    language,model=json.loads(known)
+    from abenext_engage.chat_test_policy import MODE
+    with as_owner():
+        try:
+            for number,(question,reply) in enumerate(lines):
+                doc=frappe.get_doc({"doctype":CONV,"session_label":"WEB-"+identity("visitor",asked["visitor"]),"language":language,"question":question or ("Call from the website" if not number else "(no words heard)"),
+                    "answer":reply or "(no answer)","match_status":"AI assisted","source_title":CALL,"mode":MODE,"ai_model":model,"turn_number":number+1,"usage_json":"null"})
+                doc.flags.engage_ai_exchange=True
+                doc.insert(ignore_permissions=True,set_name=identity("call-line",call,number))
+            frappe.db.commit()
+            return {"saved":True}
+        except Exception as exc:
+            frappe.db.rollback();frappe.clear_messages()
+            frappe.log_error("Engage: website call text not saved",problem(exc))
+            frappe.db.commit()
+            return {"saved":False}
 
 
 @frappe.whitelist(allow_guest=True,methods=["POST"])
@@ -215,7 +294,7 @@ def public(data):
     from abenext_engage.agent_api import require_admin
     require_admin()
     own=str(frappe.local.site)
-    return {k:v for k,v in data.items() if k!="key"}|{"today":frappe.db.count(CONV,{"session_label":["like","WEB-%"],"creation":[">=",frappe.utils.nowdate()]}),
+    return {k:v for k,v in data.items() if k!="key"}|{"today":messages_today(),"calls_today":min(data["voice_daily"],calls_today()),
         "code":'<script async src="https://'+own+'/assets/abenext_engage/chat.js" data-key="'+data["key"]+'"></script>' if data["key"] else ""}
 
 
@@ -240,8 +319,14 @@ def save_settings(values):
         saved=channel()
         try:agent=agent_of(saved)
         except ValueError:raise ValueError("Website chat works with Google Gemini. Choose an agent that uses it, and save the channel.") from None
-        try:knowledge(new["sources"] or [saved["source"]],agent.language)
+        try:knowledge(new["sources"] or [saved["source"]],"English + Urdu" if new["voice"] else agent.language)
         except ValueError:raise ValueError("The chosen knowledge is too long for the chat. Choose fewer entries.") from None
+        if new["voice"]:
+            from abenext_engage.gemini_site_call import prepare
+            from abenext_engage.live_phone_api import selected
+            try:
+                profile=selected(agent.name)[1];prepare(profile["ai_model"],profile["ai_voice"],"x")
+            except Exception:raise ValueError("This agent has no Gemini voice yet. Choose the voice and model in AI Configuration.") from None
     except FileNotFoundError:return {"saved":False,"reason":"Save the channel first."}
     except ValueError as exc:return {"saved":False,"reason":str(exc)}
     with attempt_lock(private_dir()):
