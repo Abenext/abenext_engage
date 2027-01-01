@@ -18,8 +18,12 @@ const words={en:{ai:"AI assistant",write:"Write a message",send:"Send",close:"Cl
 const css=`:host{all:initial!important}*{box-sizing:border-box;font-family:Inter,system-ui,-apple-system,"Segoe UI",Roboto,"Noto Sans Arabic",sans-serif}[hidden]{display:none!important}
 button{font:inherit;cursor:pointer;border:0;background:none;color:inherit}
 :focus-visible{outline:3px solid var(--c);outline-offset:2px}
-.open{position:fixed;inset-block-end:20px;right:20px;z-index:2147483000;width:60px;height:60px;border-radius:50%;background:var(--c);color:var(--on);box-shadow:0 8px 24px rgba(0,11,32,.28);display:grid;place-items:center}
-.open svg{width:28px;height:28px}
+.open{position:fixed;inset-block-end:20px;right:20px;z-index:2147483000;height:60px;min-width:60px;padding:0;border-radius:30px;border:2px solid #fff;background:var(--c);background:linear-gradient(140deg,color-mix(in srgb,var(--c) 78%,#fff),var(--c) 48%,color-mix(in srgb,var(--c) 80%,#000B20));color:var(--on);box-shadow:0 6px 20px rgba(0,11,32,.26),0 1px 4px rgba(0,11,32,.18);display:flex;align-items:center;justify-content:center}
+.open>svg{width:28px;height:28px;flex:none;margin:0 14px;overflow:visible}
+.tag{max-width:0;opacity:0;overflow:hidden;white-space:nowrap;font-size:15px;font-weight:600;line-height:1.6}
+.open:focus-visible .tag{max-width:170px;opacity:1;padding-inline-start:20px}
+.ring{position:absolute;inset:-2px;border-radius:inherit;border:2px solid var(--c);opacity:0;pointer-events:none}
+@media(hover:hover){.open:hover .tag{max-width:170px;opacity:1;padding-inline-start:20px}.open:hover{box-shadow:0 12px 32px rgba(0,11,32,.34),0 2px 6px rgba(0,11,32,.2)}}
 .box{position:fixed;bottom:20px;right:20px;z-index:2147483000;width:376px;max-width:calc(100vw - 32px);height:560px;max-height:calc(100dvh - 40px);display:flex;flex-direction:column;overflow:hidden;border-radius:16px;background:#fff;color:#000B20;box-shadow:0 16px 48px rgba(0,11,32,.3);font-size:15px;line-height:1.5}
 .head{display:flex;align-items:center;gap:12px;padding:14px 16px;background:var(--c);color:var(--on)}
 .head div{flex:1;min-width:0}.head strong{display:block;font-size:16px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.head small{font-size:13px}
@@ -48,7 +52,13 @@ textarea{height:46px}::placeholder{color:#64748B}
 .pulse{width:64px;height:64px;margin:4px auto;border-radius:50%;background:var(--c);opacity:.3}.pulse.on{opacity:1}
 @media(prefers-reduced-motion:no-preference){.pulse.on{animation:beat 1.6s ease-in-out infinite}@keyframes beat{50%{transform:scale(.86);opacity:.7}}}
 @media(max-width:480px){.box{inset:0;width:100%;max-width:none;height:100dvh;max-height:none;border-radius:0}.card{inset:auto 0 0 0;height:auto;border-radius:16px 16px 0 0}}
-@media(prefers-reduced-motion:no-preference){.open{transition:transform .15s}.open:hover{transform:scale(1.05)}}`;
+@media(prefers-reduced-motion:no-preference){.open{transition:transform .2s ease,box-shadow .2s ease;animation:arrive .45s cubic-bezier(.2,1.3,.4,1) backwards}.open:not(.dial){animation-delay:.1s}.tag{transition:max-width .3s ease,opacity .2s ease,padding .3s ease}
+@keyframes arrive{from{transform:translateY(24px) scale(.6);opacity:0}}
+.dial .ring{animation:ring 6s ease-out 2s infinite}@keyframes ring{0%{transform:scale(1);opacity:.55}22%,100%{transform:scale(1.35,1.5);opacity:0}}
+.open:hover .ring{animation:none}.open:active{transform:scale(.96)}
+@media(hover:hover){.open:hover{transform:translateY(-3px)}.dial:hover>svg .set{animation:shake .7s ease-in-out}.dial:hover>svg .wave{animation:wave 1s ease-in-out infinite}.dial:hover>svg .wave+.wave{animation-delay:.18s}.open:hover>svg .dot{animation:dot 1s ease-in-out infinite}.open:hover>svg .dot:nth-of-type(2){animation-delay:.15s}.open:hover>svg .dot:nth-of-type(3){animation-delay:.3s}}
+.set{transform-box:fill-box;transform-origin:center}@keyframes shake{20%{transform:rotate(-14deg)}40%{transform:rotate(12deg)}60%{transform:rotate(-8deg)}80%{transform:rotate(5deg)}}
+@keyframes wave{50%{opacity:.25}}@keyframes dot{30%{transform:translateY(-2.5px)}60%{transform:none}}}`;
 function el(tag,cls,text){const n=document.createElement(tag);if(cls)n.className=cls;if(text)n.textContent=text;return n;}
 function ink(color){const [r,g,b]=[1,3,5].map(i=>{const v=parseInt(color.slice(i,i+2),16)/255;return v<=.03928?v/12.92:((v+.055)/1.055)**2.4;});return 1.05/(.2126*r+.7152*g+.0722*b+.05)>=4.5?"#fff":"#000B20";}
 const spoken={English:{connecting:"Connecting\u2026",listening:"Listening. Please speak.",speaking:"The AI is speaking\u2026",muted:"Your microphone is off.",end:"End call",mute:"Mute",unmute:"Unmute",again:"Call again",lead:"Leave your name and number",mic:"Your microphone could not be used. Allow the microphone for this website in your browser, then try again.",full:"All calls for now are used. Please try again later.",fail:"The call could not be connected. Please try again.",over:"Call ended. Thank you.",time:"The time for this call is over. You can call again.",quiet:"The call ended because nobody was speaking.",ask:"Please allow the microphone\u2026"},
@@ -125,7 +135,8 @@ function build(){
  try{const sheet=new CSSStyleSheet();sheet.replaceSync(css);root.adoptedStyleSheets=[sheet];}catch(_){root.append(el("style","",css));}
  host.style.setProperty("--c",look.color);host.style.setProperty("--on",ink(look.color));
  const open=el("button","open");open.type="button";open.setAttribute("aria-label",t.open);
- open.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"/></svg>';
+ open.innerHTML='<svg viewBox="0 0 28 28" aria-hidden="true"><path fill="currentColor" d="M7 3h14a5 5 0 0 1 5 5v8a5 5 0 0 1-5 5h-7.2l-5 4.3A1.1 1.1 0 0 1 7 24.5V21a5 5 0 0 1-5-5V8a5 5 0 0 1 5-5z"/><g fill="var(--c)"><circle class="dot" cx="8.8" cy="12" r="1.7"/><circle class="dot" cx="14" cy="12" r="1.7"/><circle class="dot" cx="19.2" cy="12" r="1.7"/></g></svg>';
+ const tag=(button,en,ur)=>{const n=el("span","tag",look.language==="Urdu"?ur:en);n.setAttribute("aria-hidden","true");button.prepend(el("span","ring"),n);};tag(open,"Chat with us","\u0686\u06cc\u0679 \u06a9\u0631\u06cc\u06ba");
  const box=el("div","box");box.hidden=true;box.setAttribute("role","dialog");box.setAttribute("aria-label",look.title);if(look.language==="Urdu")box.dir="rtl";
  const head=el("div","head"),name=el("div"),x=el("button","x","\u00d7");x.type="button";x.setAttribute("aria-label",t.close);name.append(el("strong","",look.title),el("small","",t.ai));head.append(name,x);
  const lines=el("div","lines");lines.setAttribute("role","log");lines.setAttribute("aria-live","polite");
@@ -153,7 +164,7 @@ function build(){
  leave.addEventListener("submit",async e=>{e.preventDefault();if(save.disabled)return;bad.textContent="";save.disabled=true;try{const d=await call("leave",{name:person.value,phone:phone.value,agree:tick.checked});if(d.saved){leave.reset();if(look.chat){page(false);add("note",t.thanks);}else{bad.textContent="";bad.append(el("span","ok",t.thanks));}}else bad.textContent=d.message||t.fail;}catch(_){bad.textContent=t.fail;}finally{save.disabled=false;}});
  if(look.voice){
   const phone=el("button","open dial");phone.type="button";phone.setAttribute("aria-label","Talk to our AI assistant");if(!look.chat)phone.style.bottom="20px";
-  phone.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M5 3h4l2 5-2.5 1.5a11 11 0 0 0 6 6L16 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 5a2 2 0 0 1 2-2z"/></svg>';
+  phone.innerHTML='<svg viewBox="0 0 28 28" aria-hidden="true"><path class="set" fill="currentColor" d="M8.4 3.2c.9 0 1.6.5 1.9 1.3l1.5 3.9c.3.8.1 1.7-.6 2.2L9.3 12a14.500 14.500 0 0 0 6.700 6.700l1.400-1.900c.5-.7 1.400-.9 2.200-.6l3.900 1.500c.8.3 1.300 1 1.300 1.900v2.900c0 1.500-1.300 2.700-2.800 2.500C12.300 23.900 4.100 15.700 3 6a2.500 2.500 0 0 1 2.500-2.800z"/><g fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path class="wave" d="M16.500 7.400a5.600 5.600 0 0 1 4.100 4.100"/><path class="wave" d="M17 2.800a10.200 10.200 0 0 1 8.200 8.200"/></g></svg>';tag(phone,"Talk to us","\u0628\u0627\u062a \u06a9\u0631\u06cc\u06ba");
   const card=el("div","box card");card.hidden=true;card.setAttribute("role","dialog");card.setAttribute("aria-label",look.title);
   const top=el("div","head"),who=el("div"),shutCard=el("button","x","\u00d7"),pane=el("div","pane");shutCard.type="button";shutCard.setAttribute("aria-label","Close");who.append(el("strong","",look.title),el("small","","AI voice assistant"));top.append(who,shutCard);card.append(top,pane);root.append(phone,card);
   let live=null,t2=null;
