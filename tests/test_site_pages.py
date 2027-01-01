@@ -85,6 +85,7 @@ class SitePagesTest(unittest.TestCase):
         o=Opener();o.free=False;find=pages.Index(self.found).find
         self.assertEqual(ask("AIza"+"x"*35,"rules",[("user","dollar?")],o,search=find,web=True)["looked"],["usd rate"])
         self.assertEqual(seen[0]["toolConfig"],{"includeServerSideToolInvocations":True,"functionCallingConfig":{"mode":"VALIDATED"}})
+        self.assertEqual(ask("AIza"+"x"*35,"rules",[("user","hi")],o,quality="saver")["model"],"gemini-3.5-flash-lite")
         o.free=True;seen.clear();self.assertEqual(ask("AIza"+"x"*35,"rules",[("user","dollar?")],o,search=find,web=True)["model"],"gemini-3.8-flash")
         self.assertEqual(len(seen),2);self.assertEqual(seen[1]["toolConfig"]["functionCallingConfig"]["mode"],"AUTO")
 

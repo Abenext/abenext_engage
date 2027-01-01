@@ -5,7 +5,7 @@ from abenext_engage import site_chat_policy as rules
 from abenext_engage.gemini_chat import ask
 
 ROOT=Path(__file__).resolve().parents[1]/"abenext_engage"
-GOOD={"on":True,"sites":["https://www.Shop.example/contact","shop.example"],"title":" ABC  Traders ","welcome":"Hello","color":"#c20d49","daily":200,"lead":True,"sources":[],"voice":False,"voice_daily":30,"voice_minutes":3,"ask":True,"urdu":False,"ball_style":"petals","ball_colors":["#ff1870","#8B3CFF","#00D2FF"]}
+GOOD={"on":True,"sites":["https://www.Shop.example/contact","shop.example"],"title":" ABC  Traders ","welcome":"Hello","color":"#c20d49","daily":200,"lead":True,"sources":[],"voice":False,"voice_daily":30,"voice_minutes":3,"ask":True,"urdu":False,"quality":"saver","ball_style":"petals","ball_colors":["#ff1870","#8B3CFF","#00D2FF"]}
 
 
 class SiteChatTest(unittest.TestCase):
@@ -13,7 +13,7 @@ class SiteChatTest(unittest.TestCase):
         clean=rules.validate(GOOD,lambda x:True)
         self.assertEqual((clean["sites"],clean["title"],clean["color"]),(["shop.example"],"ABC Traders","#C20D49"))
         self.assertEqual((clean["ball_style"],clean["ball_colors"][0]),("petals","#FF1870"))
-        for bad in ({"ball_style":"x"},{"ball_style":None},{"ball_colors":["#FF1870"]},{"ball_colors":["#FF1870","#8B3CFF","red"]},{"ball_colors":"#FF1870"},{"sites":[]},{"sites":["*"]},{"sites":["localhost"]},{"color":"red;}"},{"daily":True},{"daily":9},{"on":1},{"voice":1},{"voice_daily":0},{"voice_minutes":10},{"on":False,"voice":True,"sites":[]},{"title":"x"*41}):
+        for bad in ({"quality":"x"},{"ball_style":"x"},{"ball_style":None},{"ball_colors":["#FF1870"]},{"ball_colors":["#FF1870","#8B3CFF","red"]},{"ball_colors":"#FF1870"},{"sites":[]},{"sites":["*"]},{"sites":["localhost"]},{"color":"red;}"},{"daily":True},{"daily":9},{"on":1},{"voice":1},{"voice_daily":0},{"voice_minutes":10},{"on":False,"voice":True,"sites":[]},{"title":"x"*41}):
             with self.assertRaises(ValueError,msg=bad):rules.validate({**GOOD,**bad},lambda x:True)
         with self.assertRaises(ValueError):rules.validate({**GOOD,"sources":["x"]},lambda x:False)
 
@@ -35,6 +35,13 @@ class SiteChatTest(unittest.TestCase):
         self.assertEqual(rules.email(" Ali.Khan@Example.com "),"ali.khan@example.com")
         for bad in ("","ali","a@b","a b@example.com","a@example.com,b@example.com","<a@example.com>","a@-x.com",None):
             with self.assertRaises(ValueError,msg=bad):rules.email(bad)
+
+    def test_what_differs_comes_last(self):
+        import datetime as dt
+        for make in (lambda n,t:rules.instructions("ABC","English","own","[]",True,"site",n,True,now=t),lambda n,t:rules.call_instructions("ABC","English",False,"own","[]",True,"site",n,True,earlier=[(n,"x")],now=t)):
+            one,two=make("Ali Khan",dt.datetime(2027,1,1,9)),make("Sara Noor",dt.datetime(2027,1,2,10))
+            same=next(i for i,(a,b) in enumerate(zip(one,two)) if a!=b)
+            self.assertGreater(same,one.index("site"));self.assertIn("Ali Khan",one[same:])
 
     def test_follows_the_visitors_language(self):
         chat=rules.instructions("ABC","English","","[]",True,only=True)

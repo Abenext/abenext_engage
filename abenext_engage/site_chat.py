@@ -263,11 +263,11 @@ def answer(agent,data,label,name,question,turns,person=""):
     source=channel()["source"];profile=business.load()
     pages=site_learn.index(business.websites(profile)) if profile["learn"] else None
     system=rules.instructions(company_name(),agent.language,str(frappe.db.get_value("ABX Engage Agent",agent.name,"instructions") or "")[:4000],
-                              knowledge(data["sources"] or ([] if pages or not source else [source]),"English + Urdu"),data["lead"] and not data["ask"],pages.overview() if pages else "",person,not data["urdu"],business_rules.card(profile),profile["web"],frappe.utils.now_datetime())
+                              knowledge(data["sources"] or ([] if pages or not source else [source]),"English + Urdu"),data["lead"] and not data["ask"],pages.overview(8000) if pages else "",person,not data["urdu"],business_rules.card(profile),profile["web"],frappe.utils.now_datetime())
     past=frappe.get_all(CONV,filters={"session_label":label,"source_title":CHAT},fields=["question","answer"],order_by="turn_number desc",limit_page_length=rules.MEMORY)[::-1]
     talk=[x for row in past for x in (("user",row.question),("model",row.answer))]+[("user",question)]
     result=licensed_provider_call("engage.chat_preview",["site-chat",name],agent.name,{"question":question,"turn":turns+1},
-        lambda:ask(gemini_setup.load(),system,talk,search=pages.find if pages else None,web=profile["web"]),confirmed=lambda r:r.get("verified") is True)
+        lambda:ask(gemini_setup.load(),system,talk,search=pages.find if pages else None,web=profile["web"],quality=data["quality"]),confirmed=lambda r:r.get("verified") is True)
     reply=rules.plain(result["answer"])[:2000]
     title=source and frappe.db.get_value(KNOW,source,["title","modified"],as_dict=True)
     doc=frappe.get_doc({"doctype":CONV,"session_label":label,"language":agent.language,"question":question,"answer":reply,"match_status":"AI assisted",
@@ -323,7 +323,7 @@ def talk():
             earlier=[(r.question,r.answer) for r in frappe.get_all(CONV,filters={"session_label":("WEB-"+identity("visitor",asked["visitor"])+" "+person).strip(),"source_title":CHAT},
                      fields=["question","answer"],order_by="turn_number desc",limit_page_length=6)[::-1]]
             system=rules.call_instructions(company_name(),language,gender(profile["ai_voice"])=="male",str(doc.instructions or "")[:4000],
-                                           knowledge(data["sources"] or ([] if pages or not saved["source"] else [saved["source"]]),"English + Urdu"),data["lead"] and not data["ask"],pages.overview() if pages else "",person,not data["urdu"],earlier,business_rules.card(own),own["web"],frappe.utils.now_datetime())
+                                           knowledge(data["sources"] or ([] if pages or not saved["source"] else [saved["source"]]),"English + Urdu"),data["lead"] and not data["ask"],pages.overview(8000) if pages else "",person,not data["urdu"],earlier,business_rules.card(own),own["web"],frappe.utils.now_datetime())
             models=choices(profile["ai_model"],own["web"]);skip="engage-site-model"+("-web" if own["web"] else "")
             # What did not connect for the last visitor is left out for an hour.
             step=max(attempt,int(frappe.cache.get_value(skip) or 0))

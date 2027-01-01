@@ -28,14 +28,16 @@ def direct():
     return urllib.request.build_opener(urllib.request.ProxyHandler({}),NoRedirect(),urllib.request.HTTPSHandler(context=ssl.create_default_context()))
 
 
-def ask(key,system,talk,opener=None,search=None,web=False):
+def ask(key,system,talk,opener=None,search=None,web=False,quality="smart"):
     """talk: [("user"|"model", text)], the visitor's question last. search(query) gives website passages.
     web: Google Search as well. A free Gemini account does not have it, so the same model is then asked without."""
     opener=opener or direct()
     from abenext_engage.gemini_site_call import functions
     from abenext_engage.site_chat_policy import LOOKUP
     contents=[{"role":role,"parts":[{"text":text}]} for role,text in talk];usage=None;turn=0;looked=[]
-    ways=([(MODELS[0],True)] if web else [])+[(m,False) for m in MODELS]
+    # "saver": the small model answers and the big one only steps in when it cannot.
+    order=MODELS[::-1] if quality=="saver" else MODELS
+    ways=([(order[0],True)] if web else [])+[(m,False) for m in order]
     while ways:
         model,online=ways[0]
         body={"systemInstruction":{"parts":[{"text":system}]},"contents":contents,"generationConfig":{"maxOutputTokens":4096,**({"thinkingConfig":THINKING[model]} if model in THINKING else {})}}
