@@ -8,9 +8,15 @@ async function api(method,data){const r=await fetch("/api/method/abenext_engage.
 function sync(){for(const el of form.elements)el.disabled=busy||!saved;}
 const sites=()=>id("websites").value.split(/[\s,]+/).filter(Boolean);
 function grow(){for(const k of parts){const el=id(k);el.style.height="auto";el.style.height=Math.min(420,Math.max(el.scrollHeight+4,90))+"px";}}
-function fill(d){saved=d;dirty=false;for(const k of parts)id(k).value=d[k];id("websites").value=d.websites.join(", ");id("web").checked=d.web;
+function fill(d){saved=d;dirty=false;for(const k of parts)id(k).value=d[k];id("websites").value=d.websites.join(", ");id("web").checked=d.web;id("learn").checked=d.learn;
  const name=id("company");name.replaceChildren(d.company?"Company name: "+d.company+". ":"Your company name is missing. ");const link=document.createElement("a");link.href="/engage_settings";link.className="manual-link";link.textContent=d.company?"Change in Settings":"Add it in Settings";name.append(link);
- const w=d.website,going=w.state==="waiting"||w.state==="reading";status.textContent=(d.filled?"Saved. Chats and calls use this from now on.":"Nothing is saved yet.")+(w.pages?" The AI has also read "+w.pages+" pages of your website.":going?" Your website is being read in the background.":"");grow();sync();}
+
+ const w=d.website;status.textContent=(d.filled?"Saved. Chats and calls use this from now on.":"Nothing is saved yet.")+"";web(w);grow();sync();}
+let timer=0;
+function web(w){clearTimeout(timer);const going=w.state==="waiting"||w.state==="reading";
+ id("read").textContent=w.state==="reading"&&w.total?"Reading your website: "+w.done+" of about "+w.total+" pages.":going?"Reading starts in a moment. If this stays for some minutes, the background workers of the server are not running.":w.pages?"The AI knows "+w.pages+" pages, read on "+w.at+"."+(w.state==="failed"?" The last try did not work, so this earlier copy is used.":""):w.state==="failed"?"The website could not be read. Check the address, then press Read Again.":"The website has not been read yet.";
+ if(going)timer=setTimeout(async()=>{try{web((await api("details")).website);}catch(_){}},4000);}
+id("again").addEventListener("click",async()=>{if(busy||!saved)return;if(dirty){id("read").textContent="Press Save first.";return;}busy=true;sync();try{const d=await api("read_again",{});if(d.website)web(d.website);else id("read").textContent=d.reason;}catch(_){id("read").textContent="This did not work. Reload the page and try again.";}finally{busy=false;sync();}});
 form.addEventListener("input",()=>{dirty=true;grow();});
 id("draft").addEventListener("click",async()=>{
  if(busy||!saved)return;if(!sites().length){drafting.textContent="Write your website first.";id("websites").focus();return;}
@@ -19,7 +25,7 @@ id("draft").addEventListener("click",async()=>{
  try{const d=await api("draft",{websites:sites()});if(d.ready){for(const k in d.draft)id(k).value=d.draft[k];dirty=true;grow();drafting.textContent="The draft is ready, from "+d.pages+" pages. Check every box, above all the prices, then press Save.";status.textContent="Not saved yet.";}else drafting.textContent=d.reason;}
  catch(_){drafting.textContent="This did not work. Try again, or fill in the boxes yourself.";}finally{busy=false;sync();}});
 form.addEventListener("submit",async e=>{e.preventDefault();if(busy||!saved)return;
- const values={websites:sites(),web:id("web").checked};for(const k of parts)values[k]=id(k).value;
+ const values={websites:sites(),web:id("web").checked,learn:id("learn").checked};for(const k of parts)values[k]=id(k).value;
  busy=true;sync();let note="Not saved. Reload the page and try again.";try{const d=await api("save",{values});if(d.saved){fill(d);drafting.textContent="";note="";}else note=d.reason||note;}catch(_){}finally{busy=false;sync();if(note)status.textContent=note;}});
 addEventListener("beforeunload",e=>{if(dirty&&!busy)e.preventDefault();});
 sync();api("details").then(fill).catch(()=>{status.textContent="This page could not be loaded. Reload it.";});

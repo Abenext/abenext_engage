@@ -138,7 +138,7 @@
       feedback.delete(key);
       await refreshQueue();
     }catch(_){
-      note("Callback not confirmed. Refresh and check Scheduled Callbacks before retrying.","warning");
+      note("Callback not confirmed. Check it in Follow-ups before retrying.","warning");
     }finally{callbackBusy=false;renderQueue();}
   }
   rule.addEventListener("change",refreshQueue);filter.addEventListener("change",renderQueue);id("e3-refresh").addEventListener("click",refreshQueue);

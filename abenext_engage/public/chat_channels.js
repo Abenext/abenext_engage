@@ -11,7 +11,7 @@ function tell(loading){root.dispatchEvent(new CustomEvent("engage-channel",{deta
 async function api(method,data={},post=false){let url="/api/method/abenext_engage.chat_channel_api."+method;const opts={credentials:"same-origin",cache:"no-store",headers:{"Accept":"application/json"}};
 if(post){opts.method="POST";opts.headers["Content-Type"]="application/json";opts.headers["X-Frappe-CSRF-Token"]=csrf;opts.body=JSON.stringify(data);}else if(Object.keys(data).length)url+="?"+new URLSearchParams(data);
 const r=await fetch(url,opts),p=await r.json();if(!r.ok||p.exc||p.exception||!("message" in p))throw Error("Unavailable");return p.message;}
-function layout(){const c=type.value,web=c==="website",tg=c==="telegram";id("channel-external").hidden=web;id("channel-verify-wrap").hidden=web||tg;
+function layout(){const c=type.value,web=c==="website",tg=c==="telegram";id("channel-external").hidden=web;fields.source.closest(".studio-field").hidden=web;fields.source.required=!web;id("channel-verify-wrap").hidden=web||tg;
 id("channel-account-label").textContent=({whatsapp:"Phone Number ID",messenger:"Page ID",instagram:"Instagram Account ID",telegram:"Bot ID"})[c]||"Account ID";
 id("channel-token-label").textContent=tg?"Bot token":"Access token";id("channel-secret-label").textContent=tg?"Webhook secret":"Meta app secret";
 fields.account.required=!web;for(const key of ["account","token","secret","verify_token"])fields[key].value="";

@@ -20,7 +20,7 @@ def validate(channel,values,previous=None):
     if channel not in CHANNELS or not isinstance(values,dict) or set(values)!={"label","agent","source","account",*SECRETS}:
         raise ValueError("Invalid channel configuration")
     label=text_value(values["label"],80,True)
-    if not valid_id(values["agent"]) or not valid_id(values["source"]):
+    if not valid_id(values["agent"]) or not (valid_id(values["source"]) or (channel=="website" and values["source"]=="")):
         raise ValueError("Select a saved agent and reviewed knowledge source")
     account=values["account"]
     if not isinstance(account,str):

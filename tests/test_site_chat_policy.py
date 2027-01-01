@@ -5,7 +5,7 @@ from abenext_engage import site_chat_policy as rules
 from abenext_engage.gemini_chat import ask
 
 ROOT=Path(__file__).resolve().parents[1]/"abenext_engage"
-GOOD={"on":True,"sites":["https://www.Shop.example/contact","shop.example"],"title":" ABC  Traders ","welcome":"Hello","color":"#c20d49","daily":200,"lead":True,"sources":[],"voice":False,"voice_daily":30,"voice_minutes":3,"learn":True,"ask":True,"urdu":False,"ball_style":"petals","ball_colors":["#ff1870","#8B3CFF","#00D2FF"]}
+GOOD={"on":True,"sites":["https://www.Shop.example/contact","shop.example"],"title":" ABC  Traders ","welcome":"Hello","color":"#c20d49","daily":200,"lead":True,"sources":[],"voice":False,"voice_daily":30,"voice_minutes":3,"ask":True,"urdu":False,"ball_style":"petals","ball_colors":["#ff1870","#8B3CFF","#00D2FF"]}
 
 
 class SiteChatTest(unittest.TestCase):

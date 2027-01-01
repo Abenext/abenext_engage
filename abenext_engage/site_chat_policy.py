@@ -4,7 +4,7 @@ import re
 from urllib.parse import urlsplit
 
 SETTING="abenext_engage_site_chat"
-DEFAULT={"on":False,"key":"","sites":[],"title":"","welcome":"","color":"#C20D49","daily":200,"lead":True,"sources":[],"voice":False,"voice_daily":30,"voice_minutes":3,"learn":True,"ask":True,"urdu":False,"ball_style":"waves","ball_colors":["#FF1870","#8B3CFF","#00D2FF"]}
+DEFAULT={"on":False,"key":"","sites":[],"title":"","welcome":"","color":"#C20D49","daily":200,"lead":True,"sources":[],"voice":False,"voice_daily":30,"voice_minutes":3,"ask":True,"urdu":False,"ball_style":"waves","ball_colors":["#FF1870","#8B3CFF","#00D2FF"]}
 BALLS=("waves","petals","wheel") # what moves on the screen during a website call
 HOST=re.compile(r"(?=.{4,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}")
 TURNS=30        # messages in one conversation
@@ -58,12 +58,12 @@ def validate(values,valid_id):
     if type(daily) is not int or not 10<=daily<=5000:raise ValueError("The daily limit must be from 10 to 5000 messages.")
     if type(values.get("on")) is not bool or type(values.get("lead")) is not bool:raise ValueError("Check the website chat settings.")
     calls,minutes=values.get("voice_daily"),values.get("voice_minutes")
-    if type(values.get("voice")) is not bool or type(values.get("learn")) is not bool or type(values.get("ask")) is not bool or type(values.get("urdu")) is not bool:raise ValueError("Check the website call settings.")
+    if type(values.get("voice")) is not bool or type(values.get("ask")) is not bool or type(values.get("urdu")) is not bool:raise ValueError("Check the website call settings.")
     if type(calls) is not int or not 1<=calls<=500:raise ValueError("The calls in one day must be from 1 to 500.")
     if type(minutes) is not int or not 1<=minutes<=9:raise ValueError("A call can last from 1 to 9 minutes.")
     if (values["on"] or values["voice"]) and not sites:raise ValueError("Write the website where the chat or phone button should appear.")
     return {"on":values["on"],"sites":sites,"title":text(values.get("title"),40,"The title"),"welcome":text(values.get("welcome"),200,"The welcome message"),
-            "color":color,"daily":daily,"lead":values["lead"],"sources":list(dict.fromkeys(sources)),"voice":values["voice"],"voice_daily":calls,"voice_minutes":minutes,"learn":values["learn"],"ask":values["ask"],"urdu":values["urdu"],"ball_style":style,"ball_colors":[x.upper() for x in balls]}
+            "color":color,"daily":daily,"lead":values["lead"],"sources":list(dict.fromkeys(sources)),"voice":values["voice"],"voice_daily":calls,"voice_minutes":minutes,"ask":values["ask"],"urdu":values["urdu"],"ball_style":style,"ball_colors":[x.upper() for x in balls]}
 
 
 def allowed(origin,sites,own):

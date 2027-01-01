@@ -9,7 +9,7 @@ FIELDS={"about":(1500,"What your business does","What the business does and for 
         "contact":(800,"Address, working hours and contact","Address, working hours and contact"),
         "questions":(3000,"Common questions with answers","Questions that customers ask often, with the right answers"),
         "limits":(800,"What the AI must not say","Must not be said or promised")}
-DEFAULT={**dict.fromkeys(FIELDS,""),"websites":[],"web":True}
+DEFAULT={**dict.fromkeys(FIELDS,""),"websites":[],"web":True,"learn":True}
 
 
 def clean(value,most,name):
@@ -27,9 +27,9 @@ def validate(values):
     if not isinstance(values,dict):raise ValueError("Check the business details.")
     sites=values.get("websites") or []
     if not isinstance(sites,list) or len(sites)>5:raise ValueError("Write up to 5 websites.")
-    if type(values.get("web")) is not bool:raise ValueError("Check the Google Search choice.")
+    if type(values.get("web")) is not bool or type(values.get("learn")) is not bool:raise ValueError("Check the website and Google Search choices.")
     return {**{k:clean(values.get(k),most,name) for k,(most,name,_) in FIELDS.items()},
-            "websites":list(dict.fromkeys(filter(None,(host(x) for x in sites)))),"web":values["web"]}
+            "websites":list(dict.fromkeys(filter(None,(host(x) for x in sites)))),"web":values["web"],"learn":values["learn"]}
 
 
 def saved(value):

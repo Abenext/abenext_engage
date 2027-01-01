@@ -113,8 +113,14 @@
       callbackFeedback.delete(row.name);
       try{await refresh();}catch(_){note("Callback scheduled. Refresh to verify current state.","success");}
     }catch(_){
-      note(submitted?"Callback not confirmed. Refresh and check Scheduled Callbacks before retrying.":"Callback check unavailable. Refresh and try the eligibility check again.","warning");
+      note(submitted?"Callback not confirmed. Reload the page and check this follow-up before retrying.":"Callback check unavailable. Refresh and try the eligibility check again.","warning");
     }finally{busy=false;render();}
+  }
+  async function cancelCall(row){
+    if(busy||!loaded||!csrf||!await window.EngageNotice.confirm("This call will not be made. The follow-up stays in the list.","Cancel this call?"))return;
+    busy=true;callbackFeedback.set(row.name,{text:"Cancelling…",kind:"working"});render();let problem="The call could not be cancelled. Reload the page and check.";
+    try{await callbackApi("cancel_callback",{name:row.callback_job,expected_modified:row.callback_modified},true);problem="";callbackFeedback.delete(row.name);await refresh();}
+    catch(_){}finally{busy=false;if(problem)callbackFeedback.set(row.name,{text:problem,kind:"warning"});render();}
   }
   // A missed follow-up: the present time first, then the usual approval. With standing approval it is called by itself.
   async function callNow(row){
@@ -147,6 +153,10 @@
             if(row.call_can_approve&&!row.callback_state&&!note){
               const approve=document.createElement("button");approve.type="button";approve.className="engage-approve-call";approve.textContent="Approve Call";
               approve.disabled=!loaded||!csrf||busy;approve.addEventListener("click",()=>scheduleCallback(row));td.append(approve);
+            }
+            if(row.callback_job&&!note){
+              const stop=document.createElement("button");stop.type="button";stop.className="engage-approve-call";stop.textContent="Cancel Call";
+              stop.disabled=!loaded||!csrf||busy;stop.addEventListener("click",()=>cancelCall(row));td.append(stop);
             }
             if(row.call_can_renew&&!row.callback_state&&!note){
               const again=document.createElement("button");again.type="button";again.className="engage-approve-call";again.textContent=row.call_renew_label;
@@ -252,6 +262,7 @@
       try{
         const values=Object.fromEntries(new FormData(contactForm));
         const saved=await api("save_record",{kind:"contacts",values});
+        if(saved?.duplicate){message.textContent=saved.duplicate;save.disabled=false;cancel.disabled=false;close.disabled=false;return;}
         if(!saved?.name||!saved.contact_name)throw Error("Contact save unconfirmed");
         const list=links.contact||(links.contact={rows:[],truncated:false});
         if(!list.rows.some(r=>r.name===saved.name))list.rows.unshift({name:saved.name,label:saved.contact_name,timezone:saved.timezone});
@@ -322,6 +333,7 @@
     busy=true;id("e2-save").setAttribute("aria-busy","true");id("e2-save").disabled=true;id("e2-message").textContent="Saving…";
     try{
       const saved=await api("save_record",payload);
+      if(saved?.duplicate){id("e2-message").textContent=saved.duplicate;return;}
       if(!saved?.name)throw Error("Save unconfirmed");
       try{await refresh();dialog.close();}
       catch(_){loaded=false;id("e2-message").textContent="Saved. Reload to refresh records.";}

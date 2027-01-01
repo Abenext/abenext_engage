@@ -36,6 +36,10 @@ def load(channel):
 
 def links(data):
     agent=frappe.db.get_value(AGENT,data["agent"],["agent_name","ai_provider","language","status"],as_dict=True)
+    if data["channel"]=="website" and not data["source"]:
+        # The website chat takes its facts from Your Business, the website and its own list of entries.
+        if not agent or agent.status!="Draft" or not agent.ai_provider:raise ValueError("Saved AI agent required")
+        return agent,None
     source=frappe.db.get_value(KNOW,data["source"],["name","title","source_type","question","content","status","language","modified"],as_dict=True)
     if not agent or agent.status!="Draft" or not agent.ai_provider or not source or not reviewed_source(source,agent.language):
         raise ValueError("Saved AI agent and reviewed source required")

@@ -126,7 +126,7 @@ CALLBACK_REASONS={
     "Active exact contact required":"Select an active contact.",
     "Call must fit within the existing owner approval window":"Choose a due time within the owner approval window, allowing time for the call.",
     "Reschedule this expired callback before approving":"Due time has passed. Reschedule the follow-up.",
-    "A live execution already exists for this follow-up":"A callback already exists. Check Execution Monitor.",
+    "A live execution already exists for this follow-up":"A call is already planned. See Follow-ups.",
     "Live media service unavailable or version mismatch":"Live media service unavailable or version mismatch. Check Voice Studio.",
 }
 @frappe.whitelist(methods=["GET"])
@@ -158,7 +158,7 @@ def direct_callback_options(kind,name):
     if not rules:
         return {"available":False,"reason":"Create a callback rule in Automation first."}
     if len(rules)>100:
-        return {"available":False,"reason":"More than 100 callback rules; select a rule in Follow-up Queue."}
+        return {"available":False,"reason":"More than 100 callback rules. Pause the ones you do not use in Automation."}
     return {"available":True,"follow_up":follow_up,"rules":[{"name":r.name,"label":r.rule_name} for r in rules]}
 
 
@@ -257,7 +257,7 @@ def cancel_callback(name,expected_modified):
         doc=frappe.get_doc(DT,name)
         if doc.mode!=LIVE_MODE or str(doc.modified)!=str(expected_modified) or doc.state not in ("Scheduled","Retry scheduled"):
             raise ValueError("Only an unchanged, not-dispatched callback can be cancelled here")
-        callback_write(doc,{"state":"Cancelled","last_outcome":"Cancelled","reason":"Cancelled by operator before dispatch"})
+        callback_write(doc,{"state":"Cancelled","last_outcome":"Cancelled","reason":"You cancelled this call. To call later, add a new follow-up."})
         frappe.db.commit()
         return public(doc)
 

@@ -5,7 +5,13 @@ from abenext_engage import site_learn
 
 
 def load():
-    return rules.saved(frappe.conf.get(rules.SETTING))
+    value=frappe.conf.get(rules.SETTING)
+    data=rules.saved(value)
+    if not (isinstance(value,dict) and "learn" in value):
+        # Until this page is saved, the earlier choice in the website chat counts.
+        old=frappe.conf.get("abenext_engage_site_chat")
+        if isinstance(old,dict) and old.get("learn") is False:data["learn"]=False
+    return data
 
 
 def websites(data=None):
@@ -19,7 +25,7 @@ def websites(data=None):
 def for_calls():
     """For phone calls: the owner's words and a short overview of the website."""
     data=load();text=rules.card(data)
-    try:pages=site_learn.index(websites(data))
+    try:pages=site_learn.index(websites(data)) if data["learn"] else None
     except Exception:pages=None
     if pages:text+="\n\nThe company's website in short:\n"+pages.overview(7000)
     return text.strip()
@@ -65,8 +71,17 @@ def save(values):
         old=load()
         if new!=old:update_site_config(rules.SETTING,new)
     sites=websites(new)
-    if sites and not site_learn.status(sites)["pages"]:site_learn.start(sites)
+    if new["learn"] and sites and not site_learn.status(sites)["pages"]:site_learn.start(sites)
     return {"saved":True,**public(new)}
+
+
+@frappe.whitelist(methods=["POST"])
+def read_again():
+    """The owner's button: the whole website is read again in the background."""
+    _owner()
+    data=load();sites=websites(data)
+    if not data["learn"] or not sites:return {"started":False,"reason":"Write your website, tick the box and press Save first."}
+    return {"started":site_learn.start(sites,force=True),"website":site_learn.status(sites)}
 
 
 @frappe.whitelist(methods=["POST"])

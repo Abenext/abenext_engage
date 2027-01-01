@@ -18,4 +18,6 @@ after_request = ["abenext_engage.site_chat.cors"]
 doc_events = {"*": {event: "abenext_engage.engage_license_api.guard_document" for event in ("validate","on_submit","on_cancel","on_trash","before_update_after_submit")}}
 
 # Conversation History is now the list on the Chat page.
-website_redirects = [{"source": "/engage_conversations", "target": "/engage_chat"}]
+# Follow-ups shows what the queue and the list of scheduled callbacks showed.
+website_redirects = [{"source": "/engage_conversations", "target": "/engage_chat"},
+                     {"source": "/engage_queue", "target": "/engage_followups"}, {"source": "/engage_execution", "target": "/engage_followups"}]

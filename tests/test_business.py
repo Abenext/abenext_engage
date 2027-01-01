@@ -7,12 +7,12 @@ from abenext_engage import site_chat_policy as chat
 
 class Business(unittest.TestCase):
     good = {"about": " We sell  lamps. ", "offers": "Lamp: PKR 2,500\r\nFan: PKR 9,000", "contact": "", "questions": "", "limits": "No discounts",
-            "websites": ["https://www.shop.example/about", "shop.example"], "web": True}
+            "websites": ["https://www.shop.example/about", "shop.example"], "web": True, "learn": True}
 
     def test_validate(self):
         data = rules.validate(self.good)
         self.assertEqual((data["about"], data["offers"], data["websites"]), ("We sell lamps.", "Lamp: PKR 2,500\nFan: PKR 9,000", ["shop.example"]))
-        for bad in ({"about": "x" * 1501}, {"offers": 5}, {"web": 1}, {"websites": ["localhost"]}, {"websites": ["a.example"] * 6}):
+        for bad in ({"about": "x" * 1501}, {"offers": 5}, {"web": 1}, {"learn": None}, {"websites": ["localhost"]}, {"websites": ["a.example"] * 6}):
             with self.assertRaises(ValueError):
                 rules.validate({**self.good, **bad})
         self.assertFalse(rules.filled(rules.saved(None)))
