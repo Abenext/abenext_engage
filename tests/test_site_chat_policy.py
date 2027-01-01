@@ -91,6 +91,7 @@ class SiteChatTest(unittest.TestCase):
         self.assertTrue(text.isascii());self.assertNotIn("eval(",text)
         self.assertEqual(text.count("innerHTML"),2) # the two fixed icons; every message is textContent
         self.assertIn('credentials:"omit"',text)
+        self.assertIn("adoptedStyleSheets",text) # websites such as Studio's forbid inline styles
 
 
 if __name__=="__main__":unittest.main()

@@ -101,7 +101,9 @@ async function startCall(language,on){
 }
 function build(){
  const t=words[look.language==="Urdu"?"ur":"en"],host=el("div");host.lang=look.language==="Urdu"?"ur":"en";
- const root=host.attachShadow({mode:"open"}),style=el("style");style.textContent=css;
+ const root=host.attachShadow({mode:"open"});
+ // A style sheet object also works on websites whose security policy forbids inline styles.
+ try{const sheet=new CSSStyleSheet();sheet.replaceSync(css);root.adoptedStyleSheets=[sheet];}catch(_){root.append(el("style","",css));}
  host.style.setProperty("--c",look.color);host.style.setProperty("--on",ink(look.color));
  const open=el("button","open");open.type="button";open.setAttribute("aria-label",t.open);
  open.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"/></svg>';
@@ -113,7 +115,7 @@ function build(){
  const leave=el("form","leave"),person=el("input"),phone=el("input"),tick=el("input"),label=el("label"),bad=el("p","bad"),save=el("button","go",t.save),back=el("button","",t.back);
  leave.hidden=true;leave.noValidate=true;person.type="text";person.maxLength=100;person.autocomplete="name";person.placeholder=t.name;person.setAttribute("aria-label",t.name);phone.type="tel";phone.maxLength=30;phone.autocomplete="tel";phone.dir="ltr";phone.placeholder=t.phone;phone.setAttribute("aria-label",t.phone);tick.type="checkbox";label.append(tick,el("span","",t.agree));bad.setAttribute("role","alert");save.type="submit";back.type="button";back.style.minHeight="40px";
  leave.append(el("strong","",t.lead),person,phone,label,bad,save,back);
- box.append(head,lines,form,ask,leave);root.append(style,open,box);document.body.append(host);
+ box.append(head,lines,form,ask,leave);root.append(open,box);document.body.append(host);
  function show(who,text){const p=el("p","line "+who,text);p.dir="auto";lines.append(p);lines.scrollTop=lines.scrollHeight;return p;}
  function add(who,text){talk.lines.push([who,text]);keep();show(who,text);}
  function page(form2){lines.hidden=form.hidden=form2;bad.textContent="";ask.hidden=form2||!look.lead;leave.hidden=!form2;if(!box.hidden)(form2?person:input).focus();}
@@ -151,6 +153,7 @@ function build(){
   hidePhone=v=>{phone.hidden=v;};
  }
 }
-const start=()=>call("hello").then(d=>{look=d;build();}).catch(()=>{});
+// Browsers keep this file for a long time. "hello" is never kept, so it names the version to use.
+const start=()=>call("hello").then(d=>{const from=new URL(me.src);if(d.version&&!from.searchParams.has("v")){from.searchParams.set("v",d.version);const next=el("script");next.src=from.href;next.dataset.key=key;window.AbenextEngageChat=false;document.head.append(next);return;}look=d;build();}).catch(()=>{});
 document.body?start():addEventListener("DOMContentLoaded",start);
 })();

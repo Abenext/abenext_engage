@@ -105,12 +105,16 @@ def agent_of(data):
     return row
 
 
+def widget_version():
+    with open(frappe.get_app_path("abenext_engage","public","chat.js"),"rb") as file:return hashlib.sha256(file.read()).hexdigest()[:12]
+
+
 @frappe.whitelist(allow_guest=True,methods=["GET"])
 def hello(key=None):
     data=enter(key)
     agent=agent_of(channel())
     from abenext_engage.e6_api import company_name
-    return {"title":data["title"] or company_name() or agent.agent_name,"welcome":data["welcome"],"color":data["color"],"lead":data["lead"],"language":agent.language,"chat":data["on"],"voice":data["voice"]}
+    return {"title":data["title"] or company_name() or agent.agent_name,"welcome":data["welcome"],"color":data["color"],"lead":data["lead"],"language":agent.language,"chat":data["on"],"voice":data["voice"],"version":widget_version()}
 
 
 @frappe.whitelist(allow_guest=True,methods=["POST"])
