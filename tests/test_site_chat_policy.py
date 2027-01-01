@@ -5,7 +5,7 @@ from abenext_engage import site_chat_policy as rules
 from abenext_engage.gemini_chat import ask
 
 ROOT=Path(__file__).resolve().parents[1]/"abenext_engage"
-GOOD={"on":True,"sites":["https://www.Shop.example/contact","shop.example"],"title":" ABC  Traders ","welcome":"Hello","color":"#c20d49","daily":200,"lead":True,"sources":[],"voice":False,"voice_daily":30,"voice_minutes":3,"learn":True,"ask":True}
+GOOD={"on":True,"sites":["https://www.Shop.example/contact","shop.example"],"title":" ABC  Traders ","welcome":"Hello","color":"#c20d49","daily":200,"lead":True,"sources":[],"voice":False,"voice_daily":30,"voice_minutes":3,"learn":True,"ask":True,"urdu":False}
 
 
 class SiteChatTest(unittest.TestCase):
@@ -34,6 +34,11 @@ class SiteChatTest(unittest.TestCase):
         self.assertEqual(rules.email(" Ali.Khan@Example.com "),"ali.khan@example.com")
         for bad in ("","ali","a@b","a b@example.com","a@example.com,b@example.com","<a@example.com>","a@-x.com",None):
             with self.assertRaises(ValueError,msg=bad):rules.email(bad)
+
+    def test_english_only(self):
+        self.assertIn("reply only in English",rules.instructions("ABC","English","","[]",True,only=True))
+        text=rules.call_instructions("ABC","English",False,"","[]",True,only=True)
+        self.assertIn("Speak only English in this call",text);self.assertNotIn("Change to Urdu",text)
 
     def test_known_visitor(self):
         text=rules.call_instructions("ABC","Urdu",True,"","[]",False,"",'Ali "x"')

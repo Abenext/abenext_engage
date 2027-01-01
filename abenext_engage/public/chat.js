@@ -131,13 +131,13 @@ async function startCall(language,on){
   if(!done&&socket.readyState===1)socket.send(JSON.stringify({toolResponse:{functionResponses:[{id:f.id,name:f.name,response}]}}));
  }
 }
-/* Before the first message or call: who is it? Both languages, because none is chosen yet. */
+/* Before the first message or call: who is it? Where Urdu is offered, in both languages, because none is chosen yet. */
 function gate(done){
  const f=el("form","gate"),fields={};f.noValidate=true;
- const two=(tag,cls,en,ur)=>{const n=el(tag,cls),a=el("span","",en),b=el("span","",ur);a.lang="en";a.dir="ltr";b.lang="ur";b.dir="rtl";n.append(a,b);return n;};
+ const two=(tag,cls,en,ur)=>{const n=el(tag,cls),a=el("span","",en),b=el("span","",ur);a.lang="en";a.dir="ltr";b.lang="ur";b.dir="rtl";n.append(a);if(look.urdu)n.append(b);return n;};
  f.append(two("p","both strong","Please introduce yourself","\u067e\u06c1\u0644\u06d2 \u0627\u067e\u0646\u0627 \u062a\u0639\u0627\u0631\u0641 \u06a9\u0631\u0627\u0626\u06cc\u06ba"));
  for(const [name,type,auto,en,ur,hint,enBad,urBad] of [["name","text","name","Full name","\u067e\u0648\u0631\u0627 \u0646\u0627\u0645","","Write your full name.","\u0627\u067e\u0646\u0627 \u067e\u0648\u0631\u0627 \u0646\u0627\u0645 \u0644\u06a9\u06be\u06cc\u06ba\u06d4"],["email","email","email","Email","\u0627\u06cc \u0645\u06cc\u0644","name@example.com","Write a correct email address.","\u062f\u0631\u0633\u062a \u0627\u06cc \u0645\u06cc\u0644 \u0644\u06a9\u06be\u06cc\u06ba\u06d4"],["phone","tel","tel","Mobile number","\u0645\u0648\u0628\u0627\u0626\u0644 \u0646\u0645\u0628\u0631","+92 300 1234567","Write the number with its country code.","\u0646\u0645\u0628\u0631 \u0645\u0644\u06a9 \u06a9\u06d2 \u06a9\u0648\u0688 \u06a9\u06d2 \u0633\u0627\u062a\u06be \u0644\u06a9\u06be\u06cc\u06ba\u06d4"]]){
-  const label=el("label"),input=el("input"),bad=two("span","both bad",enBad,urBad);input.type=type;input.name=name;input.autocomplete=auto;input.maxLength=name==="name"?60:100;input.required=true;input.placeholder=hint;input.dir=name==="name"?"auto":"ltr";input.setAttribute("aria-label",en+" / "+ur);bad.hidden=true;bad.setAttribute("role","alert");label.append(two("span","both",en,ur),input,bad);f.append(label);fields[name]=[input,bad];
+  const label=el("label"),input=el("input"),bad=two("span","both bad",enBad,urBad);input.type=type;input.name=name;input.autocomplete=auto;input.maxLength=name==="name"?60:100;input.required=true;input.placeholder=hint;input.dir=name==="name"?"auto":"ltr";input.setAttribute("aria-label",look.urdu?en+" / "+ur:en);bad.hidden=true;bad.setAttribute("role","alert");label.append(two("span","both",en,ur),input,bad);f.append(label);fields[name]=[input,bad];
   input.addEventListener("input",()=>{bad.hidden=true;input.removeAttribute("aria-invalid");});}
  const go=el("button","go wide"),wrong=el("p","bad");go.type="submit";go.append(two("span","both mid","Continue","\u0622\u06af\u06d2 \u0628\u0691\u06be\u06cc\u06ba"));wrong.setAttribute("role","alert");
  f.append(two("p","both small","We may use these details to contact you about your question.","\u06c1\u0645 \u0622\u067e \u06a9\u06d2 \u0633\u0648\u0627\u0644 \u06a9\u06d2 \u0628\u0627\u0631\u06d2 \u0645\u06cc\u06ba \u0627\u0646 \u062a\u0641\u0635\u06cc\u0644\u0627\u062a \u067e\u0631 \u0631\u0627\u0628\u0637\u06c1 \u06a9\u0631 \u0633\u06a9\u062a\u06d2 \u06c1\u06cc\u06ba\u06d4"),wrong,go);
@@ -145,14 +145,14 @@ function gate(done){
   try{const values={};for(const k in fields)values[k]=fields[k][0].value.trim();const d=await call("join",values);
    if(d.saved){talk.known=true;keep();done();return;}
    let first=null;for(const k in fields){if(!d.wrong?.[k])continue;fields[k][1].hidden=false;fields[k][0].setAttribute("aria-invalid","true");first=first||fields[k][0];}first?.focus();if(d.message)wrong.textContent=d.message;
-  }catch(_){wrong.textContent="Not sent. Please try again. / \u062f\u0648\u0628\u0627\u0631\u06c1 \u06a9\u0648\u0634\u0634 \u06a9\u0631\u06cc\u06ba\u06d4";}finally{go.disabled=false;}});
+  }catch(_){wrong.textContent="Not sent. Please try again."+(look.urdu?" \u062f\u0648\u0628\u0627\u0631\u06c1 \u06a9\u0648\u0634\u0634 \u06a9\u0631\u06cc\u06ba\u06d4":"");}finally{go.disabled=false;}});
  f.start=()=>fields.name[0].focus();return f;
 }
 function languages(pick){const row=el("div","picks"),out=[];for(const [value,text,lang] of [["Urdu","\u0627\u0631\u062f\u0648","ur"],["English","English","en"]]){const b=el("button","pick",text);b.type="button";b.lang=lang;b.addEventListener("click",()=>pick(value));row.append(b);out.push(b);}
  const h=el("p","ask2","\u0627\u067e\u0646\u06cc \u0632\u0628\u0627\u0646 \u0686\u0646\u06cc\u06ba");h.dir="rtl";h.lang="ur";return [h,el("p","ask2","Choose your language"),row,out[0]];}
 let shown=null;
 function build(opened){
- shown?.remove();const tongue=talk.lang||look.language,urdu=tongue==="Urdu",t=words[urdu?"ur":"en"],host=shown=el("div");host.lang=urdu?"ur":"en";
+ shown?.remove();const tongue=look.urdu?talk.lang||look.language:"English",urdu=tongue==="Urdu",t=words[urdu?"ur":"en"],host=shown=el("div");host.lang=urdu?"ur":"en";
  const root=host.attachShadow({mode:"open"});
  // A style sheet object also works on websites whose security policy forbids inline styles.
  try{const sheet=new CSSStyleSheet();sheet.replaceSync(css);root.adoptedStyleSheets=[sheet];}catch(_){root.append(el("style","",css));}
@@ -175,7 +175,7 @@ function build(opened){
  function page(form2){lines.hidden=form.hidden=form2;bad.textContent="";ask.hidden=form2||!look.lead;leave.hidden=!form2;if(!box.hidden)(form2?person:input).focus();}
  if(look.welcome)show("",look.welcome);talk.lines.forEach(([who,text])=>show(who==="mine"||who==="note"?who:"",String(text)));
  // Details, then language, then the chat.
- function enter(){const who=look.ask&&!talk.known;step.hidden=!who&&Boolean(talk.lang);swap.hidden=!step.hidden;if(step.hidden){page(false);lines.scrollTop=lines.scrollHeight;return;}
+ function enter(){const who=look.ask&&!talk.known;step.hidden=!who&&Boolean(talk.lang||!look.urdu);swap.hidden=!look.urdu||!step.hidden;if(step.hidden){page(false);lines.scrollTop=lines.scrollHeight;return;}
   lines.hidden=form.hidden=ask.hidden=leave.hidden=true;step.dir="ltr";
   if(who){const f=gate(enter);step.replaceChildren(f);f.start();}
   else{const [a,b,row,first]=languages(v=>{talk.lang=v;keep();build(true);});step.replaceChildren(a,b,row);first.focus();}}
@@ -201,11 +201,13 @@ function build(opened){
   const top=el("div","head"),who=el("div"),shutCard=el("button","x","\u00d7"),pane=el("div","pane");shutCard.type="button";shutCard.setAttribute("aria-label","Close");who.append(el("strong","",look.title),el("small","","AI voice assistant"));top.append(who,shutCard);card.append(top,pane);root.append(phone,card);
   let live=null,t2=null;
   const button=(cls,text,fn,lang)=>{const b=el("button",cls,text);b.type="button";if(lang)b.lang=lang;b.addEventListener("click",fn);return b;};
-  function choose(){pane.dir="ltr";const [h1,h2,row,first]=languages(ring),p1=el("p","small","\u0622\u067e \u0627\u06d2 \u0622\u0626\u06cc \u0633\u06d2 \u0628\u0627\u062a \u06a9\u0631\u06cc\u06ba \u06af\u06d2\u06d4 \u0622\u067e \u06a9\u06cc \u0622\u0648\u0627\u0632 \u06af\u0648\u06af\u0644 \u06a9\u06d2 \u0630\u0631\u06cc\u0639\u06d2 \u067e\u0631\u0627\u0633\u06cc\u0633 \u06c1\u0648\u06af\u06cc \u0627\u0648\u0631 \u06af\u0641\u062a\u06af\u0648 \u06a9\u06cc \u062a\u062d\u0631\u06cc\u0631 \u06c1\u0645\u0627\u0631\u06d2 \u067e\u0627\u0633 \u0631\u06c1\u06d2 \u06af\u06cc\u06d4");p1.dir="rtl";p1.lang="ur";
+  function choose(){pane.dir="ltr";
+   if(!look.urdu){const go=button("go wide","Start call",()=>ring("English"));pane.replaceChildren(el("p","ask2","Talk to our AI assistant"),el("p","small","Google processes your voice, and we keep the text of the call."),go);go.focus();return;}
+   const [h1,h2,row,first]=languages(ring),p1=el("p","small","\u0622\u067e \u0627\u06d2 \u0622\u0626\u06cc \u0633\u06d2 \u0628\u0627\u062a \u06a9\u0631\u06cc\u06ba \u06af\u06d2\u06d4 \u0622\u067e \u06a9\u06cc \u0622\u0648\u0627\u0632 \u06af\u0648\u06af\u0644 \u06a9\u06d2 \u0630\u0631\u06cc\u0639\u06d2 \u067e\u0631\u0627\u0633\u06cc\u0633 \u06c1\u0648\u06af\u06cc \u0627\u0648\u0631 \u06af\u0641\u062a\u06af\u0648 \u06a9\u06cc \u062a\u062d\u0631\u06cc\u0631 \u06c1\u0645\u0627\u0631\u06d2 \u067e\u0627\u0633 \u0631\u06c1\u06d2 \u06af\u06cc\u06d4");p1.dir="rtl";p1.lang="ur";
    pane.replaceChildren(h1,h2,row,p1,el("p","small","You will talk to an AI. Google processes your voice, and we keep the text of the call."));first.focus();}
   // First the details, then the language: the call itself must start inside a click.
   function begin(){if(look.ask&&!talk.known){pane.dir="ltr";const f=gate(choose);pane.replaceChildren(f);f.start();}else choose();}
-  function finish(language,why){live=null;if(why==="who"){talk.known=false;keep();begin();return;}if(card.hidden||why==="closed"){choose();return;}const note=el("p","state",why==="you"?t2.over:t2[why]||t2.over);note.setAttribute("role","status");const again=button("go wide",t2.again,choose);pane.replaceChildren(note,again);if(look.lead)pane.append(button("plain",t2.lead,()=>{close2();openLead();}));again.focus();}
+  function finish(language,why){live=null;if(why==="who"){talk.known=false;keep();begin();return;}if(card.hidden||why==="closed"){choose();return;}const note=el("p","state",why==="you"?t2.over:t2[why]||t2.over);note.setAttribute("role","status");const again=button("go wide",t2.again,look.urdu?choose:()=>ring("English"));pane.replaceChildren(note,again);if(look.lead)pane.append(button("plain",t2.lead,()=>{close2();openLead();}));again.focus();}
   function ring(language){t2=spoken[language];pane.dir=language==="Urdu"?"rtl":"ltr";const said=el("p","said"),links=el("div","links"),lead=el("form","mini"),state=el("p","state",t2.ask),time=el("p","time",""),row=el("div","picks"),pulse=el("div","pulse");state.setAttribute("role","status");
    const mute=button("pick",t2.mute,()=>{if(live){const m=live.mute();mute.textContent=m?t2.unmute:t2.mute;}}),stop=button("pick stop",t2.end,()=>live?.end());mute.disabled=true;row.append(mute,stop);said.dir="auto";said.hidden=links.hidden=lead.hidden=true;pane.replaceChildren(pulse,state,said,links,lead,time,row);stop.focus();
    // Filled from what the visitor said; only the visitor sends it.

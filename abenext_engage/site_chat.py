@@ -143,7 +143,7 @@ def hello(key=None):
     agent=agent_of(channel())
     site_learn.refresh(data)
     from abenext_engage.e6_api import company_name
-    return {"title":data["title"] or company_name() or agent.agent_name,"welcome":data["welcome"],"color":data["color"],"lead":data["lead"] and not data["ask"],"ask":data["ask"],"language":agent.language,"chat":data["on"],"voice":data["voice"],"version":widget_version()}
+    return {"title":data["title"] or company_name() or agent.agent_name,"welcome":data["welcome"],"color":data["color"],"lead":data["lead"] and not data["ask"],"ask":data["ask"],"urdu":data["urdu"],"language":agent.language if data["urdu"] else "English","chat":data["on"],"voice":data["voice"],"version":widget_version()}
 
 
 def known(visitor):
@@ -216,7 +216,7 @@ def send():
     language=""
     with as_owner():
         try:
-            agent=agent_of(channel());language=chosen or agent.language;agent.language=language
+            agent=agent_of(channel());language=(chosen or agent.language) if data["urdu"] else "English";agent.language=language
             earlier=frappe.db.get_value(CONV,name,["session_label","question","answer"],as_dict=True)
             if earlier:return {"answer":earlier.answer} if (earlier.session_label,earlier.question)==(label,question) else {"message":rules.fallback(language,data["lead"])}
             turns=frappe.db.count(CONV,{"session_label":label,"source_title":CHAT})
@@ -256,7 +256,7 @@ def answer(agent,data,label,name,question,turns,person=""):
     source=channel()["source"]
     pages=site_learn.index(data["sites"]) if data["learn"] else None
     system=rules.instructions(company_name(),agent.language,str(frappe.db.get_value("ABX Engage Agent",agent.name,"instructions") or "")[:4000],
-                              knowledge(data["sources"] or ([] if pages else [source]),"English + Urdu"),data["lead"] and not data["ask"],pages.overview() if pages else "",person)
+                              knowledge(data["sources"] or ([] if pages else [source]),"English + Urdu"),data["lead"] and not data["ask"],pages.overview() if pages else "",person,not data["urdu"])
     past=frappe.get_all(CONV,filters={"session_label":label,"source_title":CHAT},fields=["question","answer"],order_by="turn_number desc",limit_page_length=rules.MEMORY)[::-1]
     talk=[x for row in past for x in (("user",row.question),("model",row.answer))]+[("user",question)]
     result=licensed_provider_call("engage.chat_preview",["site-chat",name],agent.name,{"question":question,"turn":turns+1},
@@ -311,10 +311,10 @@ def talk():
             saved=channel()
             agent=agent_of(saved)
             doc,profile=selected(agent.name)
-            language=asked["language"]
+            language=asked["language"] if data["urdu"] else "English"
             pages=site_learn.index(data["sites"]) if data["learn"] else None
             system=rules.call_instructions(company_name(),language,gender(profile["ai_voice"])=="male",str(doc.instructions or "")[:4000],
-                                           knowledge(data["sources"] or ([] if pages else [saved["source"]]),"English + Urdu"),data["lead"] and not data["ask"],pages.overview() if pages else "",person)
+                                           knowledge(data["sources"] or ([] if pages else [saved["source"]]),"English + Urdu"),data["lead"] and not data["ask"],pages.overview() if pages else "",person,not data["urdu"])
             models=choices(profile["ai_model"])
             # What did not connect for the last visitor is left out for an hour.
             step=max(attempt,int(frappe.cache.get_value("engage-site-model") or 0))
