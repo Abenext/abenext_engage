@@ -36,10 +36,13 @@ class SiteChatTest(unittest.TestCase):
         for bad in ("","ali","a@b","a b@example.com","a@example.com,b@example.com","<a@example.com>","a@-x.com",None):
             with self.assertRaises(ValueError,msg=bad):rules.email(bad)
 
-    def test_english_only(self):
-        self.assertIn("reply only in English",rules.instructions("ABC","English","","[]",True,only=True))
-        text=rules.call_instructions("ABC","English",False,"","[]",True,only=True)
-        self.assertIn("Speak only English in this call",text);self.assertNotIn("Change to Urdu",text)
+    def test_follows_the_visitors_language(self):
+        chat=rules.instructions("ABC","English","","[]",True,only=True)
+        call=rules.call_instructions("ABC","English",False,"","[]",True,only=True,earlier=[("How much is it?","Ask our team.")])
+        for text in (chat,call):
+            self.assertIn("whatever language it is",text);self.assertNotIn("only in English",text);self.assertNotIn("Speak only",text)
+        self.assertIn("How much is it?",call);self.assertIn("Devanagari",chat)
+        self.assertEqual([rules.urdu(x) for x in ("قیمت کیا ہے","كم السعر","price?",None)],[True,False,False,False])
 
     def test_known_visitor(self):
         text=rules.call_instructions("ABC","Urdu",True,"","[]",False,"",'Ali "x"')

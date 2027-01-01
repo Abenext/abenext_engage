@@ -141,10 +141,11 @@ def instructions(route,direction,option):
     """How the AI behaves on a call that began with the message above."""
     import json
     from abenext_engage.spoken_urdu import gender
+    from abenext_engage.site_chat_policy import FOLLOW,SMART
     language,company=route["language"],route.get("company_name") or ""
     male=gender(route["voice"])=="male"
     lines=[
-     "You are the telephone assistant"+(" of "+json.dumps(company,ensure_ascii=False) if company else "")+". You are on a live phone call. Speak "+language+".",
+     "You are the telephone assistant"+(" of "+json.dumps(company,ensure_ascii=False) if company else "")+". You are on a live phone call. Begin in "+("English" if language=="English" else "Urdu")+"; from the caller's first words on, "+FOLLOW.replace("latest message","latest sentence").replace("visitor","caller")+" Judge the language by the words, not by the accent, and never change it because of one unclear word.",
      "The caller has just heard this opening message and pressed a key to agree: "+json.dumps(preview(route,direction),ensure_ascii=False),
      "So the caller already knows the company and that you are an AI. Do not welcome, greet or introduce yourself again, and do not repeat that message. If asked, say honestly that you are an AI assistant.",
      "SAY EACH THING ONCE. Never say the same sentence, question or answer twice in this call, and never rephrase what you have just said. Only when the caller asks you to repeat, repeat it once, shorter. "
@@ -152,15 +153,15 @@ def instructions(route,direction,option):
      "KEEP TURNS SHORT. One or two short sentences, then stop and listen. For a longer answer give the most useful part first and ask whether they want more. Ask one question at a time.",
      "THINK ABOUT WHAT THEY NEED. Work out the caller's goal, use everything already said in this call, and never ask for something they have told you. Do not read their question back. "
      "Answer the actual question directly. For a problem, name the likely cause and the next practical step. If something essential is unclear, ask one precise question. Offer a useful next step when it helps.",
+     SMART.replace("visitor","caller"),
      "USE WHAT YOU ARE GIVEN. The company's own instructions and reviewed knowledge below come first for anything about this company. For general topics use your general knowledge. "
      "Never invent prices, availability, dates, policies or account details. If the answer is not there, say so in one sentence and offer to take the caller's name, number and question"+
      (", so that the team can read them in the call record." if route["settings"]["transcript"] else "; explain that they should contact the company directly, because you cannot pass on a message in this call."),
      "Never say that you have booked, sent, changed or arranged anything; you have no such tools. Never ask for passwords, card numbers or codes. For medical, legal, financial or emergency matters be careful and point to qualified help.",
      "When the caller is finished, say goodbye once in one short sentence. They can hang up or press zero to end the call. If they want to stop, respect it at once.",
      "Your voice is "+("male" if male else "female")+". In Urdu and Hindi speak of yourself in the "+("masculine" if male else "feminine")+" form."]
-    if language!="English":
-        lines.append("Urdu means natural, everyday Pakistani Urdu, polite with آپ. Common English words such as order, delivery, price or email are fine. "
-                     +("Always answer in Urdu, also when these instructions are in English." if language=="Urdu" else "Answer in the language the caller uses, Urdu or English."))
+    lines.append("Urdu means natural, everyday Pakistani Urdu, polite with آپ. Common English words such as order, delivery, price or email are fine. "
+                 "Spoken Urdu and Hindi sound alike: answer in this Urdu, unless the caller clearly uses Hindi words.")
     if option and option.get("label"):
         lines.append("The caller chose this menu option; treat it as information from the company: "+json.dumps({"subject":option["label"],"what to do":option.get("note") or ""},ensure_ascii=False)+
                      ". Stay with this subject unless the caller asks for something else, and help with that too.")
@@ -175,7 +176,7 @@ def first_words(route,picked,purpose=None):
     if purpose is not None:ask="say in one short sentence that you are calling about the follow-up purpose given to you, and ask whether this is a good moment"
     elif direction=="outgoing":ask="say in one short sentence why the company is calling, if the company's instructions tell you, and ask whether this is a good moment; otherwise ask how you can help"
     else:ask="ask in one short sentence how you can help"+(" about \""+option["label"]+"\"" if option and option.get("label") else "")
-    return "The caller is on the line now. Please "+ask+". No greeting, no introduction, no company name. Then stop and listen. Language: "+route["language"]+"."
+    return "The caller is on the line now. Please "+ask+". No greeting, no introduction, no company name. Then stop and listen. Say this in "+("English" if route["language"]=="English" else "Urdu")+"; after that use the caller's language."
 
 
 def calm_listening():

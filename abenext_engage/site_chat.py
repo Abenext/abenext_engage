@@ -216,7 +216,7 @@ def send():
     language=""
     with as_owner():
         try:
-            agent=agent_of(channel());language=(chosen or agent.language) if data["urdu"] else "English";agent.language=language
+            agent=agent_of(channel());language=(chosen or agent.language) if data["urdu"] else "Urdu" if rules.urdu(question) else "English";agent.language=language
             earlier=frappe.db.get_value(CONV,name,["session_label","question","answer"],as_dict=True)
             if earlier:return {"answer":earlier.answer} if (earlier.session_label,earlier.question)==(label,question) else {"message":rules.fallback(language,data["lead"])}
             turns=frappe.db.count(CONV,{"session_label":label,"source_title":CHAT})
@@ -313,8 +313,10 @@ def talk():
             doc,profile=selected(agent.name)
             language=asked["language"] if data["urdu"] else "English"
             pages=site_learn.index(data["sites"]) if data["learn"] else None
+            earlier=[(r.question,r.answer) for r in frappe.get_all(CONV,filters={"session_label":("WEB-"+identity("visitor",asked["visitor"])+" "+person).strip(),"source_title":CHAT},
+                     fields=["question","answer"],order_by="turn_number desc",limit_page_length=6)[::-1]]
             system=rules.call_instructions(company_name(),language,gender(profile["ai_voice"])=="male",str(doc.instructions or "")[:4000],
-                                           knowledge(data["sources"] or ([] if pages else [saved["source"]]),"English + Urdu"),data["lead"] and not data["ask"],pages.overview() if pages else "",person,not data["urdu"])
+                                           knowledge(data["sources"] or ([] if pages else [saved["source"]]),"English + Urdu"),data["lead"] and not data["ask"],pages.overview() if pages else "",person,not data["urdu"],earlier)
             models=choices(profile["ai_model"])
             # What did not connect for the last visitor is left out for an hour.
             step=max(attempt,int(frappe.cache.get_value("engage-site-model") or 0))
@@ -330,7 +332,7 @@ def talk():
             result=licensed_provider_call("engage.voice_preview",["site-call",call,step],agent.name,
                 {"language":language,"seconds":seconds,"model":model},lambda:ticket(gemini_setup.load(),setup,seconds),confirmed=lambda r:r.get("verified") is True)
             forget("call not started")
-            return {"token":result["token"],"seconds":seconds,"first":rules.first_words(language)}
+            return {"token":result["token"],"seconds":seconds,"first":rules.first_words(language,bool(earlier) and not data["urdu"])}
         except Exception as exc:
             frappe.db.rollback();frappe.clear_messages()
             note("call not started",exc)

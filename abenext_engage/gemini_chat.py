@@ -10,7 +10,7 @@ from abenext_engage.usage_policy import gemini_token_pair
 
 # Google closed gemini-2.5-flash in December 2026. The second is cheaper, faster and has its own limits.
 MODELS=("gemini-3.8-flash","gemini-3.5-flash-lite")
-THINKING={"gemini-3.8-flash":{"thinkingLevel":"LOW"}} # the other one thinks as little as it can by itself
+THINKING={"gemini-3.8-flash":{"thinkingLevel":"MEDIUM"}} # the other one thinks as little as it can by itself
 ROUNDS=3 # searches before the answer must come
 
 
@@ -33,7 +33,7 @@ def ask(key,system,talk,opener=None,search=None):
         request=urllib.request.Request("https://generativelanguage.googleapis.com/v1beta/models/"+model+":generateContent",data=body,method="POST",
             headers={"x-goog-api-key":validate_key(key),"Content-Type":"application/json","Accept-Encoding":"identity"})
         try:
-            with opener.open(request,timeout=20) as response:data=json.loads(response.read(262144))
+            with opener.open(request,timeout=25) as response:data=json.loads(response.read(262144))
         except urllib.error.HTTPError as exc:
             # Retired, not open to this account, out of its limit or overloaded: the next model may still answer.
             if exc.code in (400,403,404,429,500,503) and len(models)>1 and not turn:
