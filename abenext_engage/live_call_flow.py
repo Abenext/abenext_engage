@@ -220,6 +220,6 @@ class CallFlow:
             if carrier is not None and request not in carrier.sent:
                 # Nothing left this server: free the line at once.
                 await asyncio.to_thread(self.ledger.release_lost,request)
-                return {"submitted":False,"uncertain":False,"reason":text("not_sent")}
+                return {"submitted":False,"uncertain":False,"reason":text("licence" if isinstance(exc,PermissionError) and "grant" in str(exc) else "not_sent")}
             await asyncio.to_thread(self.ledger.uncertain,request)
             return {"submitted":False,"uncertain":True}

@@ -12,6 +12,7 @@ TEXT={
  "ai_connect":"This server could not reach Google Gemini. Check its internet access, then call again.",
  "ai_ended":"Gemini ended the conversation early. Call again; if it repeats, check the Gemini account.",
  "consent":"The answer to the consent message could not be processed. Call again.",
+ "licence":"The licence server did not allow this call. Press Check License in Licensing. Your plan must include outgoing calls.",
  "not_sent":"The call was not sent to Twilio, so nothing was charged. Try again in a moment.",
  "twilio_auth":"Twilio did not accept the account. Check the Account SID, the Auth Token and that the Twilio account is active.",
  "twilio_country":"Twilio is not allowed to call this country. In Twilio open Voice, Settings, Geo permissions and allow it.",
@@ -37,6 +38,14 @@ def refused(status,raw):
 
 def text(code):
     return TEXT.get(code,TEXT["other"]) if code else ""
+
+
+def short(said,most=140):
+    """Whole sentences that fit the field of a planned call."""
+    said=str(said)
+    if len(said)<=most:return said
+    cut=said[:most].rfind(". ")
+    return said[:cut+1] if cut>20 else said[:most-1]+"\u2026"
 
 
 def provider(exc):

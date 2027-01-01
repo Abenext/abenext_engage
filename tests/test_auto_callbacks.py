@@ -39,11 +39,20 @@ class AutoCallbacks(unittest.TestCase):
         self.assertIn("passed", text(plan(-30))["call_note"])
         self.assertTrue(text(plan(-30))["call_can_renew"])
         self.assertEqual([text(plan(-30), open_now=x)["call_renew_label"] for x in (True, False)], ["Call Now", "Call in Working Hours"])
+        self.assertIn("restart the voice service",text(plan(-1),checked=False,auto=True)["call_note"])
         late = text(plan(-30), live=False)
         self.assertIn("Calling is off", late["call_note"])
         self.assertEqual((late["call_can_renew"], late["call_link"]), (False, "/engage_studio"))
         self.assertIn("next few minutes", text(plan(-30), auto=True)["call_note"])
         self.assertIn("mobile", text(None, problem="Save a valid international mobile number in Contacts.")["call_note"])
+
+
+class Reasons(unittest.TestCase):
+    def test_reasons_fit_the_record(self):
+        from abenext_engage.call_problems import TEXT, short
+        for text in TEXT.values():
+            self.assertLessEqual(len(short(text)), 140)
+            self.assertGreater(len(short(text)), 20)
 
 
 if __name__ == "__main__":

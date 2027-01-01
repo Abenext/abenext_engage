@@ -93,6 +93,57 @@ def approve_due():
     return {"enabled":True,"approved":0}
 
 
+def recently_checked():
+    """Whether this site looked for due calls in the last five minutes."""
+    from abenext_engage.execution_scheduler import SEEN
+    seen=frappe.cache.get_value(SEEN)
+    return bool(seen) and frappe.utils.time_diff_in_seconds(frappe.utils.now(),seen)<300
+
+
+def report():
+    """For the server's command line: why a follow-up does or does not ring. Prints no numbers, keys or names."""
+    frappe.set_user("Administrator")
+    from zoneinfo import ZoneInfo
+    from abenext_engage.calling_hours import is_open
+    from abenext_engage.execution_api import DT,FOLLOW,callbacks_enabled,now
+    from abenext_engage.execution_policy import LIVE_MODE
+    from abenext_engage.execution_scheduler import SEEN
+    from abenext_engage.live_operator_api import runtime_state
+    from abenext_engage.live_phone_api import load
+    say=lambda good,text:print(("OK      " if good else "PROBLEM ")+text)
+    state=runtime_state();live=state.get("live_enabled") is True
+    say(live,"Live calling is "+("on" if live else "OFF: Voice Studio, step 3, Turn On Calling"))
+    if not live:
+        try:
+            from abenext_engage.go_live_api import _state
+            saved=load();found=_state(saved["agent"]) if saved else {"needs":[{"text":"Save Call settings first."}]}
+            for need in found["needs"]:print("        - "+need["text"])
+            if found.get("changed"):print("        - The agent, company name, welcome message or Knowledge Base was changed after calling was turned on.")
+        except Exception as exc:print("        - "+type(exc).__name__)
+    say(callbacks_enabled(),"Calls at the time of a follow-up are "+("on" if callbacks_enabled() else "OFF: Voice Studio, step 2, Call contacts at the time of their follow-up"))
+    print("INFO    Approval: "+("called without asking" if enabled() else "each call must be approved first (Voice Studio, step 2, Before each follow-up call)"))
+    say(bool(rule()),"Callback rule "+("found" if rule() else "MISSING: Automation, add a Callback rule"))
+    seen=frappe.cache.get_value(SEEN);say(recently_checked(),"Due calls were last looked for at "+str(seen or "never")[:19]+("" if recently_checked() else ". Restart the voice service and the workers."))
+    if state.get("active"):say(False,"Another call is still open. Only one call at a time.")
+    last=state.get("problem")
+    if isinstance(last,dict):
+        from abenext_engage.call_problems import text
+        say(False,"Last call: "+text(last.get("code")))
+    from frappe.utils.scheduler import is_scheduler_inactive
+    print("INFO    Scheduler of the site: "+("off" if is_scheduler_inactive() else "on"))
+    rows=frappe.get_all(FOLLOW,filters={"status":"Pending"},fields=["name","contact","subject","due_date","due_time","status"],order_by="due_date asc, due_time asc",limit_page_length=20)
+    jobs={j.follow_up:j for j in frappe.get_all(DT,filters={"mode":LIVE_MODE,"follow_up":["in",[r.name for r in rows]]},fields=["follow_up","state","reason","attempts"])} if rows else {}
+    open_rows=[r for r in rows if r.name not in jobs];explain(open_rows)
+    print("\nPending follow-ups: "+str(len(rows)))
+    for number,r in enumerate(rows,1):
+        print(str(number)+". "+str(r.due_date)+" "+str(r.due_time)[:5]+" | "+str(r.subject)[:50]+"\n   "+(jobs[r.name].state+", tries "+str(jobs[r.name].attempts)+": "+str(jobs[r.name].reason) if r.name in jobs else str(r.get("call_note"))))
+        if r.name not in jobs:
+            try:
+                zone,span=call_time(r.name,rule())["calling"];here=now().astimezone(ZoneInfo(zone))
+                print("   There it is "+here.strftime("%a %H:%M")+", working hours "+str(span[0])+":00 to "+str(span[1])+":00, "+("open" if is_open(now(),zone,span) else "CLOSED now"))
+            except Exception:pass
+
+
 def explain(rows):
     """Add one plain sentence to every pending follow-up without a call job."""
     from abenext_engage.execution_api import CALLBACK_REASONS,callbacks_enabled,now
@@ -111,4 +162,4 @@ def explain(rows):
         row["call_auto"]=auto
         row.update(outlook(plan,now(),allowed=allowed,live=live,rule=bool(chosen),auto=auto,
                            ask=bool(auto and plan and unanswered(plan["contact"])),problem=problem,
-                           open_now=bool(plan and is_open(now(),*plan["calling"]))))
+                           checked=recently_checked(),open_now=bool(plan and is_open(now(),*plan["calling"]))))

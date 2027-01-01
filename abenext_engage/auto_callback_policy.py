@@ -19,7 +19,7 @@ def slot(call,now,is_open):
     return "late" if is_open and now-call<=LATE else "missed"
 
 
-def outlook(plan,now,*,allowed,live,rule,auto,ask,problem=None,open_now=True):
+def outlook(plan,now,*,allowed,live,rule,auto,ask,problem=None,open_now=True,checked=True):
     """What will happen to a pending follow-up, for the list."""
     def out(text,approve=False,kind="info"):return {"call_note":text,"call_note_kind":kind,"call_can_approve":approve,"call_can_renew":False,"call_link":""}
     if not allowed:return out("Follow-up calls are off. Turn them on in Voice Studio, step 2.",kind="warning")
@@ -32,6 +32,7 @@ def outlook(plan,now,*,allowed,live,rule,auto,ask,problem=None,open_now=True):
     local=dt.datetime.fromisoformat(plan["local"])
     when=str(local.day)+local.strftime(" %b, %H:%M")+(" (working hours)" if plan["call"]!=plan["planned"] else "")
     if not live:return {**out("Calling is off. Turn it on in Voice Studio, step 3. Call time: "+when+".",kind="warning"),"call_link":"/engage_studio"}
+    if not checked and now>=plan["call"]:return out("This call is due, but the server is not starting planned calls. The server administrator must restart the voice service.",kind="warning")
     if (ask or not auto) and plan["call"]-now>DAY:
         # One approval covers at most the next 24 hours.
         return out("Planned for "+when+". You can approve the call from one day before.")

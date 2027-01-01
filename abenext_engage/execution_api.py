@@ -351,7 +351,11 @@ def process_callbacks():
                     "purpose":current["subject"],"request":request,
                     "contact_permission":True,"charges_confirmed":True,
                     "confirmation":"AUTHORIZE_APPROVED_OUTGOING_CALL_AND_CHARGES"},timeout=60)
-                if result.get("submitted") is not True:
+                from abenext_engage.call_problems import short
+                if result.get("submitted") is False and result.get("uncertain") is False and result.get("reason"):
+                    # It never rang: the line is free again and the reason is known.
+                    callback_write(doc,{"state":"Blocked","last_outcome":"Failed","reason":short(result["reason"])})
+                elif result.get("submitted") is not True:
                     callback_write(doc,{"reason":"Submission not confirmed; reconcile exact request; no automatic redial"})
                 frappe.db.commit()
                 return {"enabled":True,"submitted":result.get("submitted") is True}

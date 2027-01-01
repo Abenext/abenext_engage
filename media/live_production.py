@@ -27,11 +27,12 @@ from abenext_engage.live_phone_policy import permits
 RECENT=100
 
 class Production:
-    def __init__(self,private,site,source,*,claim_call=None):
+    def __init__(self,private,site,source,*,claim_call=None,follow_ups=None):
         self.private=Path(private)
         self.site=site
         self.source=source
         self.claim_call=claim_call
+        self.follow_ups=follow_ups
         self.ledger=Ledger(private)
         self.route=None
         self.expiry=0
@@ -152,6 +153,14 @@ class Production:
         finally:
             writer.close()
             with contextlib.suppress(Exception):await writer.wait_closed()
+    async def planned_calls(self):
+        """Looks for due follow-up calls every minute, so that they do not wait for the site's scheduler.
+        The scheduler may do the same: a lock and the saved state of each call keep it to one call."""
+        while True:
+            if self.serving and not self.disabled() and self.follow_ups:
+                try:await self.follow_ups()
+                except Exception as exc:logging.getLogger("uvicorn.error").warning("Engage follow-ups not checked: %s",type(exc).__name__)
+            await asyncio.sleep(60)
     async def monitor(self):
         refresh=search=0
         while True:
@@ -189,7 +198,7 @@ def broker(private,site,*,standby=False):
                   stdout=asyncio.subprocess.PIPE,stderr=asyncio.subprocess.DEVNULL)
         try:
             raw,_=await asyncio.wait_for(proc.communicate(),20)
-            if proc.returncode!=0 or len(raw)>65536:raise PermissionError("Authorized saved route unavailable")
+            if proc.returncode!=0 or len(raw)>524288:raise PermissionError("Authorized saved route unavailable")
             return json.loads(raw)
         finally:
             if proc.returncode is None:
@@ -213,6 +222,14 @@ async def serve(private,site,port,*,standby=False,central_standby=False):
                 proc.kill()
                 await proc.wait()
 
+    async def follow_ups():
+        bench=private.parents[2]
+        script=Path(__file__).resolve().with_name("live_route_broker.py")
+        proc=await asyncio.create_subprocess_exec(str(bench/"env/bin/python"),str(script),"--sites",str(bench/"sites"),"--site",site,"--follow-ups",stdout=asyncio.subprocess.PIPE,stderr=asyncio.subprocess.DEVNULL)
+        # Never stopped half way: it may just have asked for a call.
+        await proc.communicate()
+        if proc.returncode!=0:raise RuntimeError("not completed")
+
     if standby and central_standby:raise PermissionError("Choose one standby mode")
     if standby:
         if site!="abenext.com":raise PermissionError("Standby is restricted to the owner site")
@@ -226,9 +243,9 @@ async def serve(private,site,port,*,standby=False,central_standby=False):
             result=await source()
             if result["route"].get("authorization_mode")!="central":raise PermissionError("Central signed authorization required")
             return result
-        runtime=Production(private,site,central_source,claim_call=claim_call)
+        runtime=Production(private,site,central_source,claim_call=claim_call,follow_ups=follow_ups)
     else:
-        runtime=Production(private,site,source,claim_call=claim_call)
+        runtime=Production(private,site,source,claim_call=claim_call,follow_ups=follow_ups)
         # Default production startup still requires current authorization.
         await runtime.current()
     path=directory(private,True)/"control.sock"
@@ -250,7 +267,7 @@ async def serve(private,site,port,*,standby=False,central_standby=False):
             while not server.started and not server.should_exit:await asyncio.sleep(.05)
             if not server.started:return
             runtime.serving=True
-            await runtime.monitor()
+            await asyncio.gather(runtime.monitor(),runtime.planned_calls())
         task=asyncio.create_task(monitor_when_ready())
         await server.serve(sockets=[listen])
     finally:
