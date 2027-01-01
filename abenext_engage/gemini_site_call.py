@@ -1,6 +1,6 @@
 """A single-use token for one voice call from a website. Fixed Google origin.
 
-The whole setup (model, voice, instructions, no tools) is inside the token and no field mask is
+The whole setup (model, voice, instructions, functions) is inside the token and no field mask is
 set, so Google ignores any setup that a browser sends. Without that a visitor could use the
 owner's account for anything. The token stops by itself after the call's longest time.
 """
@@ -10,15 +10,39 @@ import re
 import ssl
 import urllib.request
 from abenext_engage.gemini_policy import MODELS,VOICES,NoRedirect,validate_key
+from abenext_engage.site_chat_policy import CONTACT,LOOKUP
+
+# Best first. The first needs a paid Gemini account; the agent's own model is always the last choice.
+NEWEST=("gemini-live-1","gemini-4-live")
+# These wait for a function's answer only when told to; older models always wait.
+ASKED_TO_WAIT=(*NEWEST,"gemini-3.8-live")
 
 URL="https://generativelanguage.googleapis.com/v1beta/auth_tokens"
 
 
-def prepare(model,voice,system):
-    if model not in MODELS or voice not in VOICES or not isinstance(system,str) or not system:raise ValueError("Unsupported call setup")
+def choices(own):
+    return [m for m in NEWEST if m!=own]+[own]
+
+
+def functions(model,pages,lead):
+    """The browser answers both: one from this site's search, one with a form on the screen."""
+    text=lambda about:{"type":"STRING","description":about}
+    found=[]
+    if pages:found.append({"name":LOOKUP,"description":"Searches the company's own website: products, prices, services, projects, help articles, policies and contact details. Returns passages.",
+        "parameters":{"type":"OBJECT","properties":{"query":text("A few keywords in the language of the website, for example: Abenext AI price per month")},"required":["query"]}})
+    if lead:found.append({"name":CONTACT,"description":"Shows a form for name and mobile number on the visitor's screen, filled with what the visitor already said. Call it only when the visitor wants to be contacted.",
+        "parameters":{"type":"OBJECT","properties":{"name":text("The visitor's name, if said"),"phone":text("The visitor's number in digits, if said")}}})
+    if model in ASKED_TO_WAIT:
+        for one in found:one["behavior"]="BLOCKING"
+    return found
+
+
+def prepare(model,voice,system,pages=False,lead=False):
+    if model not in (*NEWEST,*MODELS) or voice not in VOICES or not isinstance(system,str) or not system:raise ValueError("Unsupported call setup")
+    found=functions(model,pages,lead)
     return {"model":"models/"+model,"generationConfig":{"responseModalities":["AUDIO"],"speechConfig":{"voiceConfig":{"prebuiltVoiceConfig":{"voiceName":voice}}}},
             "systemInstruction":{"parts":[{"text":system}]},"inputAudioTranscription":{},"outputAudioTranscription":{},
-            "realtimeInputConfig":{"automaticActivityDetection":{"startOfSpeechSensitivity":"START_SENSITIVITY_LOW","prefixPaddingMs":200,"silenceDurationMs":700}}}
+            "realtimeInputConfig":{"automaticActivityDetection":{"startOfSpeechSensitivity":"START_SENSITIVITY_LOW","prefixPaddingMs":200,"silenceDurationMs":600}},**({"tools":[{"functionDeclarations":found}]} if found else {})}
 
 
 def ticket(key,setup,seconds,opener=None,now=None):

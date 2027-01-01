@@ -320,3 +320,5 @@ body.engage-workspace #site-chat-color{padding:4px;height:44px;cursor:pointer}
 body.engage-workspace .site-chat-sources{margin:0;padding:0;border:0}
 body.engage-workspace .site-chat-sources legend{margin-bottom:8px;padding:0;font:600 13px/19px Inter,system-ui,sans-serif;color:#000B20}
 body.engage-workspace #site-chat-code{font:13px/20px ui-monospace,Menlo,Consolas,monospace;overflow-wrap:anywhere}
+body.engage-workspace .site-chat-read{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px}
+body.engage-workspace .site-chat-read p{flex:1 1 260px}

@@ -5,7 +5,7 @@ from abenext_engage import site_chat_policy as rules
 from abenext_engage.gemini_chat import ask
 
 ROOT=Path(__file__).resolve().parents[1]/"abenext_engage"
-GOOD={"on":True,"sites":["https://www.Shop.example/contact","shop.example"],"title":" ABC  Traders ","welcome":"Hello","color":"#c20d49","daily":200,"lead":True,"sources":[],"voice":False,"voice_daily":30,"voice_minutes":3}
+GOOD={"on":True,"sites":["https://www.Shop.example/contact","shop.example"],"title":" ABC  Traders ","welcome":"Hello","color":"#c20d49","daily":200,"lead":True,"sources":[],"voice":False,"voice_daily":30,"voice_minutes":3,"learn":True}
 
 
 class SiteChatTest(unittest.TestCase):
@@ -82,9 +82,9 @@ class SiteChatTest(unittest.TestCase):
         for bad in (None,[["a"]],[["a",1]],[["a","b"]]*61):
             with self.assertRaises(ValueError):rules.call_lines(bad)
 
-    def test_guests_reach_only_five_calls(self):
+    def test_guests_reach_only_six_calls(self):
         found={p.name:p.read_text().count("allow_guest=True") for p in ROOT.rglob("*.py") if "allow_guest=True" in p.read_text()}
-        self.assertEqual(found,{"site_chat.py":5})
+        self.assertEqual(found,{"site_chat.py":6})
 
     def test_widget(self):
         text=(ROOT/"public/chat.js").read_text(encoding="utf-8")

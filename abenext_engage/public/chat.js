@@ -41,7 +41,10 @@ textarea{height:46px}::placeholder{color:#64748B}
 .pane p{margin:0}.ask2{font-size:17px;font-weight:600}.small{font-size:13px;color:#526178}.picks{display:flex;gap:10px;margin:4px 0}
 .pick{flex:1;min-height:56px;padding:8px 10px;border-radius:12px;border:1px solid #94A3B8;background:#fff;color:#000B20;font-size:17px;font-weight:600}.pick:hover{border-color:var(--c)}.pick:disabled{opacity:.5}
 .stop{background:#B42318;border-color:#B42318;color:#fff}.state{font-size:17px;min-height:26px}.time{font-size:22px;font-variant-numeric:tabular-nums;min-height:33px}
-.wide{width:100%}.plain{min-height:40px;text-decoration:underline;color:#334155}
+.said{font-size:15px;line-height:1.55;max-height:94px;overflow:hidden;display:flex;flex-direction:column;justify-content:flex-end}.said.you{color:#526178}
+.links{display:flex;flex-direction:column;gap:6px}.links a{display:block;padding:9px 12px;border:1px solid #E2E8F0;border-radius:10px;background:#F6F8FB;color:#000B20;font-size:14px;text-decoration:underline;overflow-wrap:anywhere}
+.mini{flex-direction:column;gap:8px;padding:12px;border:1px solid #E2E8F0;border-radius:12px;text-align:start}.mini input[type=text],.mini input[type=tel]{flex:none}
+.pane{max-height:calc(100dvh - 90px);overflow-y:auto}.wide{width:100%}.plain{min-height:40px;text-decoration:underline;color:#334155}
 .pulse{width:64px;height:64px;margin:4px auto;border-radius:50%;background:var(--c);opacity:.3}.pulse.on{opacity:1}
 @media(prefers-reduced-motion:no-preference){.pulse.on{animation:beat 1.6s ease-in-out infinite}@keyframes beat{50%{transform:scale(.86);opacity:.7}}}
 @media(max-width:480px){.box{inset:0;width:100%;max-width:none;height:100dvh;max-height:none;border-radius:0}.card{inset:auto 0 0 0;height:auto;border-radius:16px 16px 0 0}}
@@ -59,12 +62,12 @@ async function startCall(language,on){
  // The context starts inside the click, otherwise a phone keeps it silent.
  const Ctx=window.AudioContext||window.webkitAudioContext;if(!Ctx||!navigator.mediaDevices?.getUserMedia)throw Error("mic");
  const ctx=new Ctx();ctx.resume().catch(()=>{});
- let stream,ws,node,source,clock,done=false,muted=false,ready=false,playAt=0,playing=[],left=0,quiet=0,you="",ai="",kept=[];const id=hex();
+ let stream,ws,node,source,clock,open=0,attempt=0,done=false,muted=false,ready=false,playAt=0,playing=[],left=0,quiet=0,you="",ai="",kept=[];const id=hex();
  const flush=()=>{if((you.trim()||ai.trim())&&kept.length<60)kept.push([you.trim().slice(0,2000),ai.trim().slice(0,2000)]);you=ai="";};
  function report(){flush();if(!kept.length)return;const body=JSON.stringify({key,visitor:talk.visitor,id,lines:kept});kept=[];
   if(!navigator.sendBeacon?.(base+"heard",new Blob([body],{type:"text/plain;charset=UTF-8"})))fetch(base+"heard",{method:"POST",credentials:"omit",keepalive:true,headers:{"Content-Type":"text/plain;charset=UTF-8"},body}).catch(()=>{});}
  function silence(){playing.forEach(n=>{try{n.stop();}catch(_){}});playing=[];playAt=0;}
- function end(why){if(done)return;done=true;clearInterval(clock);removeEventListener("pagehide",leavePage);silence();node?.disconnect();source?.disconnect();stream?.getTracks().forEach(t=>t.stop());if(ws&&ws.readyState<2)ws.close(1000,"done");ctx.close().catch(()=>{});report();on.end(why);}
+ function end(why){if(done)return;done=true;clearInterval(clock);clearTimeout(open);removeEventListener("pagehide",leavePage);silence();node?.disconnect();source?.disconnect();stream?.getTracks().forEach(t=>t.stop());if(ws&&ws.readyState<2)ws.close(1000,"done");ctx.close().catch(()=>{});report();on.end(why);}
  const leavePage=()=>end("closed");
  function play(data){const raw=atob(data),pcm=new Float32Array(raw.length>>1);for(let i=0;i<pcm.length;i++){let v=raw.charCodeAt(2*i)|raw.charCodeAt(2*i+1)<<8;if(v>32767)v-=65536;pcm[i]=v/32768;}
   if(!pcm.length)return;const buffer=ctx.createBuffer(1,pcm.length,24000),n=ctx.createBufferSource();buffer.copyToChannel(pcm,0);n.buffer=buffer;n.connect(ctx.destination);playAt=Math.max(playAt,ctx.currentTime+.06);n.start(playAt);playAt+=buffer.duration;playing.push(n);n.onended=()=>{playing=playing.filter(x=>x!==n);};}
@@ -77,27 +80,43 @@ async function startCall(language,on){
   try{stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true,channelCount:1}});}catch(_){throw Error("mic");}
   if(done){stream.getTracks().forEach(t=>t.stop());return;}
   on.state("connecting");
-  const d=await call("talk",{id,language,agree:true});if(done)return;if(d.full)throw Error("full");if(!d.token)throw Error("fail");left=d.seconds;
   source=ctx.createMediaStreamSource(stream);
   try{const url=URL.createObjectURL(new Blob([MIC],{type:"text/javascript"}));await ctx.audioWorklet.addModule(url);URL.revokeObjectURL(url);node=new AudioWorkletNode(ctx,"engage-mic");node.port.onmessage=e=>mic(e.data);}
   catch(_){node=ctx.createScriptProcessor(4096,1,1);node.onaudioprocess=e=>mic(e.inputBuffer.getChannelData(0));} // a website that forbids worklets
   if(done){node.disconnect();return;}
   source.connect(node);node.connect(ctx.destination);
-  ws=new WebSocket(LIVE+encodeURIComponent(d.token));ws.binaryType="arraybuffer";
-  const open=setTimeout(()=>end("fail"),15000);
-  ws.onopen=()=>ws.send(JSON.stringify({setup:{}}));
-  ws.onclose=()=>{clearTimeout(open);end(ready?"over":"fail");};
-  ws.onmessage=e=>{let m;try{m=JSON.parse(typeof e.data==="string"?e.data:new TextDecoder().decode(e.data));}catch(_){return;}
+  await connect();
+  addEventListener("pagehide",leavePage);
+ }catch(x){end(["mic","full"].includes(x.message)?x.message:"fail");}
+ // When the newest voice model is not open to this account, the next one is tried, without the visitor noticing.
+ async function connect(){
+  let d=null;for(;attempt<3;attempt++){d=await call("talk",{id,language,agree:true,attempt:String(attempt)});if(done)return;if(d.full)throw Error("full");if(d.token||!d.again)break;}
+  if(!d?.token)throw Error("fail");left=d.seconds;
+  const mine=ws=new WebSocket(LIVE+encodeURIComponent(d.token));mine.binaryType="arraybuffer";
+  const next=()=>{clearTimeout(open);if(done||ready||ws!==mine)return;attempt++;if(attempt<3)connect().catch(()=>end("fail"));else end("fail");};
+  clearTimeout(open);open=setTimeout(()=>{const old=mine;next();old.close(1000,"slow");},8000);
+  mine.onopen=()=>mine.send(JSON.stringify({setup:{}}));
+  mine.onclose=()=>{if(ws!==mine)return;if(ready)end("over");else next();};
+  mine.onmessage=e=>{if(ws!==mine)return;let m;try{m=JSON.parse(typeof e.data==="string"?e.data:new TextDecoder().decode(e.data));}catch(_){return;}
    if(m.setupComplete&&!ready){clearTimeout(open);ready=true;ws.send(JSON.stringify({realtimeInput:{text:d.first}}));on.state("live");
     clock=setInterval(()=>{left--;quiet=playing.length||muted?0:quiet+1;on.tick(left,playing.length>0,muted);if(left<=0)end("time");else if(quiet>=45)end("quiet");},1000);}
+   if(m.toolCall)for(const f of m.toolCall.functionCalls||[])tool(mine,f);
    const c=m.serverContent;if(!c)return;
-   if(c.inputTranscription?.text){if(ai.trim())flush();you+=c.inputTranscription.text;quiet=0;}
-   if(c.outputTranscription?.text)ai+=c.outputTranscription.text;
+   if(c.inputTranscription?.text){if(ai.trim())flush();you+=c.inputTranscription.text;quiet=0;on.said(you,ai);}
+   if(c.outputTranscription?.text){ai+=c.outputTranscription.text;on.said(you,ai);}
    if(c.interrupted)silence();
    for(const p of c.modelTurn?.parts||[])if(/^audio\/pcm/.test(p.inlineData?.mimeType||""))play(p.inlineData.data);
   };
-  addEventListener("pagehide",leavePage);
- }catch(x){end(["mic","full"].includes(x.message)?x.message:"fail");}
+ }
+ // What the AI asks for during the call: a fact from the company's website, or the contact form.
+ async function tool(socket,f){
+  let response={result:"Not available"};quiet=0;
+  try{
+   if(f.name==="company_information"){const d=await call("look",{id,query:String(f.args?.query||"").slice(0,400)});response=d.results?.length?{results:d.results}:{result:"Nothing was found on the website for these words."};if(d.results?.length)on.pages(d.results);}
+   else if(f.name==="contact_form"){on.contact(String(f.args?.name||""),String(f.args?.phone||""));response={result:"The form is on the visitor's screen. The visitor checks the details and presses Send. Nothing was sent yet."};}
+  }catch(_){}
+  if(!done&&socket.readyState===1)socket.send(JSON.stringify({toolResponse:{functionResponses:[{id:f.id,name:f.name,response}]}}));
+ }
 }
 function build(){
  const t=words[look.language==="Urdu"?"ur":"en"],host=el("div");host.lang=look.language==="Urdu"?"ur":"en";
@@ -142,10 +161,15 @@ function build(){
   function choose(){pane.dir="ltr";const ur=button("pick","\u0627\u0631\u062f\u0648",()=>ring("Urdu"),"ur"),en=button("pick","English",()=>ring("English"),"en"),row=el("div","picks"),p1=el("p","small","\u0622\u067e \u0627\u06d2 \u0622\u0626\u06cc \u0633\u06d2 \u0628\u0627\u062a \u06a9\u0631\u06cc\u06ba \u06af\u06d2\u06d4 \u0622\u067e \u06a9\u06cc \u0622\u0648\u0627\u0632 \u06af\u0648\u06af\u0644 \u06a9\u06d2 \u0630\u0631\u06cc\u0639\u06d2 \u067e\u0631\u0627\u0633\u06cc\u0633 \u06c1\u0648\u06af\u06cc \u0627\u0648\u0631 \u06af\u0641\u062a\u06af\u0648 \u06a9\u06cc \u062a\u062d\u0631\u06cc\u0631 \u06c1\u0645\u0627\u0631\u06d2 \u067e\u0627\u0633 \u0631\u06c1\u06d2 \u06af\u06cc\u06d4"),h=el("p","ask2","\u0627\u067e\u0646\u06cc \u0632\u0628\u0627\u0646 \u0686\u0646\u06cc\u06ba");p1.dir=h.dir="rtl";p1.lang=h.lang="ur";row.append(ur,en);
    pane.replaceChildren(h,el("p","ask2","Choose your language"),row,p1,el("p","small","You will talk to an AI. Google processes your voice, and we keep the text of the call."));ur.focus();}
   function finish(language,why){live=null;if(card.hidden||why==="closed"){choose();return;}const note=el("p","state",why==="you"?t2.over:t2[why]||t2.over);note.setAttribute("role","status");const again=button("go wide",t2.again,choose);pane.replaceChildren(note,again);if(look.lead)pane.append(button("plain",t2.lead,()=>{close2();openLead();}));again.focus();}
-  function ring(language){t2=spoken[language];pane.dir=language==="Urdu"?"rtl":"ltr";const state=el("p","state",t2.ask),time=el("p","time",""),row=el("div","picks"),pulse=el("div","pulse");state.setAttribute("role","status");
-   const mute=button("pick",t2.mute,()=>{if(live){const m=live.mute();mute.textContent=m?t2.unmute:t2.mute;}}),stop=button("pick stop",t2.end,()=>live?.end());mute.disabled=true;row.append(mute,stop);pane.replaceChildren(pulse,state,time,row);stop.focus();
+  function ring(language){t2=spoken[language];pane.dir=language==="Urdu"?"rtl":"ltr";const said=el("p","said"),links=el("div","links"),lead=el("form","mini"),state=el("p","state",t2.ask),time=el("p","time",""),row=el("div","picks"),pulse=el("div","pulse");state.setAttribute("role","status");
+   const mute=button("pick",t2.mute,()=>{if(live){const m=live.mute();mute.textContent=m?t2.unmute:t2.mute;}}),stop=button("pick stop",t2.end,()=>live?.end());mute.disabled=true;row.append(mute,stop);said.dir="auto";said.hidden=links.hidden=lead.hidden=true;pane.replaceChildren(pulse,state,said,links,lead,time,row);stop.focus();
+   // Filled from what the visitor said; only the visitor sends it.
+   function contact(name,number){if(!look.lead)return;const w=words[language==="Urdu"?"ur":"en"],n=el("input"),p=el("input"),bad=el("p","bad"),send=el("button","go wide",w.save);n.type="text";n.maxLength=100;n.value=name.slice(0,100);n.placeholder=w.name;n.setAttribute("aria-label",w.name);p.type="tel";p.dir="ltr";p.maxLength=30;p.value=number.slice(0,30);p.placeholder=w.phone;p.setAttribute("aria-label",w.phone);send.type="submit";bad.setAttribute("role","alert");lead.noValidate=true;
+    lead.replaceChildren(n,p,el("p","small",w.agree),bad,send);lead.hidden=false;
+    lead.onsubmit=async e=>{e.preventDefault();if(send.disabled)return;send.disabled=true;bad.textContent="";try{const d=await call("leave",{name:n.value,phone:p.value,agree:true});if(d.saved)lead.replaceChildren(el("p","ok",w.thanks));else bad.textContent=d.message||w.fail;}catch(_){bad.textContent=w.fail;}finally{send.disabled=false;}};}
+   function pages(found){const seen=new Set();links.replaceChildren();for(const r of found){if(seen.has(r.url)||seen.size>1||!/^https:\/\//.test(r.url))continue;seen.add(r.url);const a=el("a","",r.page.split(" | ")[0]||r.url);a.href=r.url;a.target="_blank";a.rel="noopener";a.dir="auto";links.append(a);}links.hidden=!seen.size;}
    const put=text=>{if(state.textContent!==text)state.textContent=text;};
-   startCall(language,{control:c=>{live=c;},state:s=>{put(s==="live"?t2.listening:t2.connecting);if(s==="live"){mute.disabled=false;pulse.classList.add("on");}},
+   startCall(language,{contact,pages,said:(you,ai)=>{const text=(ai||you).trim();said.hidden=!text;said.classList.toggle("you",!ai.trim());said.textContent=text.length>220?"\u2026"+text.slice(-220):text;},control:c=>{live=c;},state:s=>{put(s==="live"?t2.listening:t2.connecting);if(s==="live"){mute.disabled=false;pulse.classList.add("on");}},
     tick:(left,speaking,muted)=>{put(speaking?t2.speaking:muted?t2.muted:t2.listening);time.textContent=Math.floor(left/60)+":"+String(left%60).padStart(2,"0");},end:why=>finish(language,why)}).catch(()=>finish(language,"mic"));}
   const close2=()=>{card.hidden=true;phone.hidden=false;live?.end();if(look.chat)open.hidden=false;};
   phone.addEventListener("click",()=>{if(!box.hidden)shut();card.hidden=false;phone.hidden=true;open.hidden=true;choose();});
