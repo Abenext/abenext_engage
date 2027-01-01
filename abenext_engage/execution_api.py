@@ -182,6 +182,24 @@ def callback_preview(follow_up,rule):
 
 
 @frappe.whitelist(methods=["POST"])
+def renew_time(follow_up,expected_modified):
+    """A missed follow-up gets the present time. It is approved afterwards like any other one."""
+    callback_gate()
+    from abenext_engage.gemini_setup import protected_post
+    if not protected_post() or not valid_id(follow_up):frappe.throw("Protected request required",frappe.PermissionError)
+    from zoneinfo import ZoneInfo
+    with lock():
+        doc=frappe.get_doc(FOLLOW,follow_up,for_update=True)
+        if doc.status!="Pending" or str(doc.modified)!=str(expected_modified) or frappe.db.exists(DT,live_job_id(follow_up)):
+            return {"renewed":False,"reason":"This follow-up was changed. Reload the page and try again."}
+        local=(now()+dt.timedelta(minutes=2)).astimezone(ZoneInfo(doc.timezone))
+        doc.due_date,doc.due_time=local.date().isoformat(),local.strftime("%H:%M:00")
+        doc.save(ignore_permissions=True)
+        frappe.db.commit()
+    return {"renewed":True}
+
+
+@frappe.whitelist(methods=["POST"])
 def authorize_callback(follow_up,rule,approval_digest,rule_revision,contact_permission=False,charges_confirmed=False,confirmation=None):
     callback_gate()
     from abenext_engage.gemini_setup import protected_post
@@ -205,10 +223,11 @@ def schedule(follow_up,rule,seen=None):
     record,config,rr,route,plan=exact_callback(follow_up,rule,for_update=True)
     if (seen is not None and seen!=(plan["digest"],rr)) or utc(plan["scheduled_utc"])<now()-dt.timedelta(minutes=5):
         raise ValueError("Callback approval or schedule changed; review again")
+    ring=dt.datetime.fromisoformat(plan["scheduled_local"])
     doc=frappe.get_doc({"doctype":DT,"follow_up":follow_up,"rule":rule,
              "action_type":"Callback","scheduled_utc":utc(plan["scheduled_utc"]).isoformat(timespec="microseconds"),
              "state":"Scheduled","attempts":0,"last_outcome":"Not attempted",
-             "reason":"Approved; will be called at this time","rule_revision":rr,
+             "reason":"Approved. Will be called on "+str(ring.day)+ring.strftime(" %b at %H:%M")+".","rule_revision":rr,
              "follow_revision":record["modified"],"mode":LIVE_MODE,"approval_digest":plan["digest"],
              "approval_until":plan["until"],"approved_route_digest":plan["route_digest"]})
     doc.flags.engage_callback_write=True

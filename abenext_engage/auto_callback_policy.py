@@ -19,16 +19,19 @@ def slot(call,now,is_open):
     return "late" if is_open and now-call<=LATE else "missed"
 
 
-def outlook(plan,now,*,allowed,live,rule,auto,ask,problem=None):
+def outlook(plan,now,*,allowed,live,rule,auto,ask,problem=None,open_now=True):
     """What will happen to a pending follow-up, for the list."""
-    def out(text,approve=False,kind="info"):return {"call_note":text,"call_note_kind":kind,"call_can_approve":approve}
+    def out(text,approve=False,kind="info"):return {"call_note":text,"call_note_kind":kind,"call_can_approve":approve,"call_can_renew":False,"call_link":""}
     if not allowed:return out("Follow-up calls are off. Turn them on in Voice Studio, step 2.",kind="warning")
     if not rule:return out("Add a callback rule in Automation first.",kind="warning")
     if problem or not plan:return out(problem or "This follow-up cannot be called.",kind="warning")
-    if now-plan["call"]>(LATE if auto else TOLERANCE):return out("The time has passed. Edit it and set a new time.",kind="warning")
+    if now-plan["call"]>(LATE if auto else TOLERANCE):
+        # Calling first: a new time alone would not help while it is off.
+        if not live:return {**out("Not called. Calling is off: turn it on in Voice Studio, step 3, then set a new time here.",kind="warning"),"call_link":"/engage_studio"}
+        return {**out("The time has passed without a call."+("" if auto else " It was not approved in time."),kind="warning"),"call_can_renew":True,"call_renew_label":"Call Now" if open_now else "Call in Working Hours"}
     local=dt.datetime.fromisoformat(plan["local"])
     when=str(local.day)+local.strftime(" %b, %H:%M")+(" (working hours)" if plan["call"]!=plan["planned"] else "")
-    if not live:return out("Calling is off. Turn it on in Voice Studio, step 3. Call time: "+when+".",kind="warning")
+    if not live:return {**out("Calling is off. Turn it on in Voice Studio, step 3. Call time: "+when+".",kind="warning"),"call_link":"/engage_studio"}
     if (ask or not auto) and plan["call"]-now>DAY:
         # One approval covers at most the next 24 hours.
         return out("Planned for "+when+". You can approve the call from one day before.")

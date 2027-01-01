@@ -67,6 +67,6 @@ def summary():
     if licence["name"] in ("Not activated","Read-only"):badge={"text":"Licence: "+licence["name"].lower(),"url":"/engage_licensing","locked":True}
     elif "Not set up" in (voice["name"],ai["name"]):badge={"text":"Setup incomplete","url":"/engage_onboarding","locked":True}
     elif live:badge={"text":"Live calling on","url":"/engage_studio","locked":False}
-    else:badge={"text":"Live calling off","url":"/engage_onboarding","locked":True}
+    else:badge={"text":"Live calling off","url":"/engage_studio","locked":True}
     return {"voice":voice,"ai":ai,"licence":licence,"live":live,"badge":badge,
             "recording":_safe(_recording,False),"agents":_safe(_agents,None)}

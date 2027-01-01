@@ -116,6 +116,20 @@
       note(submitted?"Callback not confirmed. Refresh and check Scheduled Callbacks before retrying.":"Callback check unavailable. Refresh and try the eligibility check again.","warning");
     }finally{busy=false;render();}
   }
+  // A missed follow-up: the present time first, then the usual approval. With standing approval it is called by itself.
+  async function callNow(row){
+    if(busy||!loaded||!csrf)return;
+    if(row.call_auto&&!await window.EngageNotice.confirm((row.call_renew_label==="Call Now"?"The AI agent will call this person in the next few minutes.":"The AI agent will call this person when working hours start again.")+" You accept the call charges.",row.call_renew_label+"?"))return;
+    busy=true;callbackFeedback.set(row.name,{text:"Setting the new time…",kind:"working"});render();
+    let problem="The new time was not saved. Reload the page and try again.";
+    try{
+      const done=await callbackApi("renew_time",{follow_up:row.name,expected_modified:row.modified},true);
+      if(done.renewed){problem="";callbackFeedback.delete(row.name);await refresh();}else problem=done.reason||problem;
+    }catch(_){if(!problem)problem="The time was changed. Reload the page.";}
+    finally{busy=false;if(problem)callbackFeedback.set(row.name,{text:problem,kind:"warning"});render();}
+    const fresh=rows.find(r=>r.name===row.name);
+    if(!problem&&fresh&&fresh.call_can_approve)await scheduleCallback(fresh);
+  }
   function render() {
     const query = id("e2-search").value.trim().toLowerCase();
     const matches = rows.filter(row => fields.some(field => String(label(field.dataset.e2Field,row[field.dataset.e2Field])).toLowerCase().includes(query)));
@@ -133,6 +147,13 @@
             if(row.call_can_approve&&!row.callback_state&&!note){
               const approve=document.createElement("button");approve.type="button";approve.className="engage-approve-call";approve.textContent="Approve Call";
               approve.disabled=!loaded||!csrf||busy;approve.addEventListener("click",()=>scheduleCallback(row));td.append(approve);
+            }
+            if(row.call_can_renew&&!row.callback_state&&!note){
+              const again=document.createElement("button");again.type="button";again.className="engage-approve-call";again.textContent=row.call_renew_label;
+              again.disabled=!loaded||!csrf||busy;again.addEventListener("click",()=>callNow(row));td.append(again);
+            }
+            if(row.call_link&&!row.callback_state&&!note){
+              const link=document.createElement("a");link.className="manual-link engage-call-link";link.href=row.call_link;link.textContent="Open Voice Studio";td.append(link);
             }
           }
         }

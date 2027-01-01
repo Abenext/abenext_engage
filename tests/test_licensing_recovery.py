@@ -115,8 +115,8 @@ class DashboardStatus(unittest.TestCase):
         html = Environment().from_string((ROOT / "abenext_engage/templates/engage/workspace.html").read_text()).render(
             workspace_page="dashboard", test_enabled=False, attempts=[],
             engage_status={"voice": card("Telnyx"), "ai": card("Google <Gemini>"), "licence": card("Active"), "live": False,
-                           "recording": False, "agents": 2, "badge": {"text": "Live calling off", "url": "/engage_onboarding", "locked": True}})
-        for text in ("Telnyx", "Google &lt;Gemini&gt;", "Live calling off", 'href="/engage_onboarding"'):
+                           "recording": False, "agents": 2, "badge": {"text": "Live calling off", "url": "/engage_studio", "locked": True}})
+        for text in ("Telnyx", "Google &lt;Gemini&gt;", "Live calling off", 'href="/engage_studio"'):
             self.assertIn(text, html)
         self.assertNotIn("Configuration required", html)
 

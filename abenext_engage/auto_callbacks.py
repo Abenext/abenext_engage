@@ -101,11 +101,14 @@ def explain(rows):
     if not open_rows:return
     allowed=callbacks_enabled()
     live=allowed and runtime_state().get("live_enabled") is True
+    from abenext_engage.calling_hours import is_open
     chosen,auto=rule(),enabled()
     for row in open_rows:
         plan=problem=None
         if chosen:
             try:plan=call_time(row["name"],chosen)
             except (ValueError,PermissionError) as exc:problem=CALLBACK_REASONS.get(str(exc),"This follow-up cannot be called. Check its contact and time.")
+        row["call_auto"]=auto
         row.update(outlook(plan,now(),allowed=allowed,live=live,rule=bool(chosen),auto=auto,
-                           ask=bool(auto and plan and unanswered(plan["contact"])),problem=problem))
+                           ask=bool(auto and plan and unanswered(plan["contact"])),problem=problem,
+                           open_now=bool(plan and is_open(now(),*plan["calling"]))))
