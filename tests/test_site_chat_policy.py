@@ -5,14 +5,15 @@ from abenext_engage import site_chat_policy as rules
 from abenext_engage.gemini_chat import ask
 
 ROOT=Path(__file__).resolve().parents[1]/"abenext_engage"
-GOOD={"on":True,"sites":["https://www.Shop.example/contact","shop.example"],"title":" ABC  Traders ","welcome":"Hello","color":"#c20d49","daily":200,"lead":True,"sources":[],"voice":False,"voice_daily":30,"voice_minutes":3,"learn":True,"ask":True,"urdu":False}
+GOOD={"on":True,"sites":["https://www.Shop.example/contact","shop.example"],"title":" ABC  Traders ","welcome":"Hello","color":"#c20d49","daily":200,"lead":True,"sources":[],"voice":False,"voice_daily":30,"voice_minutes":3,"learn":True,"ask":True,"urdu":False,"ball_style":"petals","ball_colors":["#ff1870","#8B3CFF","#00D2FF"]}
 
 
 class SiteChatTest(unittest.TestCase):
     def test_settings(self):
         clean=rules.validate(GOOD,lambda x:True)
         self.assertEqual((clean["sites"],clean["title"],clean["color"]),(["shop.example"],"ABC Traders","#C20D49"))
-        for bad in ({"sites":[]},{"sites":["*"]},{"sites":["localhost"]},{"color":"red;}"},{"daily":True},{"daily":9},{"on":1},{"voice":1},{"voice_daily":0},{"voice_minutes":10},{"on":False,"voice":True,"sites":[]},{"title":"x"*41}):
+        self.assertEqual((clean["ball_style"],clean["ball_colors"][0]),("petals","#FF1870"))
+        for bad in ({"ball_style":"x"},{"ball_style":None},{"ball_colors":["#FF1870"]},{"ball_colors":["#FF1870","#8B3CFF","red"]},{"ball_colors":"#FF1870"},{"sites":[]},{"sites":["*"]},{"sites":["localhost"]},{"color":"red;}"},{"daily":True},{"daily":9},{"on":1},{"voice":1},{"voice_daily":0},{"voice_minutes":10},{"on":False,"voice":True,"sites":[]},{"title":"x"*41}):
             with self.assertRaises(ValueError,msg=bad):rules.validate({**GOOD,**bad},lambda x:True)
         with self.assertRaises(ValueError):rules.validate({**GOOD,"sources":["x"]},lambda x:False)
 

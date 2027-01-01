@@ -143,7 +143,7 @@ def hello(key=None):
     agent=agent_of(channel())
     site_learn.refresh(data)
     from abenext_engage.e6_api import company_name
-    return {"title":data["title"] or company_name() or agent.agent_name,"welcome":data["welcome"],"color":data["color"],"lead":data["lead"] and not data["ask"],"ask":data["ask"],"urdu":data["urdu"],"language":agent.language if data["urdu"] else "English","chat":data["on"],"voice":data["voice"],"version":widget_version()}
+    return {"title":data["title"] or company_name() or agent.agent_name,"welcome":data["welcome"],"color":data["color"],"lead":data["lead"] and not data["ask"],"ask":data["ask"],"urdu":data["urdu"],"language":agent.language if data["urdu"] else "English","chat":data["on"],"voice":data["voice"],"ball_style":data["ball_style"],"ball_colors":data["ball_colors"],"version":widget_version()}
 
 
 def known(visitor):
@@ -413,7 +413,7 @@ def public(data):
     require_admin()
     own=str(frappe.local.site)
     return {k:v for k,v in data.items() if k!="key"}|{"today":messages_today(),"calls_today":min(data["voice_daily"],calls_today()),"website":site_learn.status(data["sites"]),"problem":frappe.cache.get_value("engage-site-problem"),
-        "code":'<script async src="https://'+own+'/assets/abenext_engage/chat.js" data-key="'+data["key"]+'"></script>' if data["key"] else ""}
+        "code":'<script async src="https://'+own+'/assets/abenext_engage/chat.js" data-key="'+data["key"]+'"></script>' if data["key"] else "","ball_original":rules.DEFAULT["ball_colors"]}
 
 
 @frappe.whitelist(methods=["GET"])

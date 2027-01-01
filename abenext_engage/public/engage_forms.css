@@ -323,3 +323,21 @@ body.engage-workspace #site-chat-code{font:13px/20px ui-monospace,Menlo,Consolas
 body.engage-workspace .site-chat-read{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px}
 body.engage-workspace .site-chat-read p{flex:1 1 260px}
 body.engage-workspace .site-chat-problem:not([hidden]){margin:0;padding:12px 14px;border:1px solid #FECDCA;border-radius:10px;background:#FEF3F2;color:#912018;font-size:14px;line-height:1.5;overflow-wrap:anywhere}
+
+/* Website call: choose the animation and its colours. */
+body.engage-workspace .site-balls{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+body.engage-workspace .site-ball{position:relative;display:flex;flex-direction:column;align-items:center;margin:0;padding:4px 8px 12px;border:1px solid #CBD5E1;border-radius:12px;background:#fff;cursor:pointer;transition:border-color .2s ease,box-shadow .2s ease}
+body.engage-workspace .site-ball:hover{border-color:#C20D49}
+body.engage-workspace .site-ball:has(:checked){border-color:#C20D49;box-shadow:0 0 0 1px #C20D49}
+body.engage-workspace .site-ball:has(:focus-visible){outline:3px solid #C20D49;outline-offset:2px}
+body.engage-workspace .site-ball input{position:absolute;top:10px;left:10px;width:18px;height:18px;min-height:0;margin:0;accent-color:#C20D49}
+body.engage-workspace .site-ball-view{display:block;width:100%;max-width:150px;aspect-ratio:1}
+body.engage-workspace .site-ball-view canvas{display:block;width:100%;height:100%}
+body.engage-workspace .site-ball-name{font:600 14px/20px Inter,system-ui,sans-serif;color:#000B20;text-align:center}
+body.engage-workspace .site-ball-colors{display:grid;grid-template-columns:repeat(3,minmax(0,1fr)) auto;gap:12px;align-items:end;margin-top:16px}
+body.engage-workspace .site-ball-colors .studio-field{margin:0}
+body.engage-workspace .site-ball-colors input{width:100%;height:44px;min-height:44px;padding:5px;cursor:pointer}
+body.engage-workspace #site-chat input[type=color]::-webkit-color-swatch-wrapper{padding:0}
+body.engage-workspace #site-chat input[type=color]::-webkit-color-swatch{border:0;border-radius:5px}
+body.engage-workspace .site-ball-colors button{min-height:44px;margin:0}
+@media(max-width:620px){body.engage-workspace .site-ball-colors{grid-template-columns:repeat(3,minmax(0,1fr))}body.engage-workspace .site-ball-colors button{grid-column:1/-1}body.engage-workspace .site-ball{padding:28px 4px 10px}body.engage-workspace .site-ball-name{font-size:13px}}

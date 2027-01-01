@@ -3,7 +3,8 @@
 // Plain ASCII, so that it reads the same on a page with any character set.
 (() => {
 "use strict";
-const me=document.currentScript;if(!me||window.AbenextEngageChat)return;window.AbenextEngageChat=true;
+const me=document.currentScript,show=!!me&&"ball" in me.dataset; // data-ball: only the ball, for the owner's settings page
+if(!me||(window.AbenextEngageChat&&!show))return;if(!show)window.AbenextEngageChat=true;
 const key=me.dataset.key||"",base=new URL(me.src).origin+"/api/method/abenext_engage.site_chat.";
 const hex=()=>Array.from(crypto.getRandomValues(new Uint8Array(16)),n=>n.toString(16).padStart(2,"0")).join("");
 const slot="abenext-engage-chat:"+key;
@@ -67,35 +68,52 @@ const spoken={English:{connecting:"Connecting\u2026",listening:"Listening. Pleas
  Urdu:{connecting:"\u06a9\u0627\u0644 \u0645\u0644 \u0631\u06c1\u06cc \u06c1\u06d2\u2026",listening:"\u0633\u0646 \u0631\u06c1\u0627 \u06c1\u06d2\u06d4 \u0628\u0627\u062a \u06a9\u06cc\u062c\u06cc\u06d2\u06d4",speaking:"\u0627\u06d2 \u0622\u0626\u06cc \u0628\u0648\u0644 \u0631\u06c1\u0627 \u06c1\u06d2\u2026",muted:"\u0622\u067e \u06a9\u0627 \u0645\u0627\u0626\u06cc\u06a9 \u0628\u0646\u062f \u06c1\u06d2\u06d4",end:"\u06a9\u0627\u0644 \u062e\u062a\u0645 \u06a9\u0631\u06cc\u06ba",mute:"\u0645\u0627\u0626\u06cc\u06a9 \u0628\u0646\u062f \u06a9\u0631\u06cc\u06ba",unmute:"\u0645\u0627\u0626\u06cc\u06a9 \u06a9\u06be\u0648\u0644\u06cc\u06ba",again:"\u062f\u0648\u0628\u0627\u0631\u06c1 \u06a9\u0627\u0644 \u06a9\u0631\u06cc\u06ba",lead:"\u0627\u067e\u0646\u0627 \u0646\u0627\u0645 \u0627\u0648\u0631 \u0646\u0645\u0628\u0631 \u0686\u06be\u0648\u0691\u06cc\u06ba",mic:"\u0645\u0627\u0626\u06cc\u06a9 \u0627\u0633\u062a\u0639\u0645\u0627\u0644 \u0646\u06c1\u06cc\u06ba \u06c1\u0648 \u0633\u06a9\u0627\u06d4 \u0628\u0631\u0627\u0624\u0632\u0631 \u0645\u06cc\u06ba \u0627\u0633 \u0648\u06cc\u0628 \u0633\u0627\u0626\u0679 \u06a9\u0648 \u0645\u0627\u0626\u06cc\u06a9 \u06a9\u06cc \u0627\u062c\u0627\u0632\u062a \u062f\u06cc\u06ba\u060c \u067e\u06be\u0631 \u062f\u0648\u0628\u0627\u0631\u06c1 \u06a9\u0648\u0634\u0634 \u06a9\u0631\u06cc\u06ba\u06d4",full:"\u0627\u0628\u06be\u06cc \u0645\u0632\u06cc\u062f \u06a9\u0627\u0644 \u0646\u06c1\u06cc\u06ba \u06c1\u0648 \u0633\u06a9\u062a\u06cc\u06d4 \u062a\u06be\u0648\u0691\u06cc \u062f\u06cc\u0631 \u0628\u0639\u062f \u06a9\u0648\u0634\u0634 \u06a9\u0631\u06cc\u06ba\u06d4",fail:"\u06a9\u0627\u0644 \u0646\u06c1\u06cc\u06ba \u0645\u0644 \u0633\u06a9\u06cc\u06d4 \u062f\u0648\u0628\u0627\u0631\u06c1 \u06a9\u0648\u0634\u0634 \u06a9\u0631\u06cc\u06ba\u06d4",over:"\u06a9\u0627\u0644 \u062e\u062a\u0645 \u06c1\u0648 \u06af\u0626\u06cc\u06d4 \u0634\u06a9\u0631\u06cc\u06c1\u06d4",time:"\u0627\u0633 \u06a9\u0627\u0644 \u06a9\u0627 \u0648\u0642\u062a \u067e\u0648\u0631\u0627 \u06c1\u0648 \u06af\u06cc\u0627\u06d4 \u0622\u067e \u062f\u0648\u0628\u0627\u0631\u06c1 \u06a9\u0627\u0644 \u06a9\u0631 \u0633\u06a9\u062a\u06d2 \u06c1\u06cc\u06ba\u06d4",quiet:"\u062e\u0627\u0645\u0648\u0634\u06cc \u06a9\u06cc \u0648\u062c\u06c1 \u0633\u06d2 \u06a9\u0627\u0644 \u062e\u062a\u0645 \u06c1\u0648 \u06af\u0626\u06cc\u06d4",ask:"\u0645\u0627\u0626\u06cc\u06a9 \u06a9\u06cc \u0627\u062c\u0627\u0632\u062a \u062f\u06cc\u06ba\u2026"}};
 
 /* A voice call with the AI. The server gives a token for one call; the sound then goes straight to Google. */
-/* The ball of light during a call. It moves with the sound: the visitor's voice and the AI's. */
-const PINK=[255,24,112],VIOLET=[139,60,255],BLUE=[40,110,255],CYAN=[0,210,255],MAGENTA=[225,50,235];
-function glow(levels){
- const c=el("canvas","orb"),g=c.getContext("2d"),size=168,dpr=Math.min(2,window.devicePixelRatio||1),R=54,still=matchMedia("(prefers-reduced-motion:reduce)").matches;
- c.width=c.height=size*dpr;c.setAttribute("aria-hidden","true");if(!g)return c;
+/* The ball during a call. It moves with the sound: the visitor's voice and the AI's. The owner chooses the style and three colours. */
+const tone=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16));
+function blend(a,b){const m=a.map((v,i)=>(v+b[i])/2),top=Math.max(...m)||1,want=Math.max(...a,...b);return m.map(v=>Math.round(v*want/top));} // as bright as the brighter one
+function glow(levels,design){
+ const c=el("canvas","orb"),g=c.getContext("2d"),size=168,dpr=Math.min(2,window.devicePixelRatio||1),R=54,still=matchMedia("(prefers-reduced-motion:reduce)").matches,WHITE=[255,255,255];
+ c.width=c.height=size*dpr;c.setAttribute("aria-hidden","true");c.start=c.redraw=()=>{};if(!g)return c;
  const rgba=(h,a)=>"rgba("+h.join(",")+","+a+")";
  let time=0,last=0,you=0,ai=0,on=0;
  function spot(x,y,radius,h,a){const f=g.createRadialGradient(x,y,0,x,y,radius);f.addColorStop(0,rgba(h,a));f.addColorStop(.45,rgba(h,a*.6));f.addColorStop(1,rgba(h,0));g.fillStyle=f;g.fillRect(x-radius,y-radius,2*radius,2*radius);}
- function draw(){
-  const loud=Math.max(you,ai),r=R*(1+.1*loud),turn=time*.6;g.setTransform(dpr,0,0,dpr,size*dpr/2,size*dpr/2);g.clearRect(-size/2,-size/2,size,size);
-  // the light around the ball, in the colour of the side that it shines from
-  [[PINK,0],[VIOLET,2.1],[CYAN,3.9]].forEach(([h,p])=>spot(Math.cos(turn+p)*r*.3,Math.sin(turn+p)*r*.3,r*1.2,h,(.2+.25*loud)*(.5+.5*on)));
-  g.save();g.beginPath();g.arc(0,0,r,0,7);g.clip();g.fillStyle=rgba(VIOLET,1);g.fillRect(-r,-r,2*r,2*r);
-  // Pink and cyan stay on opposite sides: mixed, they would turn grey.
-  [[BLUE,3.2,.55,1],[CYAN,3.9,.75,.85],[MAGENTA,1,.5,.9],[PINK,0,.66,1.15],[PINK,-.9,.8,.7]].forEach(([h,p,d,w],i)=>{const q=turn+p+.35*Math.sin(time*.9+i*1.7),f=r*(d+.1*Math.sin(time*1.1+i*2));spot(Math.cos(q)*f,Math.sin(q)*f,r*w,h,1);});
-  const shine=g.createRadialGradient(0,-r*.8,0,0,-r*.8,r*.75);shine.addColorStop(0,"rgba(255,255,255,.5)");shine.addColorStop(1,"rgba(255,255,255,0)");g.fillStyle=shine;g.fillRect(-r,-r,2*r,2*r);
-  // waves: higher when somebody speaks
+ const fill=(r,f)=>{g.fillStyle=f;g.fillRect(-r,-r,2*r,2*r);};
+ function waves(r,loud){
   g.lineCap="round";const e=r*.82;
-  for(let w=2;w>=0;w--){const high=r*(.05+.52*loud)*(1-.25*w),fade=g.createLinearGradient(-e,0,e,0),a=(1-.3*w)*(.45+.55*on);fade.addColorStop(0,"rgba(255,255,255,0)");fade.addColorStop(.25,"rgba(255,255,255,"+a+")");fade.addColorStop(.75,"rgba(255,255,255,"+a+")");fade.addColorStop(1,"rgba(255,255,255,0)");
+  for(let w=2;w>=0;w--){const high=r*(.05+.52*loud)*(1-.25*w),fade=g.createLinearGradient(-e,0,e,0),a=(1-.3*w)*(.45+.55*on);fade.addColorStop(0,rgba(WHITE,0));fade.addColorStop(.25,rgba(WHITE,a));fade.addColorStop(.75,rgba(WHITE,a));fade.addColorStop(1,rgba(WHITE,0));
    g.beginPath();for(let x=-e;x<=e;x+=1.5){const n=x/e;g.lineTo(x,Math.sin(n*(3.4+w)+time*(2.1+w*.6)+w*1.5)*high*(1-n*n)**2);}
    g.strokeStyle=fade;g.globalAlpha=.25;g.lineWidth=6;g.stroke();g.globalAlpha=1;g.lineWidth=2.4-.5*w;g.stroke();}
-  g.restore();
+ }
+ // Four soft leaves that turn over each other.
+ function petals(r,loud,sets){
+  sets.forEach(([h1,h2],i)=>{const bend=.07+.17*loud;g.save();g.rotate(time*(.5+.1*i)*(i%2?-1:1)+i*1.57);g.beginPath();
+   for(let k=0;k<=72;k++){const t=k/72*Math.PI*2,d=r*.9*(1+bend*Math.sin(2*t+time*1.3+i)+bend*.6*Math.sin(3*t-time*1.7+i*2));g.lineTo(Math.cos(t)*d+r*.1,Math.sin(t)*d);}
+   const f=g.createLinearGradient(-r,0,r,0);f.addColorStop(0,rgba(h1,.95));f.addColorStop(.5,rgba(h1,.45));f.addColorStop(1,rgba(h2,.06));g.fillStyle=f;g.fill();g.restore();});
+  spot(0,0,r*(.6+.3*loud),WHITE,.95);
+ }
+ function draw(){
+  const look=design(),[A,B,C]=look.colors.map(tone),AB=blend(A,B),BC=blend(B,C),loud=Math.max(you,ai),r=R*(1+.1*loud),turn=time*.6;
+  g.setTransform(dpr,0,0,dpr,size*dpr/2,size*dpr/2);g.clearRect(-size/2,-size/2,size,size);
+  // the light around the ball, in the colour of the side that it shines from
+  [[A,0],[B,2.1],[C,3.9]].forEach(([h,p])=>spot(Math.cos(turn+p)*r*.3,Math.sin(turn+p)*r*.3,r*1.2,h,(.2+.25*loud)*(.5+.5*on)));
+  if(look.style==="petals"){petals(r,loud,[[A,AB],[C,BC],[B,A],[BC,C]]);return;}
+  g.save();g.beginPath();g.arc(0,0,r,0,7);g.clip();fill(r,rgba(B,1));
+  if(look.style==="wheel"&&g.createConicGradient){
+   const f=g.createConicGradient(turn*1.3,0,0);[A,AB,B,BC,C,BC,B,AB,A].forEach((h,i)=>f.addColorStop(i/8,rgba(h,1)));fill(r,f);
+   spot(Math.cos(-time)*r*.12*loud,Math.sin(-time)*r*.12*loud,r*(.62+.4*loud),WHITE,1);spot(0,0,r*.3,WHITE,1);g.restore();return;}
+  // The first and the third colour stay on opposite sides: mixed, they would turn grey.
+  [[BC,3.2,.55,1],[C,3.9,.75,.85],[AB,1,.5,.9],[A,0,.66,1.15],[A,-.9,.8,.7]].forEach(([h,p,d,w],i)=>{const q=turn+p+.35*Math.sin(time*.9+i*1.7),f=r*(d+.1*Math.sin(time*1.1+i*2));spot(Math.cos(q)*f,Math.sin(q)*f,r*w,h,1);});
+  const shine=g.createRadialGradient(0,-r*.8,0,0,-r*.8,r*.75);shine.addColorStop(0,rgba(WHITE,.5));shine.addColorStop(1,rgba(WHITE,0));fill(r,shine);
+  waves(r,loud);g.restore();
  }
  function frame(now){
   if(!c.isConnected)return;requestAnimationFrame(frame);const step=Math.min(.05,(now-last)/1000||0);last=now;if(!c.offsetWidth)return;
   const l=levels(),near=(a,b)=>a+(b-a)*(1-Math.exp(-step*(b>a?18:6)));you=near(you,l.you);ai=near(ai,l.ai);on=near(on,l.ready?1:0);time+=step*(.7+1.6*Math.max(you,ai));draw();}
  c.start=()=>{if(still){time=2;on=1;draw();}else requestAnimationFrame(frame);};
+ c.redraw=()=>{if(still)draw();};
  return c;
 }
+if(show){window.EngageVoiceBall=glow;return;}
 const LIVE="wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContentConstrained?access_token=";
 const MIC='registerProcessor("engage-mic",class extends AudioWorkletProcessor{process(i){const c=i[0][0];if(c)this.port.postMessage(c.slice());return true;}});';
 const b64=bytes=>{let s="";for(let i=0;i<bytes.length;i+=8192)s+=String.fromCharCode(...bytes.subarray(i,i+8192));return btoa(s);};
@@ -236,7 +254,7 @@ function build(opened){
   // First the details, then the language: the call itself must start inside a click.
   function begin(){if(look.ask&&!talk.known){pane.dir="ltr";const f=gate(choose);pane.replaceChildren(f);f.start();}else choose();}
   function finish(language,why){live=null;if(why==="who"){talk.known=false;keep();begin();return;}if(card.hidden||why==="closed"){choose();return;}const note=el("p","state",why==="you"?t2.over:t2[why]||t2.over);note.setAttribute("role","status");const again=button("go wide",t2.again,look.urdu?choose:()=>ring("English"));pane.replaceChildren(note,again);if(look.lead)pane.append(button("plain",t2.lead,()=>{close2();openLead();}));again.focus();}
-  function ring(language){t2=spoken[language];pane.dir=language==="Urdu"?"rtl":"ltr";const said=el("p","said"),links=el("div","links"),lead=el("form","mini"),state=el("p","state",t2.ask),time=el("p","time",""),row=el("div","picks"),orb=glow(()=>live?.levels()||{ready:false,you:0,ai:0});state.setAttribute("role","status");
+  function ring(language){t2=spoken[language];pane.dir=language==="Urdu"?"rtl":"ltr";const said=el("p","said"),links=el("div","links"),lead=el("form","mini"),state=el("p","state",t2.ask),time=el("p","time",""),row=el("div","picks"),orb=glow(()=>live?.levels()||{ready:false,you:0,ai:0},()=>({style:look.ball_style,colors:look.ball_colors}));state.setAttribute("role","status");
    const mute=button("pick",t2.mute,()=>{if(live){const m=live.mute();mute.textContent=m?t2.unmute:t2.mute;}}),stop=button("pick stop",t2.end,()=>live?.end());mute.disabled=true;row.append(mute,stop);said.dir="auto";said.hidden=links.hidden=lead.hidden=true;pane.replaceChildren(orb,state,said,links,lead,time,row);orb.start();stop.focus();
    // Filled from what the visitor said; only the visitor sends it.
    function contact(name,number){if(!look.lead)return;const w=words[language==="Urdu"?"ur":"en"],n=el("input"),p=el("input"),bad=el("p","bad"),send=el("button","go wide",w.save);n.type="text";n.maxLength=100;n.value=name.slice(0,100);n.placeholder=w.name;n.setAttribute("aria-label",w.name);p.type="tel";p.dir="ltr";p.maxLength=30;p.value=number.slice(0,30);p.placeholder=w.phone;p.setAttribute("aria-label",w.phone);send.type="submit";bad.setAttribute("role","alert");lead.noValidate=true;
