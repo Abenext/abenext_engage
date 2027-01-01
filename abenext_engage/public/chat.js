@@ -52,8 +52,7 @@ textarea{height:46px}::placeholder{color:#64748B}
 .both{display:flex;justify-content:space-between;gap:12px}.both span{min-width:0}.mid{justify-content:center}.strong{font-size:16px;font-weight:700}.gate .bad{font-weight:400}
 .must{color:#B42318}.step{flex:1;justify-content:flex-start}.swap{min-height:34px;padding:0 12px;border:1px solid currentColor;border-radius:17px;font-size:13px;font-weight:600}
 .wide{width:100%}.plain{min-height:40px;text-decoration:underline;color:#334155}
-.pulse{width:64px;height:64px;margin:4px auto;border-radius:50%;background:var(--c);opacity:.3}.pulse.on{opacity:1}
-@media(prefers-reduced-motion:no-preference){.pulse.on{animation:beat 1.6s ease-in-out infinite}@keyframes beat{50%{transform:scale(.86);opacity:.7}}}
+.orb{display:block;width:168px;height:168px;margin:-10px auto -8px;pointer-events:none}
 @media(max-width:480px){.box{inset:0;width:100%;max-width:none;height:100dvh;max-height:none;border-radius:0}.card{inset:auto 0 0 0;height:auto;border-radius:16px 16px 0 0}}
 @media(prefers-reduced-motion:no-preference){.open{transition:transform .2s ease,box-shadow .2s ease;animation:arrive .45s cubic-bezier(.2,1.3,.4,1) backwards}.open:not(.dial){animation-delay:.1s}.tag{transition:max-width .3s ease,opacity .2s ease,padding .3s ease}
 @keyframes arrive{from{transform:translateY(24px) scale(.6);opacity:0}}
@@ -68,6 +67,35 @@ const spoken={English:{connecting:"Connecting\u2026",listening:"Listening. Pleas
  Urdu:{connecting:"\u06a9\u0627\u0644 \u0645\u0644 \u0631\u06c1\u06cc \u06c1\u06d2\u2026",listening:"\u0633\u0646 \u0631\u06c1\u0627 \u06c1\u06d2\u06d4 \u0628\u0627\u062a \u06a9\u06cc\u062c\u06cc\u06d2\u06d4",speaking:"\u0627\u06d2 \u0622\u0626\u06cc \u0628\u0648\u0644 \u0631\u06c1\u0627 \u06c1\u06d2\u2026",muted:"\u0622\u067e \u06a9\u0627 \u0645\u0627\u0626\u06cc\u06a9 \u0628\u0646\u062f \u06c1\u06d2\u06d4",end:"\u06a9\u0627\u0644 \u062e\u062a\u0645 \u06a9\u0631\u06cc\u06ba",mute:"\u0645\u0627\u0626\u06cc\u06a9 \u0628\u0646\u062f \u06a9\u0631\u06cc\u06ba",unmute:"\u0645\u0627\u0626\u06cc\u06a9 \u06a9\u06be\u0648\u0644\u06cc\u06ba",again:"\u062f\u0648\u0628\u0627\u0631\u06c1 \u06a9\u0627\u0644 \u06a9\u0631\u06cc\u06ba",lead:"\u0627\u067e\u0646\u0627 \u0646\u0627\u0645 \u0627\u0648\u0631 \u0646\u0645\u0628\u0631 \u0686\u06be\u0648\u0691\u06cc\u06ba",mic:"\u0645\u0627\u0626\u06cc\u06a9 \u0627\u0633\u062a\u0639\u0645\u0627\u0644 \u0646\u06c1\u06cc\u06ba \u06c1\u0648 \u0633\u06a9\u0627\u06d4 \u0628\u0631\u0627\u0624\u0632\u0631 \u0645\u06cc\u06ba \u0627\u0633 \u0648\u06cc\u0628 \u0633\u0627\u0626\u0679 \u06a9\u0648 \u0645\u0627\u0626\u06cc\u06a9 \u06a9\u06cc \u0627\u062c\u0627\u0632\u062a \u062f\u06cc\u06ba\u060c \u067e\u06be\u0631 \u062f\u0648\u0628\u0627\u0631\u06c1 \u06a9\u0648\u0634\u0634 \u06a9\u0631\u06cc\u06ba\u06d4",full:"\u0627\u0628\u06be\u06cc \u0645\u0632\u06cc\u062f \u06a9\u0627\u0644 \u0646\u06c1\u06cc\u06ba \u06c1\u0648 \u0633\u06a9\u062a\u06cc\u06d4 \u062a\u06be\u0648\u0691\u06cc \u062f\u06cc\u0631 \u0628\u0639\u062f \u06a9\u0648\u0634\u0634 \u06a9\u0631\u06cc\u06ba\u06d4",fail:"\u06a9\u0627\u0644 \u0646\u06c1\u06cc\u06ba \u0645\u0644 \u0633\u06a9\u06cc\u06d4 \u062f\u0648\u0628\u0627\u0631\u06c1 \u06a9\u0648\u0634\u0634 \u06a9\u0631\u06cc\u06ba\u06d4",over:"\u06a9\u0627\u0644 \u062e\u062a\u0645 \u06c1\u0648 \u06af\u0626\u06cc\u06d4 \u0634\u06a9\u0631\u06cc\u06c1\u06d4",time:"\u0627\u0633 \u06a9\u0627\u0644 \u06a9\u0627 \u0648\u0642\u062a \u067e\u0648\u0631\u0627 \u06c1\u0648 \u06af\u06cc\u0627\u06d4 \u0622\u067e \u062f\u0648\u0628\u0627\u0631\u06c1 \u06a9\u0627\u0644 \u06a9\u0631 \u0633\u06a9\u062a\u06d2 \u06c1\u06cc\u06ba\u06d4",quiet:"\u062e\u0627\u0645\u0648\u0634\u06cc \u06a9\u06cc \u0648\u062c\u06c1 \u0633\u06d2 \u06a9\u0627\u0644 \u062e\u062a\u0645 \u06c1\u0648 \u06af\u0626\u06cc\u06d4",ask:"\u0645\u0627\u0626\u06cc\u06a9 \u06a9\u06cc \u0627\u062c\u0627\u0632\u062a \u062f\u06cc\u06ba\u2026"}};
 
 /* A voice call with the AI. The server gives a token for one call; the sound then goes straight to Google. */
+/* The ball of light during a call. It moves with the sound: the visitor's voice and the AI's. */
+const HUES=[[34,211,238],[99,102,241],[236,72,153],[45,212,160],[168,85,247]];
+function glow(color,levels){
+ const c=el("canvas","orb"),g=c.getContext("2d"),size=168,dpr=Math.min(2,window.devicePixelRatio||1),R=50,still=matchMedia("(prefers-reduced-motion:reduce)").matches;
+ c.width=c.height=size*dpr;c.setAttribute("aria-hidden","true");if(!g)return c;
+ const hues=[[1,3,5].map(i=>parseInt(color.slice(i,i+2),16)),...HUES],rgba=(h,a)=>"rgba("+h.join(",")+","+a+")";
+ let time=0,last=0,you=0,ai=0,on=0;
+ function spot(x,y,radius,h,a){const f=g.createRadialGradient(x,y,0,x,y,radius);f.addColorStop(0,rgba(h,a));f.addColorStop(.5,rgba(h,a*.45));f.addColorStop(1,rgba(h,0));g.fillStyle=f;g.fillRect(x-radius,y-radius,2*radius,2*radius);}
+ function draw(){
+  const loud=Math.max(you,ai),r=R*(1+.13*loud);g.setTransform(dpr,0,0,dpr,size*dpr/2,size*dpr/2);g.clearRect(-size/2,-size/2,size,size);
+  // the light around the ball
+  hues.slice(0,4).forEach((h,i)=>{const a=time*.5+i*Math.PI/2;spot(Math.cos(a)*r*.3,Math.sin(a)*r*.3,r*1.3,h,(.14+.3*loud)*(.5+.5*on));});
+  g.save();g.beginPath();g.arc(0,0,r,0,7);g.clip();
+  const base=g.createRadialGradient(0,-r*.3,0,0,0,r);base.addColorStop(0,"#1B1F4B");base.addColorStop(1,"#070A1E");g.fillStyle=base;g.fillRect(-r,-r,2*r,2*r);
+  g.globalCompositeOperation="screen";
+  hues.forEach((h,i)=>{const a=time*(.55+.13*i)*(i%2?-1:1)+i*1.05,d=r*(.52+.14*Math.sin(time*.7+i*2));spot(Math.cos(a)*d,Math.sin(a*1.15)*d,r*(.74+.12*loud),h,.5+.25*on);});
+  // waves of light: higher when somebody speaks
+  for(let w=0;w<4;w++){const h=hues[(w*2+1)%hues.length],high=r*(.07+.62*loud)*(1-.17*w);g.beginPath();for(let x=-r;x<=r;x+=2){const n=x/r,fade=(1-n*n)**2,y=Math.sin(n*(3.2+w*.9)+time*(2.1+w*.5)+w*1.4)*high*fade;x===-r?g.moveTo(x,y):g.lineTo(x,y);}
+   g.lineWidth=6;g.strokeStyle=rgba(h,.22);g.stroke();g.lineWidth=1.6;g.strokeStyle="rgba(255,255,255,"+(.75-.13*w)*(.35+.65*on)+")";g.stroke();}
+  g.globalCompositeOperation="source-over";
+  const shine=g.createRadialGradient(-r*.3,-r*.62,0,-r*.3,-r*.62,r*.6);shine.addColorStop(0,"rgba(255,255,255,.5)");shine.addColorStop(1,"rgba(255,255,255,0)");g.fillStyle=shine;g.fillRect(-r,-r,2*r,2*r);
+  const rim=g.createRadialGradient(0,0,r*.8,0,0,r);rim.addColorStop(0,"rgba(255,255,255,0)");rim.addColorStop(1,"rgba(255,255,255,.35)");g.fillStyle=rim;g.fillRect(-r,-r,2*r,2*r);g.restore();
+ }
+ function frame(now){
+  if(!c.isConnected)return;requestAnimationFrame(frame);const step=Math.min(.05,(now-last)/1000||0);last=now;if(!c.offsetWidth)return;
+  const l=levels(),near=(a,b)=>a+(b-a)*(1-Math.exp(-step*(b>a?18:6)));you=near(you,l.you);ai=near(ai,l.ai);on=near(on,l.ready?1:0);time+=step*(.7+1.6*Math.max(you,ai));draw();}
+ c.start=()=>{if(still){time=2;on=1;draw();}else requestAnimationFrame(frame);};
+ return c;
+}
 const LIVE="wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContentConstrained?access_token=";
 const MIC='registerProcessor("engage-mic",class extends AudioWorkletProcessor{process(i){const c=i[0][0];if(c)this.port.postMessage(c.slice());return true;}});';
 const b64=bytes=>{let s="";for(let i=0;i<bytes.length;i+=8192)s+=String.fromCharCode(...bytes.subarray(i,i+8192));return btoa(s);};
@@ -83,11 +111,11 @@ async function startCall(language,on){
  function end(why){if(done)return;done=true;clearInterval(clock);clearTimeout(open);removeEventListener("pagehide",leavePage);silence();node?.disconnect();source?.disconnect();stream?.getTracks().forEach(t=>t.stop());if(ws&&ws.readyState<2)ws.close(1000,"done");ctx.close().catch(()=>{});report();on.end(why);}
  const leavePage=()=>end("closed");
  function play(data){const raw=atob(data),pcm=new Float32Array(raw.length>>1);for(let i=0;i<pcm.length;i++){let v=raw.charCodeAt(2*i)|raw.charCodeAt(2*i+1)<<8;if(v>32767)v-=65536;pcm[i]=v/32768;}
-  if(!pcm.length)return;const buffer=ctx.createBuffer(1,pcm.length,24000),n=ctx.createBufferSource();buffer.copyToChannel(pcm,0);n.buffer=buffer;n.connect(ctx.destination);playAt=Math.max(playAt,ctx.currentTime+.06);n.start(playAt);playAt+=buffer.duration;playing.push(n);n.onended=()=>{playing=playing.filter(x=>x!==n);};}
+  if(!pcm.length)return;const buffer=ctx.createBuffer(1,pcm.length,24000),n=ctx.createBufferSource();buffer.copyToChannel(pcm,0);n.buffer=buffer;n.connect(ear);playAt=Math.max(playAt,ctx.currentTime+.06);n.start(playAt);playAt+=buffer.duration;playing.push(n);n.onended=()=>{playing=playing.filter(x=>x!==n);};}
  // The microphone's own rate becomes 16 kHz, 100 ms at a time.
- let count=0,sum=0,seen=0;const out=new Int16Array(1600);let fill=0;const step=ctx.sampleRate/16000;
- function mic(samples){if(!ready||ws.readyState!==1)return;for(const v of samples){sum+=v;seen++;if(++count>=step){count-=step;const s=Math.max(-1,Math.min(1,muted?0:sum/seen));sum=seen=0;out[fill++]=s*32767;if(fill===1600){fill=0;ws.send(JSON.stringify({realtimeInput:{audio:{mimeType:"audio/pcm;rate=16000",data:b64(new Uint8Array(out.buffer))}}}));}}}}
- const api={end:()=>end("you"),mute(){muted=!muted;return muted;}};
+ const ear=ctx.createAnalyser(),wave=new Uint8Array(512);ear.fftSize=512;ear.connect(ctx.destination);let heard=0,count=0,sum=0,seen=0;const out=new Int16Array(1600);let fill=0;const step=ctx.sampleRate/16000;
+ function mic(samples){if(!ready||ws.readyState!==1)return;let power=0;for(const v of samples)power+=v*v;heard=Math.max(heard*.8,Math.sqrt(power/samples.length));for(const v of samples){sum+=v;seen++;if(++count>=step){count-=step;const s=Math.max(-1,Math.min(1,muted?0:sum/seen));sum=seen=0;out[fill++]=s*32767;if(fill===1600){fill=0;ws.send(JSON.stringify({realtimeInput:{audio:{mimeType:"audio/pcm;rate=16000",data:b64(new Uint8Array(out.buffer))}}}));}}}}
+ const api={end:()=>end("you"),mute(){muted=!muted;return muted;},levels(){let power=0;if(playing.length){ear.getByteTimeDomainData(wave);for(const v of wave)power+=((v-128)/128)**2;}return {ready,you:muted?0:Math.min(1,Math.max(0,heard-.008)*7),ai:Math.min(1,Math.sqrt(power/512)*4.5)};}};
  on.control(api);
  try{
   try{stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true,channelCount:1}});}catch(_){throw Error("mic");}
@@ -208,15 +236,15 @@ function build(opened){
   // First the details, then the language: the call itself must start inside a click.
   function begin(){if(look.ask&&!talk.known){pane.dir="ltr";const f=gate(choose);pane.replaceChildren(f);f.start();}else choose();}
   function finish(language,why){live=null;if(why==="who"){talk.known=false;keep();begin();return;}if(card.hidden||why==="closed"){choose();return;}const note=el("p","state",why==="you"?t2.over:t2[why]||t2.over);note.setAttribute("role","status");const again=button("go wide",t2.again,look.urdu?choose:()=>ring("English"));pane.replaceChildren(note,again);if(look.lead)pane.append(button("plain",t2.lead,()=>{close2();openLead();}));again.focus();}
-  function ring(language){t2=spoken[language];pane.dir=language==="Urdu"?"rtl":"ltr";const said=el("p","said"),links=el("div","links"),lead=el("form","mini"),state=el("p","state",t2.ask),time=el("p","time",""),row=el("div","picks"),pulse=el("div","pulse");state.setAttribute("role","status");
-   const mute=button("pick",t2.mute,()=>{if(live){const m=live.mute();mute.textContent=m?t2.unmute:t2.mute;}}),stop=button("pick stop",t2.end,()=>live?.end());mute.disabled=true;row.append(mute,stop);said.dir="auto";said.hidden=links.hidden=lead.hidden=true;pane.replaceChildren(pulse,state,said,links,lead,time,row);stop.focus();
+  function ring(language){t2=spoken[language];pane.dir=language==="Urdu"?"rtl":"ltr";const said=el("p","said"),links=el("div","links"),lead=el("form","mini"),state=el("p","state",t2.ask),time=el("p","time",""),row=el("div","picks"),orb=glow(look.color,()=>live?.levels()||{ready:false,you:0,ai:0});state.setAttribute("role","status");
+   const mute=button("pick",t2.mute,()=>{if(live){const m=live.mute();mute.textContent=m?t2.unmute:t2.mute;}}),stop=button("pick stop",t2.end,()=>live?.end());mute.disabled=true;row.append(mute,stop);said.dir="auto";said.hidden=links.hidden=lead.hidden=true;pane.replaceChildren(orb,state,said,links,lead,time,row);orb.start();stop.focus();
    // Filled from what the visitor said; only the visitor sends it.
    function contact(name,number){if(!look.lead)return;const w=words[language==="Urdu"?"ur":"en"],n=el("input"),p=el("input"),bad=el("p","bad"),send=el("button","go wide",w.save);n.type="text";n.maxLength=100;n.value=name.slice(0,100);n.placeholder=w.name;n.setAttribute("aria-label",w.name);p.type="tel";p.dir="ltr";p.maxLength=30;p.value=number.slice(0,30);p.placeholder=w.phone;p.setAttribute("aria-label",w.phone);send.type="submit";bad.setAttribute("role","alert");lead.noValidate=true;
     lead.replaceChildren(n,p,el("p","small",w.agree),bad,send);lead.hidden=false;
     lead.onsubmit=async e=>{e.preventDefault();if(send.disabled)return;send.disabled=true;bad.textContent="";try{const d=await call("leave",{name:n.value,phone:p.value,agree:true});if(d.saved)lead.replaceChildren(el("p","ok",w.thanks));else bad.textContent=d.message||w.fail;}catch(_){bad.textContent=w.fail;}finally{send.disabled=false;}};}
    function pages(found){const seen=new Set();links.replaceChildren();for(const r of found){if(seen.has(r.url)||seen.size>1||!/^https:\/\//.test(r.url))continue;seen.add(r.url);const a=el("a","",r.page.split(" | ")[0]||r.url);a.href=r.url;a.target="_blank";a.rel="noopener";a.dir="auto";links.append(a);}links.hidden=!seen.size;}
    const put=text=>{if(state.textContent!==text)state.textContent=text;};
-   startCall(language,{contact,pages,said:(you,ai)=>{const text=(ai||you).trim();said.hidden=!text;said.classList.toggle("you",!ai.trim());said.textContent=text.length>220?"\u2026"+text.slice(-220):text;},control:c=>{live=c;},state:s=>{put(s==="live"?t2.listening:t2.connecting);if(s==="live"){mute.disabled=false;pulse.classList.add("on");}},
+   startCall(language,{contact,pages,said:(you,ai)=>{const text=(ai||you).trim();said.hidden=!text;said.classList.toggle("you",!ai.trim());said.textContent=text.length>220?"\u2026"+text.slice(-220):text;},control:c=>{live=c;},state:s=>{put(s==="live"?t2.listening:t2.connecting);if(s==="live"){mute.disabled=false;}},
     tick:(left,speaking,muted)=>{put(speaking?t2.speaking:muted?t2.muted:t2.listening);time.textContent=Math.floor(left/60)+":"+String(left%60).padStart(2,"0");},end:why=>finish(language,why)}).catch(()=>finish(language,"mic"));}
   const close2=()=>{card.hidden=true;phone.hidden=false;live?.end();if(look.chat)open.hidden=false;};
   phone.addEventListener("click",()=>{if(!box.hidden)shut();card.hidden=false;phone.hidden=true;open.hidden=true;begin();});
