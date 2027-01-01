@@ -68,27 +68,27 @@ const spoken={English:{connecting:"Connecting\u2026",listening:"Listening. Pleas
 
 /* A voice call with the AI. The server gives a token for one call; the sound then goes straight to Google. */
 /* The ball of light during a call. It moves with the sound: the visitor's voice and the AI's. */
-const HUES=[[34,211,238],[99,102,241],[236,72,153],[45,212,160],[168,85,247]];
-function glow(color,levels){
- const c=el("canvas","orb"),g=c.getContext("2d"),size=168,dpr=Math.min(2,window.devicePixelRatio||1),R=50,still=matchMedia("(prefers-reduced-motion:reduce)").matches;
+const PINK=[255,24,112],VIOLET=[139,60,255],BLUE=[40,110,255],CYAN=[0,210,255],MAGENTA=[225,50,235];
+function glow(levels){
+ const c=el("canvas","orb"),g=c.getContext("2d"),size=168,dpr=Math.min(2,window.devicePixelRatio||1),R=54,still=matchMedia("(prefers-reduced-motion:reduce)").matches;
  c.width=c.height=size*dpr;c.setAttribute("aria-hidden","true");if(!g)return c;
- const hues=[[1,3,5].map(i=>parseInt(color.slice(i,i+2),16)),...HUES],rgba=(h,a)=>"rgba("+h.join(",")+","+a+")";
+ const rgba=(h,a)=>"rgba("+h.join(",")+","+a+")";
  let time=0,last=0,you=0,ai=0,on=0;
- function spot(x,y,radius,h,a){const f=g.createRadialGradient(x,y,0,x,y,radius);f.addColorStop(0,rgba(h,a));f.addColorStop(.5,rgba(h,a*.45));f.addColorStop(1,rgba(h,0));g.fillStyle=f;g.fillRect(x-radius,y-radius,2*radius,2*radius);}
+ function spot(x,y,radius,h,a){const f=g.createRadialGradient(x,y,0,x,y,radius);f.addColorStop(0,rgba(h,a));f.addColorStop(.45,rgba(h,a*.6));f.addColorStop(1,rgba(h,0));g.fillStyle=f;g.fillRect(x-radius,y-radius,2*radius,2*radius);}
  function draw(){
-  const loud=Math.max(you,ai),r=R*(1+.13*loud);g.setTransform(dpr,0,0,dpr,size*dpr/2,size*dpr/2);g.clearRect(-size/2,-size/2,size,size);
-  // the light around the ball
-  hues.slice(0,4).forEach((h,i)=>{const a=time*.5+i*Math.PI/2;spot(Math.cos(a)*r*.3,Math.sin(a)*r*.3,r*1.3,h,(.14+.3*loud)*(.5+.5*on));});
-  g.save();g.beginPath();g.arc(0,0,r,0,7);g.clip();
-  const base=g.createRadialGradient(0,-r*.3,0,0,0,r);base.addColorStop(0,"#1B1F4B");base.addColorStop(1,"#070A1E");g.fillStyle=base;g.fillRect(-r,-r,2*r,2*r);
-  g.globalCompositeOperation="screen";
-  hues.forEach((h,i)=>{const a=time*(.55+.13*i)*(i%2?-1:1)+i*1.05,d=r*(.52+.14*Math.sin(time*.7+i*2));spot(Math.cos(a)*d,Math.sin(a*1.15)*d,r*(.74+.12*loud),h,.5+.25*on);});
-  // waves of light: higher when somebody speaks
-  for(let w=0;w<4;w++){const h=hues[(w*2+1)%hues.length],high=r*(.07+.62*loud)*(1-.17*w);g.beginPath();for(let x=-r;x<=r;x+=2){const n=x/r,fade=(1-n*n)**2,y=Math.sin(n*(3.2+w*.9)+time*(2.1+w*.5)+w*1.4)*high*fade;x===-r?g.moveTo(x,y):g.lineTo(x,y);}
-   g.lineWidth=6;g.strokeStyle=rgba(h,.22);g.stroke();g.lineWidth=1.6;g.strokeStyle="rgba(255,255,255,"+(.75-.13*w)*(.35+.65*on)+")";g.stroke();}
-  g.globalCompositeOperation="source-over";
-  const shine=g.createRadialGradient(-r*.3,-r*.62,0,-r*.3,-r*.62,r*.6);shine.addColorStop(0,"rgba(255,255,255,.5)");shine.addColorStop(1,"rgba(255,255,255,0)");g.fillStyle=shine;g.fillRect(-r,-r,2*r,2*r);
-  const rim=g.createRadialGradient(0,0,r*.8,0,0,r);rim.addColorStop(0,"rgba(255,255,255,0)");rim.addColorStop(1,"rgba(255,255,255,.35)");g.fillStyle=rim;g.fillRect(-r,-r,2*r,2*r);g.restore();
+  const loud=Math.max(you,ai),r=R*(1+.1*loud),turn=time*.6;g.setTransform(dpr,0,0,dpr,size*dpr/2,size*dpr/2);g.clearRect(-size/2,-size/2,size,size);
+  // the light around the ball, in the colour of the side that it shines from
+  [[PINK,0],[VIOLET,2.1],[CYAN,3.9]].forEach(([h,p])=>spot(Math.cos(turn+p)*r*.3,Math.sin(turn+p)*r*.3,r*1.2,h,(.2+.25*loud)*(.5+.5*on)));
+  g.save();g.beginPath();g.arc(0,0,r,0,7);g.clip();g.fillStyle=rgba(VIOLET,1);g.fillRect(-r,-r,2*r,2*r);
+  // Pink and cyan stay on opposite sides: mixed, they would turn grey.
+  [[BLUE,3.2,.55,1],[CYAN,3.9,.75,.85],[MAGENTA,1,.5,.9],[PINK,0,.66,1.15],[PINK,-.9,.8,.7]].forEach(([h,p,d,w],i)=>{const q=turn+p+.35*Math.sin(time*.9+i*1.7),f=r*(d+.1*Math.sin(time*1.1+i*2));spot(Math.cos(q)*f,Math.sin(q)*f,r*w,h,1);});
+  const shine=g.createRadialGradient(0,-r*.8,0,0,-r*.8,r*.75);shine.addColorStop(0,"rgba(255,255,255,.5)");shine.addColorStop(1,"rgba(255,255,255,0)");g.fillStyle=shine;g.fillRect(-r,-r,2*r,2*r);
+  // waves: higher when somebody speaks
+  g.lineCap="round";const e=r*.82;
+  for(let w=2;w>=0;w--){const high=r*(.05+.52*loud)*(1-.25*w),fade=g.createLinearGradient(-e,0,e,0),a=(1-.3*w)*(.45+.55*on);fade.addColorStop(0,"rgba(255,255,255,0)");fade.addColorStop(.25,"rgba(255,255,255,"+a+")");fade.addColorStop(.75,"rgba(255,255,255,"+a+")");fade.addColorStop(1,"rgba(255,255,255,0)");
+   g.beginPath();for(let x=-e;x<=e;x+=1.5){const n=x/e;g.lineTo(x,Math.sin(n*(3.4+w)+time*(2.1+w*.6)+w*1.5)*high*(1-n*n)**2);}
+   g.strokeStyle=fade;g.globalAlpha=.25;g.lineWidth=6;g.stroke();g.globalAlpha=1;g.lineWidth=2.4-.5*w;g.stroke();}
+  g.restore();
  }
  function frame(now){
   if(!c.isConnected)return;requestAnimationFrame(frame);const step=Math.min(.05,(now-last)/1000||0);last=now;if(!c.offsetWidth)return;
@@ -236,7 +236,7 @@ function build(opened){
   // First the details, then the language: the call itself must start inside a click.
   function begin(){if(look.ask&&!talk.known){pane.dir="ltr";const f=gate(choose);pane.replaceChildren(f);f.start();}else choose();}
   function finish(language,why){live=null;if(why==="who"){talk.known=false;keep();begin();return;}if(card.hidden||why==="closed"){choose();return;}const note=el("p","state",why==="you"?t2.over:t2[why]||t2.over);note.setAttribute("role","status");const again=button("go wide",t2.again,look.urdu?choose:()=>ring("English"));pane.replaceChildren(note,again);if(look.lead)pane.append(button("plain",t2.lead,()=>{close2();openLead();}));again.focus();}
-  function ring(language){t2=spoken[language];pane.dir=language==="Urdu"?"rtl":"ltr";const said=el("p","said"),links=el("div","links"),lead=el("form","mini"),state=el("p","state",t2.ask),time=el("p","time",""),row=el("div","picks"),orb=glow(look.color,()=>live?.levels()||{ready:false,you:0,ai:0});state.setAttribute("role","status");
+  function ring(language){t2=spoken[language];pane.dir=language==="Urdu"?"rtl":"ltr";const said=el("p","said"),links=el("div","links"),lead=el("form","mini"),state=el("p","state",t2.ask),time=el("p","time",""),row=el("div","picks"),orb=glow(()=>live?.levels()||{ready:false,you:0,ai:0});state.setAttribute("role","status");
    const mute=button("pick",t2.mute,()=>{if(live){const m=live.mute();mute.textContent=m?t2.unmute:t2.mute;}}),stop=button("pick stop",t2.end,()=>live?.end());mute.disabled=true;row.append(mute,stop);said.dir="auto";said.hidden=links.hidden=lead.hidden=true;pane.replaceChildren(orb,state,said,links,lead,time,row);orb.start();stop.focus();
    // Filled from what the visitor said; only the visitor sends it.
    function contact(name,number){if(!look.lead)return;const w=words[language==="Urdu"?"ur":"en"],n=el("input"),p=el("input"),bad=el("p","bad"),send=el("button","go wide",w.save);n.type="text";n.maxLength=100;n.value=name.slice(0,100);n.placeholder=w.name;n.setAttribute("aria-label",w.name);p.type="tel";p.dir="ltr";p.maxLength=30;p.value=number.slice(0,30);p.placeholder=w.phone;p.setAttribute("aria-label",w.phone);send.type="submit";bad.setAttribute("role","alert");lead.noValidate=true;
