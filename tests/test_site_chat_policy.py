@@ -107,9 +107,9 @@ class SiteChatTest(unittest.TestCase):
         for bad in (None,[["a"]],[["a",1]],[["a","b"]]*61):
             with self.assertRaises(ValueError):rules.call_lines(bad)
 
-    def test_guests_reach_only_seven_calls(self):
+    def test_guests_reach_only_eight_calls(self):
         found={p.name:p.read_text().count("allow_guest=True") for p in ROOT.rglob("*.py") if "allow_guest=True" in p.read_text()}
-        self.assertEqual(found,{"site_chat.py":7})
+        self.assertEqual(found,{"site_chat.py":8})
 
     def test_widget(self):
         text=(ROOT/"public/chat.js").read_text(encoding="utf-8")

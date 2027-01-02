@@ -51,6 +51,8 @@ def callback_gate():
 def callback_source(follow_up,rule,*,for_update=False):
     if not valid_id(follow_up) or not valid_id(rule):
         raise ValueError("Invalid callback links")
+    from abenext_engage.meetings import is_meeting
+    if is_meeting(follow_up):raise ValueError("A meeting is not called by the AI")
     row=frappe.db.get_value(FOLLOW,follow_up,[*FOLLOW_FIELDS,"modified"],as_dict=True,for_update=for_update)
     cfg=frappe.db.get_value(RULE_DT,rule,[*RULE_FIELDS,"modified"],as_dict=True,for_update=for_update)
     if not row or not cfg:
@@ -108,6 +110,7 @@ def exact_callback(follow_up,rule,until=None,*,for_update=False):
 
 # Only explicitly recognized validation messages may reach the browser.
 CALLBACK_REASONS={
+    "A meeting is not called by the AI":"This is a meeting. The AI does not call at this time.",
     "Invalid callback links":"Invalid follow-up or rule. Refresh the list.",
     "Callback source unavailable":"Follow-up or automation rule is missing.",
     "Contact timezone required":"Set the timezone on this contact first.",
@@ -190,7 +193,7 @@ def renew_time(follow_up,expected_modified):
     from zoneinfo import ZoneInfo
     with lock():
         doc=frappe.get_doc(FOLLOW,follow_up,for_update=True)
-        if doc.status!="Pending" or str(doc.modified)!=str(expected_modified) or frappe.db.exists(DT,live_job_id(follow_up)):
+        if doc.status!="Pending" or str(doc.modified)!=str(expected_modified) or frappe.db.exists(DT,live_job_id(follow_up)) or doc.get("activity")=="Meeting":
             return {"renewed":False,"reason":"This follow-up was changed. Reload the page and try again."}
         local=(now()+dt.timedelta(minutes=2)).astimezone(ZoneInfo(doc.timezone))
         doc.due_date,doc.due_time=local.date().isoformat(),local.strftime("%H:%M:00")

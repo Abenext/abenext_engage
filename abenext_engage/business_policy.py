@@ -10,7 +10,7 @@ FIELDS={"about":(1500,"What your business does","What the business does and for 
         "contact":(800,"Address, working hours and contact","Address, working hours and contact"),
         "questions":(3000,"Common questions with answers","Questions that customers ask often, with the right answers"),
         "limits":(800,"What the AI must not say","Must not be said or promised")}
-DEFAULT={**dict.fromkeys(FIELDS,""),"websites":[],"web":True,"learn":True}
+DEFAULT={**dict.fromkeys(FIELDS,""),"websites":[],"web":True,"learn":True,"meetings":True,"meeting_email":"","meeting_minutes":30,"meeting_hours":"10-18"}
 
 
 def clean(value,most,name):
@@ -29,7 +29,13 @@ def validate(values):
     sites=values.get("websites") or []
     if not isinstance(sites,list) or len(sites)>5:raise ValueError("Write up to 5 websites.")
     if type(values.get("web")) is not bool or type(values.get("learn")) is not bool:raise ValueError("Check the website and Google Search choices.")
-    return {**{k:clean(values.get(k),most,name) for k,(most,name,_) in FIELDS.items()},
+    from abenext_engage.meeting_policy import MINUTES,hours
+    from abenext_engage.site_chat_policy import email
+    meet={k:values.get(k,DEFAULT[k]) for k in ("meetings","meeting_email","meeting_minutes","meeting_hours")}
+    if type(meet["meetings"]) is not bool or type(meet["meeting_minutes"]) is not int or meet["meeting_minutes"] not in MINUTES:raise ValueError("Check the meeting choices.")
+    meet["meeting_hours"]="%d-%d"%hours(meet["meeting_hours"])
+    meet["meeting_email"]=email(meet["meeting_email"]) if str(meet["meeting_email"] or "").strip() else ""
+    return {**meet,**{k:clean(values.get(k),most,name) for k,(most,name,_) in FIELDS.items()},
             "websites":list(dict.fromkeys(filter(None,(host(x) for x in sites)))),"web":values["web"],"learn":values["learn"]}
 
 

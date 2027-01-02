@@ -57,7 +57,8 @@ def pending():
     today=dt.datetime.now(dt.timezone.utc).date()
     rows=frappe.get_all(FOLLOW,filters={"status":"Pending","due_date":["between",[today-dt.timedelta(days=5),today+dt.timedelta(days=1)]]},
                         pluck="name",order_by="due_date asc, due_time asc, name asc",limit_page_length=200)
-    return [name for name in rows if not frappe.db.exists(DT,live_job_id(name))]
+    from abenext_engage.meetings import is_meeting
+    return [name for name in rows if not frappe.db.exists(DT,live_job_id(name)) and not is_meeting(name)]
 
 
 def approve_due():
@@ -118,6 +119,11 @@ def last_calls():
     return lines or ["No calls yet."]
 
 
+def meetings_ready():
+    from abenext_engage.meetings import available
+    return available()
+
+
 def report():
     """For the server's command line: why a follow-up does or does not ring. Prints no numbers, keys or names."""
     frappe.set_user("Administrator")
@@ -150,7 +156,7 @@ def report():
     for line in last_calls():print("INFO    "+line)
     from frappe.utils.scheduler import is_scheduler_inactive
     print("INFO    Scheduler of the site: "+("off" if is_scheduler_inactive() else "on"))
-    rows=frappe.get_all(FOLLOW,filters={"status":"Pending"},fields=["name","contact","subject","due_date","due_time","status"],order_by="due_date asc, due_time asc",limit_page_length=20)
+    rows=frappe.get_all(FOLLOW,filters={"status":"Pending",**({"activity":["!=","Meeting"]} if meetings_ready() else {})},fields=["name","contact","subject","due_date","due_time","status"],order_by="due_date asc, due_time asc",limit_page_length=20)
     jobs={j.follow_up:j for j in frappe.get_all(DT,filters={"mode":LIVE_MODE,"follow_up":["in",[r.name for r in rows]]},fields=["follow_up","state","reason","attempts"])} if rows else {}
     open_rows=[r for r in rows if r.name not in jobs];explain(open_rows)
     print("\nPending follow-ups: "+str(len(rows)))
@@ -167,7 +173,7 @@ def explain(rows):
     """Add one plain sentence to every pending follow-up without a call job."""
     from abenext_engage.execution_api import CALLBACK_REASONS,callbacks_enabled,now
     from abenext_engage.live_operator_api import runtime_state
-    open_rows=[row for row in rows if row.get("status")=="Pending" and not row.get("callback_state")]
+    open_rows=[row for row in rows if row.get("status")=="Pending" and not row.get("callback_state") and row.get("activity")!="Meeting"]
     if not open_rows:return
     allowed=callbacks_enabled()
     live=allowed and runtime_state().get("live_enabled") is True

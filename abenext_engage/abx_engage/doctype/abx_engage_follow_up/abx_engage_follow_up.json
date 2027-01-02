@@ -14,7 +14,13 @@
     "due_time",
     "timezone",
     "notes",
-    "status"
+    "status",
+    "activity",
+    "meeting_state",
+    "meeting_how",
+    "meeting_minutes",
+    "meeting_link",
+    "meeting_email"
   ],
   "fields": [
     {
@@ -80,6 +86,39 @@
       "options": "Pending\nCompleted\nCancelled",
       "default": "Pending",
       "in_list_view": 1
+    },
+    {
+      "fieldname": "activity",
+      "label": "Activity",
+      "fieldtype": "Select",
+      "options": "Call\nMeeting",
+      "default": "Call"
+    },
+    {
+      "fieldname": "meeting_state",
+      "label": "Meeting",
+      "fieldtype": "Select",
+      "options": "\nRequested\nConfirmed"
+    },
+    {
+      "fieldname": "meeting_how",
+      "label": "Meeting Type",
+      "fieldtype": "Data"
+    },
+    {
+      "fieldname": "meeting_minutes",
+      "label": "Minutes",
+      "fieldtype": "Int"
+    },
+    {
+      "fieldname": "meeting_link",
+      "label": "Meeting Link",
+      "fieldtype": "Small Text"
+    },
+    {
+      "fieldname": "meeting_email",
+      "label": "Client Email",
+      "fieldtype": "Data"
     }
   ],
   "permissions": [],

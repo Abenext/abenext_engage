@@ -359,3 +359,9 @@ body.engage-workspace .business-first h2{margin:0 0 4px;font-size:18px}
 body.engage-workspace .business-first p{margin:0;color:#526178}
 body.engage-workspace .business-first a{flex:0 0 auto;text-decoration:none}
 @media(max-width:620px){body.engage-workspace .business-site,body.engage-workspace .business-first{flex-wrap:wrap}body.engage-workspace .business-site button,body.engage-workspace .business-first a{width:100%;text-align:center}}
+
+/* Meetings: Your Business and the owner's answer in Follow-ups */
+.business-meeting-row{display:grid;grid-template-columns:2fr 1fr 1fr;gap:14px}
+.engage-meeting .business-meeting-row{grid-template-columns:1fr 1fr 1fr}
+.engage-meeting .studio-buttons{display:flex;flex-wrap:wrap;gap:10px}
+@media(max-width:640px){.business-meeting-row,.engage-meeting .business-meeting-row{grid-template-columns:1fr}}

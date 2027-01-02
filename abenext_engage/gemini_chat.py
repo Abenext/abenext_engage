@@ -1,5 +1,5 @@
 """One bounded text answer from Gemini for the website chat. Fixed Google origin.
-The only function searches the company's own website, on this server."""
+Its functions run on this server: a search of the company's own website, and meeting requests."""
 import json
 import ssl
 import urllib.error
@@ -28,11 +28,12 @@ def direct():
     return urllib.request.build_opener(urllib.request.ProxyHandler({}),NoRedirect(),urllib.request.HTTPSHandler(context=ssl.create_default_context()))
 
 
-def ask(key,system,talk,opener=None,search=None,web=False,quality="smart"):
+def ask(key,system,talk,opener=None,search=None,web=False,quality="smart",meet=None):
     """talk: [("user"|"model", text)], the visitor's question last. search(query) gives website passages.
     web: Google Search as well. A free Gemini account does not have it, so the same model is then asked without."""
     opener=opener or direct()
     from abenext_engage.gemini_site_call import functions
+    from abenext_engage.meeting_policy import MEETING
     from abenext_engage.site_chat_policy import LOOKUP
     contents=[{"role":role,"parts":[{"text":text}]} for role,text in talk];usage=None;turn=0;looked=[]
     # "saver": the small model answers and the big one only steps in when it cannot.
@@ -41,7 +42,7 @@ def ask(key,system,talk,opener=None,search=None,web=False,quality="smart"):
     while ways:
         model,online=ways[0]
         body={"systemInstruction":{"parts":[{"text":system}]},"contents":contents,"generationConfig":{"maxOutputTokens":4096,**({"thinkingConfig":THINKING[model]} if model in THINKING else {})}}
-        own=[{"functionDeclarations":functions("",True,False)}] if search else []
+        own=[{"functionDeclarations":functions("",bool(search),False,bool(meet))}] if search or meet else []
         if online:
             body["tools"]=[{"googleSearch":{}}]+own
             # Google's rule for its search together with a function.
@@ -62,11 +63,11 @@ def ask(key,system,talk,opener=None,search=None,web=False,quality="smart"):
         looked+=[q for q in (first.get("groundingMetadata") or {}).get("webSearchQueries") or [] if isinstance(q,str)]
         now=gemini_token_pair(data.get("usageMetadata"));usage=both(usage,now) if turn else now
         calls=[p["functionCall"] for p in (first.get("content") or {}).get("parts",[]) if isinstance(p.get("functionCall"),dict)]
-        if calls and search and turn<ROUNDS:
+        if calls and own and turn<ROUNDS:
             # The model's own turn goes back unchanged: it can carry a signature that Google checks.
             contents.append(first["content"]);turn+=1
             contents.append({"role":"user","parts":[{"functionResponse":{"name":str(c.get("name")),**({"id":c["id"]} if c.get("id") else {}),
-                "response":{"results":search(str((c.get("args") or {}).get("query") or "")) if c.get("name")==LOOKUP else [],**({"note":"This was the last search. Answer now."} if turn==ROUNDS else {})}}} for c in calls[:4]]})
+                "response":{**(meet(c.get("args") if isinstance(c.get("args"),dict) else {}) if meet and c.get("name")==MEETING else {"results":search(str((c.get("args") or {}).get("query") or "")) if search and c.get("name")==LOOKUP else []}),**({"note":"This was the last search. Answer now."} if turn==ROUNDS and c.get("name")!=MEETING else {})}}} for c in calls[:4]]})
             continue
         text="".join(p.get("text","") for p in (first.get("content") or {}).get("parts",[]) if not p.get("thought")).replace("\x00","").strip()
         if not text or first.get("finishReason") not in ("STOP","MAX_TOKENS"):raise ValueError("No answer")

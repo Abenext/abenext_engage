@@ -85,7 +85,7 @@
     });
   }
   async function scheduleCallback(row){
-    if(!canSchedule||busy||!loaded||!csrf||row.status!=="Pending"||row.callback_state)return;
+    if(!canSchedule||busy||!loaded||!csrf||row.status!=="Pending"||row.activity==="Meeting"||row.callback_state)return;
     const note=(text,kind)=>{callbackFeedback.set(row.name,{text,kind});render();};
     busy=true;note("Checking callback eligibility…","working");
     let submitted=false;
@@ -162,6 +162,10 @@
               const again=document.createElement("button");again.type="button";again.className="engage-approve-call";again.textContent=row.call_renew_label;
               again.disabled=!loaded||!csrf||busy;again.addEventListener("click",()=>callNow(row));td.append(again);
             }
+            if(row.meeting_action&&!note){
+              const answer=document.createElement("button");answer.type="button";answer.className="engage-approve-call";answer.textContent=row.meeting_action;
+              answer.disabled=!loaded||!csrf||busy;answer.addEventListener("click",()=>window.EngageMeetings.open(row,label("contact",row.contact),async()=>{try{await refresh();}catch(_){loaded=false;render();}}));td.append(answer);
+            }
             if(row.call_link&&!row.callback_state&&!note){
               const link=document.createElement("a");link.className="manual-link engage-call-link";link.href=row.call_link;link.textContent="Open Voice Studio";td.append(link);
             }
@@ -171,7 +175,7 @@
       });
       const td=document.createElement("td"), button=document.createElement("button");
       button.type="button";button.textContent="Edit";button.className="studio-reset provider-dismiss";
-      button.disabled=!loaded||!csrf||busy;button.addEventListener("click",()=>open(row));td.append(button);if(canSchedule&&row.status==="Pending"&&!row.callback_state){
+      button.disabled=!loaded||!csrf||busy;button.addEventListener("click",()=>open(row));td.append(button);if(canSchedule&&row.status==="Pending"&&row.activity!=="Meeting"&&!row.callback_state){
         const schedule=document.createElement("button");schedule.type="button";schedule.className="studio-reset";
         schedule.textContent="Approve Call";schedule.disabled=!loaded||!csrf||busy;
         schedule.addEventListener("click",()=>scheduleCallback(row));td.append(schedule);

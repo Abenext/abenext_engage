@@ -26,22 +26,25 @@ def choices(own,web=False):
     return [(m,True) for m in NEWEST]+[(m,False) for m in plain if m!=NEWEST[0]] if web else [(m,False) for m in plain]
 
 
-def functions(model,pages,lead):
-    """The browser answers both: one from this site's search, one with a form on the screen."""
+def functions(model,pages,lead,meet=False):
+    """The browser answers them: from this site's search and calendar, or with a form on the screen."""
     text=lambda about:{"type":"STRING","description":about}
     found=[]
     if pages:found.append({"name":LOOKUP,"description":"Searches the company's own website: products, prices, services, projects, help articles, policies and contact details. Returns passages.",
         "parameters":{"type":"OBJECT","properties":{"query":text("A few keywords in the language of the website, for example: Abenext AI price per month")},"required":["query"]}})
     if lead:found.append({"name":CONTACT,"description":"Shows a form for name and mobile number on the visitor's screen, filled with what the visitor already said. Call it only when the visitor wants to be contacted.",
         "parameters":{"type":"OBJECT","properties":{"name":text("The visitor's name, if said"),"phone":text("The visitor's number in digits, if said")}}})
+    if meet:
+        from abenext_engage.meeting_policy import declaration
+        found.append(declaration())
     if model in ASKED_TO_WAIT:
         for one in found:one["behavior"]="BLOCKING"
     return found
 
 
-def prepare(model,voice,system,pages=False,lead=False,web=False):
+def prepare(model,voice,system,pages=False,lead=False,web=False,meet=False):
     if model not in (*NEWEST,*MODELS) or voice not in VOICES or not isinstance(system,str) or not system:raise ValueError("Unsupported call setup")
-    found=functions(model,pages,lead)
+    found=functions(model,pages,lead,meet)
     tools=([{"googleSearch":{}}] if web else [])+([{"functionDeclarations":found}] if found else [])
     return {"model":"models/"+model,"generationConfig":{"responseModalities":["AUDIO"],"speechConfig":{"voiceConfig":{"prebuiltVoiceConfig":{"voiceName":voice}}}},
             "systemInstruction":{"parts":[{"text":system}]},"inputAudioTranscription":{},"outputAudioTranscription":{},

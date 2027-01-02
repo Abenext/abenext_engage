@@ -39,9 +39,14 @@ def validate_links(kind, values):
                 raise ValueError("Linked record belongs to a different contact")
 
 
+def meeting_fields(spec):
+    from abenext_engage import meetings
+    return meetings.FIELDS if spec["doctype"]==meetings.FOLLOW and meetings.available() else ()
+
+
 def record_fields(spec):
     # A field that is newer than this site's table is left out until the record type is reloaded.
-    return ["name", *(f for f in spec["fields"] if f!="email_id" or frappe.db.has_column(spec["doctype"],f)), "modified"]
+    return ["name", *(f for f in spec["fields"] if f!="email_id" or frappe.db.has_column(spec["doctype"],f)), *meeting_fields(spec), "modified"]
 
 
 def connect_customer(reference,*,for_update=False):
@@ -122,6 +127,8 @@ def list_records(kind):
         if kind=="followups":
             from abenext_engage.auto_callbacks import explain
             explain(result)
+            from abenext_engage.meetings import explain as explain_meetings
+            explain_meetings(result)
     return {"rows":result,"truncated":len(rows)>100}
 
 
@@ -273,6 +280,8 @@ def save_record(kind, values, name=None, expected_modified=None):
             frappe.throw("Record changed; reload before editing")
         moved=called_again(doc,clean) if kind=="followups" else None
         if moved:return public_row(moved,spec)
+        if kind=="followups" and doc.get("meeting_state")=="Confirmed" and (str(doc.due_date),normalize_time(doc.due_time),doc.timezone)!=(clean["due_date"],clean["due_time"],clean["timezone"]):
+            doc.meeting_state="Requested" # the client knows only the old time
         doc.update(clean)
         doc.save(ignore_permissions=True)
     else:

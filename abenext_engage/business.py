@@ -1,7 +1,7 @@
 """The owner's description of the business, used by the chat, website calls and phone calls."""
 import frappe
 from abenext_engage import business_policy as rules
-from abenext_engage import site_learn
+from abenext_engage import meetings,site_learn
 
 
 def load():
@@ -40,7 +40,7 @@ def public(data):
         try:hint=host(get_settings().get("company_website"))
         except Exception:pass
     return {**data,"websites":sites or ([hint] if hint else []),"company":company_name(),"filled":rules.filled(data),
-            "website":site_learn.status(sites),"limits_of":{k:v[0] for k,v in rules.FIELDS.items()}}
+            "meetings_ready":meetings.available(),"meeting_problem":frappe.cache.get_value(meetings.TROUBLE) or "","website":site_learn.status(sites),"limits_of":{k:v[0] for k,v in rules.FIELDS.items()}}
 
 
 @frappe.whitelist(methods=["GET"])

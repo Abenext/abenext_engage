@@ -626,7 +626,7 @@
 <div class="provider-dialog-footer engage-record-actions"><button id="e2-contact-save" type="submit" form="e2-contact-form" class="studio-save">Save Contact</button><button id="e2-contact-cancel" type="button" class="studio-reset provider-dismiss">Cancel</button></div>
 </dialog>
 {% endif %}
-</section><script src="/assets/abenext_engage/e2_workspace.js?v=0.1.150&amp;ui=18&amp;rev={{ engage_asset_revision | default('unverified', true) | e }}" defer></script>
+</section><script src="/assets/abenext_engage/e2_workspace.js?v=0.1.150&amp;ui=19&amp;rev={{ engage_asset_revision | default('unverified', true) | e }}" defer></script>
 {% elif workspace_page == "reviews" %}
 <section class="studio e2-workspace" id="e2-workspace" data-e2-kind="reviews">
 <div class="studio-heading"><div class="card-icon">{{ icon('star') }}</div><div><h2>Call Reviews</h2><p>Notes and outcomes from completed calls.</p></div><div class="engage-page-actions"><button id="e2-new" type="button" class="directory-open" disabled>+ Add Call Review</button></div></div>
@@ -653,7 +653,7 @@
 <div class="provider-dialog-footer engage-record-actions"><button id="e2-contact-save" type="submit" form="e2-contact-form" class="studio-save">Save Contact</button><button id="e2-contact-cancel" type="button" class="studio-reset provider-dismiss">Cancel</button></div>
 </dialog>
 {% endif %}
-</section><script src="/assets/abenext_engage/e2_workspace.js?v=0.1.150&amp;ui=18&amp;rev={{ engage_asset_revision | default('unverified', true) | e }}" defer></script>
+</section><script src="/assets/abenext_engage/e2_workspace.js?v=0.1.150&amp;ui=19&amp;rev={{ engage_asset_revision | default('unverified', true) | e }}" defer></script>
 {% elif workspace_page == "followups" %}
 <section class="studio e2-workspace" id="e2-workspace" data-e2-kind="followups">
 <div class="studio-heading"><div class="card-icon">{{ icon('bell') }}</div><div><h2>Follow-ups</h2><p>What was agreed with each customer, and when to call back.</p></div><div class="engage-page-actions"><button id="e2-new" type="button" class="directory-open" disabled>+ Add Follow-up</button></div></div>
@@ -684,7 +684,7 @@
 <div class="provider-dialog-footer engage-record-actions"><button id="e2-contact-save" type="submit" form="e2-contact-form" class="studio-save">Save Contact</button><button id="e2-contact-cancel" type="button" class="studio-reset provider-dismiss">Cancel</button></div>
 </dialog>
 {% endif %}
-</section><script src="/assets/abenext_engage/e2_workspace.js?v=0.1.150&amp;ui=18&amp;rev={{ engage_asset_revision | default('unverified', true) | e }}" defer></script>
+</section><script src="/assets/abenext_engage/meetings.js?rev={{ engage_asset_revision | default('unverified', true) | e }}" defer></script><script src="/assets/abenext_engage/e2_workspace.js?v=0.1.150&amp;ui=19&amp;rev={{ engage_asset_revision | default('unverified', true) | e }}" defer></script>
 {% elif workspace_page == "automation" %}
 <section class="studio e3-workspace" id="e3-workspace" data-e3-page="rules">
 <div class="studio-heading"><div class="card-icon">{{ icon('zap') }}</div><div><h2>Automation Rules</h2><p>When to call back or remind, and how often to try again.</p></div><div class="engage-page-actions"><button id="e3-new" class="directory-open" type="button" disabled>+ Add Rule</button></div></div>
@@ -789,6 +789,10 @@
 <div class="studio-field"><label for="business-about">What does your business do? *</label><textarea id="business-about" rows="4" maxlength="1500" placeholder="We sell and install solar systems for homes and shops in Karachi."></textarea></div><div class="studio-field"><label for="business-offers">Products, services and prices</label><textarea id="business-offers" rows="7" maxlength="4000" placeholder="5 kW solar system: PKR 650,000 with installation"></textarea><p class=studio-help>One on each line. The AI never invents a price that is not written here or on your website.</p></div><div class="studio-field"><label for="business-people">Owner and team</label><textarea id="business-people" rows="4" maxlength="1200" placeholder="Owner: Ahmed Khan, 15 years in solar energy. Sales: Sara. Support: Bilal."></textarea><p class=studio-help>Visitors and callers hear this when they ask about the owner. Write only what anyone may know, no home address or private number.</p></div><div class="studio-field"><label for="business-contact">Address, working hours and contact</label><textarea id="business-contact" rows="4" maxlength="800" placeholder="Shop 12, Main Road, Karachi. Monday to Saturday, 10 am to 7 pm."></textarea></div><div class="studio-field"><label for="business-questions">Questions customers ask, with your answers</label><textarea id="business-questions" rows="6" maxlength="3000" placeholder="Q: Do you deliver? A: Yes, in 2 days in Karachi."></textarea></div><div class="studio-field"><label for="business-limits">What must the AI not say or promise?</label><textarea id="business-limits" rows="3" maxlength="800" placeholder="Do not promise a discount. Do not give a delivery date."></textarea></div><label class="studio-check-row" for="business-learn"><input type="checkbox" id="business-learn"><span>Also answer from my whole website. The AI reads it again every day.</span></label>
 <div class="site-chat-read"><p class="studio-help" id="business-read" role="status"></p><button type="button" class="studio-reset" id="business-again">Read Again</button></div>
 <label class="studio-check-row" for="business-web"><input type="checkbox" id="business-web"><span>Use Google Search for other questions, such as news, rates and weather. Needs a paid Gemini account; Google charges for it after a free monthly amount. Without it, the AI answers from its own general knowledge.</span></label>
+<div class="engage-call-box business-meetings" id="business-meetings-box"><h4>Meetings</h4><label class="studio-check-row" for="business-meetings"><input type="checkbox" id="business-meetings"><span>The AI on the website takes meeting requests. It checks Follow-ups first, so that two things are never at the same time. You confirm each meeting in Follow-ups.</span></label>
+<div class="studio-field"><label for="business-meeting-email">Send new requests to this email</label><input id="business-meeting-email" type="email" maxlength="100" placeholder="you@yourcompany.com" autocomplete="off"><p class="studio-help" id="business-meeting-note"></p></div>
+<div class="business-meeting-row"><div class="studio-field"><label for="business-meeting-minutes">Length of a meeting</label><select id="business-meeting-minutes"><option value="15">15 minutes</option><option value="30">30 minutes</option><option value="45">45 minutes</option><option value="60">1 hour</option><option value="90">1 hour 30 minutes</option></select></div>
+<div class="studio-field"><label for="business-meeting-from">Meetings from</label><select id="business-meeting-from"></select></div><div class="studio-field"><label for="business-meeting-to">Until</label><select id="business-meeting-to"></select></div></div></div>
 <div class="studio-buttons"><button type="submit" class="directory-open" id="business-save" disabled>Save</button></div><p class="studio-help" id="business-status" role="status">Loading…</p></form></section>
 <script src="/assets/abenext_engage/business.js?rev={{ engage_asset_revision | default('unverified', true) | e }}" defer></script>
 {% elif workspace_page == "settings" %}

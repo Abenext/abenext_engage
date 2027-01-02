@@ -173,6 +173,7 @@ async function startCall(language,on){
   let response={result:"Not available"};quiet=0;
   try{
    if(f.name==="company_information"){const d=await call("look",{id,query:String(f.args?.query||"").slice(0,400)});response=d.results?.length?{results:d.results}:{result:"Nothing was found on the website for these words."};if(d.results?.length)on.pages(d.results);}
+   else if(f.name==="meeting_request"){const a=f.args||{},t=v=>String(v??"").slice(0,300);response=await call("meet",{id,topic:t(a.topic),date:t(a.date),time:t(a.time),timezone:t(a.timezone),how:t(a.how),confirmed:a.confirmed===true});}
    else if(f.name==="contact_form"){on.contact(String(f.args?.name||""),String(f.args?.phone||""));response={result:"The form is on the visitor's screen. The visitor checks the details and presses Send. Nothing was sent yet."};}
   }catch(_){}
   if(!done&&socket.readyState===1)socket.send(JSON.stringify({toolResponse:{functionResponses:[{id:f.id,name:f.name,response}]}}));
