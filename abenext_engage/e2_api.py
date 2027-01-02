@@ -199,6 +199,34 @@ def same_already(kind,clean,name=None):
     return ""
 
 
+def called_again(old,clean):
+    """A follow-up that already has a call gets a new time: one call belongs to one follow-up,
+    so this one is closed and a new one takes its place. Returns None when nothing has to move."""
+    from abenext_engage.execution_policy import live_job_id,new_time
+    if old.status!="Pending" or clean["status"]!="Pending":return None
+    if not frappe.db.exists("DocType","ABX Engage Execution") or not frappe.db.exists("ABX Engage Execution",live_job_id(old.name)):return None
+    from abenext_engage.execution_api import callback_write,lock
+    clock=lambda day,time:(str(day),str(frappe.utils.get_time(time))[:5])
+    changed=clock(old.due_date,old.due_time)!=clock(clean["due_date"],clean["due_time"]) or old.timezone!=clean["timezone"]
+    try:
+        with lock():
+            job=frappe.get_doc("ABX Engage Execution",live_job_id(old.name),for_update=True)
+            step=new_time(job.state,changed)
+            if step=="keep":return None
+            if step=="wait":raise RuntimeError("Call in progress")
+            if job.state in ("Scheduled","Retry scheduled"):
+                callback_write(job,{"state":"Cancelled","last_outcome":"Cancelled","reason":"Changed: see the new follow-up."})
+            old.status="Cancelled"
+            old.notes=((old.notes or "")+"\nChanged: see the new follow-up.").strip()[-1000:]
+            old.save(ignore_permissions=True)
+            new=frappe.get_doc({"doctype":old.doctype,**clean});new.insert(ignore_permissions=True)
+            frappe.db.commit()
+            return new
+    except RuntimeError as exc:
+        if str(exc) not in ("Call in progress","Another E1 operation is active"):raise
+        frappe.throw("A call is being made or checked right now. Try again in two minutes.")
+
+
 @frappe.whitelist(methods=["POST"])
 def save_record(kind, values, name=None, expected_modified=None):
     require_admin()
@@ -243,6 +271,8 @@ def save_record(kind, values, name=None, expected_modified=None):
         doc = frappe.get_doc(spec["doctype"], name)
         if not expected_modified or str(doc.modified) != str(expected_modified):
             frappe.throw("Record changed; reload before editing")
+        moved=called_again(doc,clean) if kind=="followups" else None
+        if moved:return public_row(moved,spec)
         doc.update(clean)
         doc.save(ignore_permissions=True)
     else:

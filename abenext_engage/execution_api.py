@@ -257,7 +257,7 @@ def cancel_callback(name,expected_modified):
         doc=frappe.get_doc(DT,name)
         if doc.mode!=LIVE_MODE or str(doc.modified)!=str(expected_modified) or doc.state not in ("Scheduled","Retry scheduled"):
             raise ValueError("Only an unchanged, not-dispatched callback can be cancelled here")
-        callback_write(doc,{"state":"Cancelled","last_outcome":"Cancelled","reason":"You cancelled this call. To call later, add a new follow-up."})
+        callback_write(doc,{"state":"Cancelled","last_outcome":"Cancelled","reason":"You cancelled this call. To call later, edit it and set a new time."})
         frappe.db.commit()
         return public(doc)
 
@@ -328,7 +328,7 @@ def process_callbacks():
                     raise ValueError("Approval expires before call can finish")
                 if doc.attempts>=plan["max_attempts"]:raise ValueError("Attempt limit reached")
             except (ValueError,PermissionError):
-                callback_write(doc,{"state":"Blocked","reason":"Not called: the time passed or something changed after approval. Add a new follow-up."})
+                callback_write(doc,{"state":"Blocked","reason":"Not called: the time passed or something changed after approval. Edit it and set a new time."})
                 frappe.db.commit()
                 continue
             state=runtime_state()

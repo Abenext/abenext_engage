@@ -21,6 +21,11 @@ def live_job_id(follow_up):
     # One live job per follow-up, independent of rule selection.
     return hashlib.sha256(("live:"+follow_up).encode()).hexdigest()[:32]
 
+def new_time(state,changed):
+    """What an edit does to a follow-up that has a call: keep, wait or replace."""
+    if state=="Awaiting outcome":return "wait" if changed else "keep"
+    return "replace" if changed or state=="Scheduled" else "keep"
+
 def callback_request(job,attempt):
     if not valid_id(job) or type(attempt) is not int or attempt<1:
         raise ValueError("Invalid callback attempt")
@@ -118,7 +123,10 @@ def callback_result(terminal,attempts,rule,now,until,max_seconds,calling=None):
         if calling:
             from abenext_engage.calling_hours import next_open
             next_time=next_open(next_time,*calling)
+        from zoneinfo import ZoneInfo
+        local=next_time.astimezone(ZoneInfo(calling[0]) if calling else dt.timezone.utc)
+        again=str(local.day)+local.strftime(" %b at %H:%M")+("" if calling else " UTC")
         if 1<=attempts<=rule["max_retries"] and next_time+dt.timedelta(seconds=max_seconds+60)<=utc(until):
-            return {"state":"Retry scheduled","last_outcome":outcome,"scheduled_utc":next_time.isoformat(timespec="microseconds"),"reason":("The line was busy or the phone refused the call" if terminal=="busy" else "The phone was called but not answered")+"; will be called again at this time"}
+            return {"state":"Retry scheduled","last_outcome":outcome,"scheduled_utc":next_time.isoformat(timespec="microseconds"),"reason":("The line was busy or the phone refused the call" if terminal=="busy" else "The phone was called but not answered")+"; next call "+again}
         return {"state":"Blocked","last_outcome":outcome,"reason":"Retry limit or approval window reached"}
     return {"state":"Blocked","last_outcome":{"failed":"Failed","canceled":"Cancelled"}.get(terminal,"Uncertain"),"reason":"No automatic retry for this outcome"}
