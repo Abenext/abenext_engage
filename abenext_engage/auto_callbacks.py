@@ -100,6 +100,24 @@ def recently_checked():
     return bool(seen) and frappe.utils.time_diff_in_seconds(frappe.utils.now(),seen)<300
 
 
+ENDED={"no-answer":"no answer, or the phone refused it","busy":"the line was busy, or the phone refused it","failed":"could not be connected",
+       "canceled":"stopped before it was answered","completed":"answered"}
+
+
+def last_calls():
+    """The last five calls and how the phone company ended each one."""
+    from abenext_engage.live_call_ledger import Ledger
+    from abenext_engage.provider_credentials import private_dir
+    ledger=Ledger(private_dir())
+    if not ledger.path.exists():return ["No calls yet."]
+    lines=[]
+    for row in ledger.recent_outcomes():
+        when=frappe.utils.convert_utc_to_system_timezone(dt.datetime.fromisoformat(row["created"]).replace(tzinfo=None))
+        ended=ENDED.get(row["terminal"],"not finished: "+str(row["state"]))
+        lines.append("Call "+when.strftime("%d %b %H:%M")+", "+row["direction"]+": "+ended+(" ("+str(row["duration_seconds"])+" seconds)" if row["duration_seconds"] else ""))
+    return lines or ["No calls yet."]
+
+
 def report():
     """For the server's command line: why a follow-up does or does not ring. Prints no numbers, keys or names."""
     frappe.set_user("Administrator")
@@ -129,6 +147,7 @@ def report():
     if isinstance(last,dict):
         from abenext_engage.call_problems import text
         say(False,"Last call: "+text(last.get("code")))
+    for line in last_calls():print("INFO    "+line)
     from frappe.utils.scheduler import is_scheduler_inactive
     print("INFO    Scheduler of the site: "+("off" if is_scheduler_inactive() else "on"))
     rows=frappe.get_all(FOLLOW,filters={"status":"Pending"},fields=["name","contact","subject","due_date","due_time","status"],order_by="due_date asc, due_time asc",limit_page_length=20)

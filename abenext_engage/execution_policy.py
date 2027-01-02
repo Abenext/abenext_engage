@@ -119,6 +119,6 @@ def callback_result(terminal,attempts,rule,now,until,max_seconds,calling=None):
             from abenext_engage.calling_hours import next_open
             next_time=next_open(next_time,*calling)
         if 1<=attempts<=rule["max_retries"] and next_time+dt.timedelta(seconds=max_seconds+60)<=utc(until):
-            return {"state":"Retry scheduled","last_outcome":outcome,"scheduled_utc":next_time.isoformat(timespec="microseconds"),"reason":"Not answered; will be called again at this time"}
+            return {"state":"Retry scheduled","last_outcome":outcome,"scheduled_utc":next_time.isoformat(timespec="microseconds"),"reason":("The line was busy or the phone refused the call" if terminal=="busy" else "The phone was called but not answered")+"; will be called again at this time"}
         return {"state":"Blocked","last_outcome":outcome,"reason":"Retry limit or approval window reached"}
     return {"state":"Blocked","last_outcome":{"failed":"Failed","canceled":"Cancelled"}.get(terminal,"Uncertain"),"reason":"No automatic retry for this outcome"}

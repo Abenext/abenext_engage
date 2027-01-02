@@ -16,7 +16,7 @@ from abenext_engage import __version__
 from pathlib import Path
 from abenext_engage.live_admission import stopped
 from abenext_engage.live_carrier import Carrier
-from abenext_engage.live_call_flow import CallFlow
+from abenext_engage.live_call_flow import CallFlow,RING_SECONDS
 from abenext_engage.live_call_ledger import Ledger,REQUEST
 from abenext_engage.live_control import directory,MAX
 from abenext_engage.live_media_service import create_app
@@ -182,7 +182,7 @@ class Production:
                     try:
                         original=await self.original(row["digest"])
                         age=time.time()-dt.datetime.fromisoformat(row["created"]).timestamp()
-                        limit=original["settings"]["max_seconds"]+(25 if row["direction"]=="outgoing" else 0)
+                        limit=original["settings"]["max_seconds"]+(RING_SECONDS+5 if row["direction"]=="outgoing" else 0)
                         end=bool(row["end_requested"] or self.disabled() or age>=limit or (self.route and row["digest"]!=self.route["digest"]))
                         await self.carrier.reconcile(row["request"],hangup=end)
                     except Exception:pass

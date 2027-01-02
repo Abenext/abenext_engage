@@ -73,8 +73,8 @@ class Carrier:
         number=kw.get("to")
         if not permits(options,"outgoing",number) or number==route["calling_number"]:
             raise PermissionError("Destination denied")
-        from abenext_engage.live_call_flow import prompt,STATUS
-        expected={"to":number,"from_":route["calling_number"],"twiml":prompt(route,direction="outgoing"),"timeout":20,
+        from abenext_engage.live_call_flow import prompt,RING_SECONDS,STATUS
+        expected={"to":number,"from_":route["calling_number"],"twiml":prompt(route,direction="outgoing"),"timeout":RING_SECONDS,
                   "time_limit":options["max_seconds"],"record":False,
                   "status_callback":origin(route["public_origin"])+STATUS,
                   "status_callback_method":"POST","status_callback_event":["completed"]}
@@ -83,7 +83,7 @@ class Carrier:
         await asyncio.to_thread(self.ledger.claim_dispatch,request,expected_digest,number)
         fresh=await asyncio.wait_for(self.load(),9)
         if fresh!=route:raise PermissionError("Route changed before provider write")
-        form={"To":number,"From":route["calling_number"],"Twiml":kw["twiml"],"Timeout":20,
+        form={"To":number,"From":route["calling_number"],"Twiml":kw["twiml"],"Timeout":RING_SECONDS,
               "TimeLimit":options["max_seconds"],"Record":"false","StatusCallback":kw["status_callback"],
               "StatusCallbackMethod":"POST","StatusCallbackEvent":"completed"}
         if self.claim_call is not None:

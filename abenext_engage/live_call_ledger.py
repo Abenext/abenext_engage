@@ -170,6 +170,12 @@ class Ledger:
         with self.transaction() as db:
             db.execute("DELETE FROM call_contact WHERE request=?",(request,))
 
+    def recent_outcomes(self,limit=5):
+        """When the last calls were made and how the carrier ended them. No numbers."""
+        with self.transaction() as db:
+            return [dict(row) for row in db.execute("""SELECT a.created,a.direction,a.state,a.terminal,o.duration_seconds FROM attempts a
+                LEFT JOIN live_carrier_observation o ON o.request=a.request ORDER BY a.created DESC LIMIT ?""",(int(limit),)).fetchall()]
+
     def callback_observation(self,request):
         """Read exact durable carrier outcome; never infer from a missing row."""
         if not isinstance(request,str) or not REQUEST.fullmatch(request):raise Denied("Invalid request")

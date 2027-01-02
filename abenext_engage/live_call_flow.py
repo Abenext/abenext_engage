@@ -13,6 +13,8 @@ INCOMING="/engage-live/incoming"
 CONSENT="/engage-live/consent"
 ARTIFACTS="/engage-live/artifact-consent"
 STATUS="/engage-live/status"
+# A call to another country needs several seconds before the phone starts to ring.
+RING_SECONDS=45
 
 def hangup():
     root=Element("Response");SubElement(root,"Hangup");return tostring(root,encoding="unicode")
@@ -204,7 +206,7 @@ class CallFlow:
             submit=create_call if carrier is None else lambda **kw:carrier.submit(request,r["digest"],**kw)
             if submit is None:raise PermissionError("Authorized carrier adapter required")
             sid=await asyncio.wait_for(submit(to=number,from_=r["calling_number"],twiml=body,
-                timeout=20,time_limit=r["settings"]["max_seconds"],record=False,
+                timeout=RING_SECONDS,time_limit=r["settings"]["max_seconds"],record=False,
                 status_callback=r["public_origin"]+STATUS,status_callback_method="POST",
                 status_callback_event=["completed"]),45)
             await asyncio.to_thread(self.ledger.bind,request,sid)
