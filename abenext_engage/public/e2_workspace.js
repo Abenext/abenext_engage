@@ -175,7 +175,9 @@
         const schedule=document.createElement("button");schedule.type="button";schedule.className="studio-reset";
         schedule.textContent="Approve Call";schedule.disabled=!loaded||!csrf||busy;
         schedule.addEventListener("click",()=>scheduleCallback(row));td.append(schedule);
-      }tr.append(td);tbody.append(tr);
+      }
+      td.append(window.EngageNotice.deleteButton(kind,row,label(columns[0],row[columns[0]]),async()=>{try{await refresh();}catch(_){loaded=false;render();}},!loaded||!csrf||busy));
+      tr.append(td);tbody.append(tr);
     });
     if(!matches.length){const tr=document.createElement("tr"),td=document.createElement("td");td.colSpan=columns.length+1;td.textContent=loaded?"No matching records.":"Records unavailable.";tr.append(td);tbody.append(tr);}
     id("e2-list-status").textContent = loaded ? matches.length+" of "+rows.length+" records"+(truncated?" (latest 100 only)":"") : "Workflow unavailable. Verify schema, session and application workers.";

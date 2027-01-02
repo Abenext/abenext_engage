@@ -17,7 +17,7 @@
     values.forEach(v=>{const td=document.createElement("td");td.textContent=v||"—";tr.append(td);});
     const td=document.createElement("td"),button=document.createElement("button");
     button.type="button";button.className="studio-reset provider-dismiss";button.textContent=action;button.disabled=disabled;
-    button.addEventListener("click",handler);td.append(button);tr.append(td);id("e4-rows").append(tr);
+    button.addEventListener("click",handler);td.append(button);tr.append(td);id("e4-rows").append(tr);return td;
   }
   function empty(count,message){
     const tr=document.createElement("tr"),td=document.createElement("td");td.colSpan=count;td.textContent=message;tr.append(td);id("e4-rows").append(tr);
@@ -45,7 +45,7 @@
       const query=id("e4-search").value.trim().toLowerCase(),type=id("e4-type-filter").value;
       const matches=rows.filter(r=>(!type||r.source_type===type)&&[r.title,r.question,r.language,r.status,r.source_type].some(v=>String(v||"").toLowerCase().includes(query)));
       id("e4-rows").replaceChildren();
-      matches.forEach(r=>appendRow([r.title,r.source_type,r.language,r.status],"Edit",()=>open(r),!loaded||!csrf||busy));
+      matches.forEach(r=>appendRow([r.title,r.source_type,r.language,r.status],"Edit",()=>open(r),!loaded||!csrf||busy).append(window.EngageNotice.deleteButton("knowledge",r,r.title,async()=>{try{await refresh("list_knowledge");}catch(_){loaded=false;}render();},!loaded||!csrf||busy)));
       if(!matches.length)empty(5,loaded?"No matching knowledge sources.":"Knowledge unavailable.");
       status.textContent=loaded?matches.length+" of "+rows.length+" sources"+(truncated?" (latest 100 only)":""):"Knowledge unavailable. Verify the schema and application workers.";
       id("e4-new").disabled=!loaded||!csrf||busy;
@@ -107,7 +107,7 @@
       const all=turns(r);if(web(r)){id("e4-question-view").textContent=all[0].question;id("e4-answer-view").textContent=all[0].answer;let last=id("e4-answer-view");
         for(const x of all.slice(1))for(const [kind,text] of [["user",x.question],["",x.answer]]){const n=document.createElement("div");n.className="e4-chat-bubble e4-more-turns "+kind;n.dir="auto";n.textContent=text;last.after(n);last=n;}}
       dialog.showModal();
-    }));
+    }).append(window.EngageNotice.deleteButton("chat",r,title(r),async()=>{try{await refresh("list_conversations");}catch(_){loaded=false;}renderHistory();},!csrf)));
     if(!matches.length)empty(6,loaded?"No chats yet.":"Chats unavailable.");
     status.textContent=loaded?matches.length+" of "+first.length+" chats"+(truncated?" (latest 100 only)":""):"Chats unavailable. Reload the page.";
   }

@@ -45,7 +45,7 @@
       const q=id("e3-search").value.trim().toLowerCase();
       const matches=rules.filter(r=>[r.rule_name,r.action_type,r.status].some(v=>String(v||"").toLowerCase().includes(q)));
       rowsEl.replaceChildren();
-      matches.forEach(r=>row([r.rule_name,r.action_type,r.lead_minutes,r.max_retries,r.retry_minutes,r.status==="Draft"?"Active":r.status],"Edit",()=>open(r),!loaded||!csrf||busy));
+      matches.forEach(r=>row([r.rule_name,r.action_type,r.lead_minutes,r.max_retries,r.retry_minutes,r.status==="Draft"?"Active":r.status],"Edit",()=>open(r),!loaded||!csrf||busy).append(window.EngageNotice.deleteButton("rules",r,r.rule_name,async()=>{try{await loadRules();}catch(_){loaded=false;}render();},!loaded||!csrf||busy)));
       if(!matches.length)empty(7,loaded?"No matching rules.":"Rules unavailable.");
       status.textContent=loaded?matches.length+" of "+rules.length+" rules"+(truncated?" (latest 100 only)":""):"Automation unavailable. Verify schema and application workers.";
       id("e3-new").disabled=!loaded||!csrf||busy;

@@ -50,7 +50,7 @@ class DashboardTests(unittest.TestCase):
     def test_callback_feedback_in_queue_row(self):
         html=self.render("engage_queue")
         self.assertIn("<th>Reason</th><th>Actions</th>",html)
-        self.assertIn("e3_workspace.js?v=0.1.122&amp;ui=4",html)
+        self.assertIn("e3_workspace.js?v=0.1.122&amp;ui=5",html)
         js=(ROOT/"abenext_engage/public/e3_workspace.js").read_text()
         self.assertIn("plan.eligible===false",js)
         self.assertIn("note(plan.reason",js)
@@ -296,7 +296,7 @@ class DashboardTests(unittest.TestCase):
 
     def test_direct_callback_from_existing_lists(self):
         for page in ("engage_commitments","engage_followups"):
-            self.assertIn("e2_workspace.js?v=0.1.150&amp;ui=17",self.render(page))
+            self.assertIn("e2_workspace.js?v=0.1.150&amp;ui=18",self.render(page))
         js=(ROOT/"abenext_engage/public/e2_workspace.js").read_text()
         api=(ROOT/"abenext_engage/execution_api.py").read_text()
         self.assertIn("Approve Call",js)
@@ -310,7 +310,7 @@ class DashboardTests(unittest.TestCase):
 
     def test_contact_number_policy_feedback(self):
         for page in ("engage_contacts","engage_commitments","engage_followups","engage_reviews"):
-            self.assertIn("e2_workspace.js?v=0.1.150&amp;ui=17",self.render(page))
+            self.assertIn("e2_workspace.js?v=0.1.150&amp;ui=18",self.render(page))
         js=(ROOT/"abenext_engage/public/e2_workspace.js").read_text()
         self.assertIn('mobilePolicy(id("e2-mobile_number"))',js)
         self.assertIn('mobilePolicy(id("e2-contact-new-mobile"))',js)

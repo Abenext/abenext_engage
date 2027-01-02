@@ -25,7 +25,27 @@
   }
   function report(text,kind="error",title=null){if(text){queue.push({text:String(text),kind,title:title||({success:"Success",warning:"Please review",error:"Error"}[kind]||"Please review")});next();}return text;}
   function confirm(text,title="Confirm action"){return new Promise(resolve=>{queue.push({text:String(text),kind:"warning",title,resolve});next();});}
-  window.EngageNotice=Object.freeze({report,confirm});
+  // Every list deletes the same way: ask, delete on the server, then load the list again.
+  const LOSES={contacts:"Its follow-ups, planned calls and call reviews are deleted too.",followups:"A planned call for it is cancelled.",chat:"All messages of this chat are deleted.",
+    rules:"Follow-ups are not called without a callback rule.",knowledge:"The AI no longer knows this text. If calls use it, press Turn On Calling again in Voice Studio."};
+  let deleting=false;
+  async function remove(kind,name,modified,title){
+    if(deleting||!await confirm("“"+title+"” will be deleted. "+(LOSES[kind]||""),"Delete this record?"))return false;
+    deleting=true;let problem="Not confirmed. Reload the page and check.";
+    try{
+      const csrf=document.querySelector('meta[name="engage-csrf"]')?.content||"";
+      const response=await fetch("/api/method/abenext_engage.record_delete.delete",{method:"POST",credentials:"same-origin",cache:"no-store",headers:{"Accept":"application/json","Content-Type":"application/json","X-Frappe-CSRF-Token":csrf},body:JSON.stringify({kind,name,expected_modified:modified||null,confirmation:"DELETE_RECORD"})});
+      const done=(await response.json()).message;
+      if(response.ok&&done?.deleted===true)return true;
+      problem=done?.reason||problem;
+    }catch(_){}finally{deleting=false;}
+    report(problem,"warning","Not deleted");return false;
+  }
+  function deleteButton(kind,row,title,after,disabled=false){
+    const b=document.createElement("button");b.type="button";b.className="studio-reset";b.textContent="Delete";b.disabled=disabled;
+    b.addEventListener("click",async()=>{if(await remove(kind,row.name,row.modified,title||"This record"))await after();});return b;
+  }
+  window.EngageNotice=Object.freeze({report,confirm,deleteButton});
   document.addEventListener("invalid",e=>{
     const field=e.target;if(!field.form)return;if(invalidForm===field.form){e.preventDefault();return;}
     invalidForm=field.form;
