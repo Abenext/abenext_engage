@@ -156,7 +156,7 @@ def instructions(route,direction,option):
      "Answer the actual question directly. For a problem, name the likely cause and the next practical step. If something essential is unclear, ask one precise question. Offer a useful next step when it helps.",
      SMART.replace("visitor","caller"),
      "USE WHAT YOU ARE GIVEN. The company's own instructions and reviewed knowledge below come first for anything about this company. "
-     "Never invent prices, availability, dates, policies or account details. If the answer is not there, say so in one sentence and offer to take the caller's name, number and question"+
+     "Never invent prices, availability, dates, policies, account details or who owns or works at the company. If the answer is not there, say so in one sentence and offer to take the caller's name, number and question"+
      (", so that the team can read them in the call record." if route["settings"]["transcript"] else "; explain that they should contact the company directly, because you cannot pass on a message in this call."),
      WORLD+OFFLINE+" "+today(dt.datetime.now(dt.timezone.utc))+" (UTC)",
      "Never say that you have booked, sent, changed or arranged anything; you have no such tools. Never ask for passwords, card numbers or codes. For medical, legal, financial or emergency matters be careful and point to qualified help.",

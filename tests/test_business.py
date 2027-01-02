@@ -6,7 +6,7 @@ from abenext_engage import site_chat_policy as chat
 
 
 class Business(unittest.TestCase):
-    good = {"about": " We sell  lamps. ", "offers": "Lamp: PKR 2,500\r\nFan: PKR 9,000", "contact": "", "questions": "", "limits": "No discounts",
+    good = {"about": " We sell  lamps. ", "offers": "Lamp: PKR 2,500\r\nFan: PKR 9,000", "contact": "", "questions": "", "limits": "No discounts", "people": "Owner: Ahmed Khan",
             "websites": ["https://www.shop.example/about", "shop.example"], "web": True, "learn": True}
 
     def test_validate(self):
@@ -23,6 +23,7 @@ class Business(unittest.TestCase):
         self.assertNotIn("Questions that", card)
         for text in (chat.instructions("ABC", "English", "", "[]", False, card=card, web=True), chat.call_instructions("ABC", "English", False, "", "[]", False, card=card)):
             self.assertIn("Lamp: PKR 2,500", text)
+            self.assertIn("Owner: Ahmed Khan", text)
             self.assertIn("You are not limited to this company", text)
         self.assertIn("use Google Search", chat.instructions("ABC", "English", "", "[]", False, web=True))
 

@@ -6,6 +6,7 @@ SETTING="abenext_engage_business"
 # key: (longest text, name on the screen, what the AI is told it is)
 FIELDS={"about":(1500,"What your business does","What the business does and for whom"),
         "offers":(4000,"Products, services and prices","Products and services, with prices where given"),
+        "people":(1200,"Owner and team","The owner and the team. Tell this to anyone who asks who owns, leads or works at the company"),
         "contact":(800,"Address, working hours and contact","Address, working hours and contact"),
         "questions":(3000,"Common questions with answers","Questions that customers ask often, with the right answers"),
         "limits":(800,"What the AI must not say","Must not be said or promised")}
@@ -50,6 +51,7 @@ DRAFT=("You read the text of a company's website and prepare the facts that its 
        "Return one JSON object with these string keys: "
        "about (what the company does, for which customers and where, 3 to 6 sentences), "
        "offers (each product or service on its own line: name, what it is for, price if given), "
+       "people (the owner, founder or leaders and the team: name, role, experience, each on its own line; only people that the text names as part of this company, never customers or people in examples), "
        "contact (address, working hours, phone, email, each on its own line), "
        "questions (5 to 10 questions that customers will probably ask and that the text answers, as lines \"Q: ...\" and \"A: ...\").")
 
@@ -59,7 +61,7 @@ def drafted(text):
     data=json.loads(text)
     if not isinstance(data,dict):raise ValueError("No draft")
     out={}
-    for k in ("about","offers","contact","questions"):
+    for k in ("about","offers","people","contact","questions"):
         most,name,_=FIELDS[k];value=data.get(k)
         if isinstance(value,list):value="\n".join(x for x in value if isinstance(x,str))
         value=value if isinstance(value,str) else ""
