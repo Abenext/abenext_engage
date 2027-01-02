@@ -57,8 +57,10 @@ def status(name):
         row=row_for(name)
         data=load(name)
         same=data["identity"]==identity(row)
-        validate(data["values"])
-        return {"configured":same,"stored":True,"can_verify":same and (supported(data["identity"]) or tls_target(name,data["identity"]) is not None),"state":"Encrypted configuration stored; provider not verified" if same else "Stored credentials belong to previous connection settings; remove or replace","live_calls_enabled":False}
+        values=validate(data["values"])
+        from abenext_engage.ai_verification import summary as receipt
+        verified=same and receipt(path_for(name),data["identity"],"Account access")["verified"]
+        return {"configured":same,"verified":verified,"account":values["account"],"number":values["number"],"auth":values["auth"],"has_secret":bool(values["secret"]),"has_extra":bool(values["extra"]),"stored":True,"can_verify":same and (supported(data["identity"]) or tls_target(name,data["identity"]) is not None),"state":("Account saved and verified" if verified else "Account saved") if same else "Stored credentials belong to previous connection settings; remove or replace","live_calls_enabled":False}
     except FileNotFoundError:
         return {"configured":False,"stored":False,"state":"Credentials not configured","live_calls_enabled":False}
     except Exception:
@@ -70,6 +72,12 @@ def configure(name,expected_modified,profile,confirmation=None):
     if not protected_post() or confirmation!="AUTHORIZE_COMMON_ACCOUNT_STORAGE":
         return {"saved":False,"reason":"Protected HTTPS authorization required"}
     try:
+        if isinstance(profile,dict) and profile.get("auth")=="credential" and profile.get("secret")=="":
+            # Changing only the account ID or number keeps the saved secret of the same connection.
+            try:old=load(name)
+            except Exception:old=None
+            if old and old["identity"]==identity(row_for(name)):
+                profile={**profile,"secret":old["values"]["secret"],"extra":profile.get("extra") or old["values"]["extra"]}
         values=validate(profile)
         from frappe.utils.password import encrypt
         with attempt_lock(private_dir()):
@@ -83,7 +91,7 @@ def configure(name,expected_modified,profile,confirmation=None):
             store_cipher(path_for(name),cipher)
             if load(name)!=data:
                 return {"saved":False,"reason":"Credential read-back not confirmed"}
-        return {"saved":True,"configured":True,"stored":True,"state":"Encrypted configuration stored; provider not verified","live_calls_enabled":False}
+        return {"saved":True,"configured":True,"stored":True,"state":"Account saved","live_calls_enabled":False}
     except Exception:
         return {"saved":False,"reason":"Credential storage not confirmed; check fields and saved connection"}
 
@@ -120,6 +128,8 @@ def verify(name,confirmation=None):
             # A concurrent metadata edit must not yield a success for a stale connection.
             if identity(row_for(name))!=current:
                 return {"verified":False,"reason":"Connection changed during verification","live_calls_enabled":False}
+            from abenext_engage.ai_verification import record
+            if result.get("verified") is True:record(path_for(name),current,result)
             return {**result,"live_calls_enabled":False}
     except Exception:
         return {"verified":False,"reason":"Provider verification could not be confirmed","live_calls_enabled":False}

@@ -74,10 +74,8 @@ ROUTES = [
     "engage_chat",
     "data-e4-page=\"chat\""
   ],
-  [
-    "engage_conversations",
-    "data-e4-page=\"history\""
-  ],
+  ["engage_channels", "id=\"chat-channels\""],
+  ["engage_business", "id=\"business-form\""],
   [
     "engage_reports",
     "data-e5-page=\"reports\""
@@ -85,10 +83,6 @@ ROUTES = [
   [
     "engage_billing",
     "data-e5-page=\"billing\""
-  ],
-  [
-    "engage_plans",
-    "data-e5-page=\"plans\""
   ],
   [
     "engage_licensing",

@@ -13,11 +13,32 @@ INCOMING="/engage-live/incoming"
 CONSENT="/engage-live/consent"
 ARTIFACTS="/engage-live/artifact-consent"
 STATUS="/engage-live/status"
+# A call to another country needs several seconds before the phone starts to ring.
+RING_SECONDS=45
 
 def hangup():
     root=Element("Response");SubElement(root,"Hangup");return tostring(root,encoding="unicode")
 
-def prompt(route,artifacts=False):
+def opening_prompt(route,direction):
+    """Welcome, notice and menu in one message. Read twice, then the call ends."""
+    from abenext_engage import call_opening,spoken_urdu
+    validate(route["settings"])
+    voice=route.get("consent_tts_voice")
+    if route.get("consent_language",route["language"])!="English" and (not isinstance(voice,str) or not voice or len(voice)>100):
+        raise ValueError("Approved consent voice required for Urdu route")
+    hindi=spoken_urdu.reads_devanagari(voice)
+    root=Element("Response")
+    for _ in range(2):
+        gather=SubElement(root,"Gather",input="dtmf",numDigits="1",timeout="6",action=origin(route["public_origin"])+CONSENT,method="POST")
+        for language,text in call_opening.messages(route,direction,devanagari=hindi):
+            if language=="english":SubElement(gather,"Say",spoken_urdu.english(route.get("voice"))).text=text
+            else:SubElement(gather,"Say",{"voice":voice,**({"language":spoken_urdu.LOCALE} if hindi else {})}).text=text
+    SubElement(root,"Hangup")
+    return tostring(root,encoding="unicode")
+
+def prompt(route,artifacts=False,direction="incoming"):
+    from abenext_engage.call_opening import one_message
+    if one_message(route) and not artifacts:return opening_prompt(route,direction)
     options=validate(route["settings"])
     base=origin(route["public_origin"])
     root=Element("Response")
@@ -34,8 +55,9 @@ def prompt(route,artifacts=False):
         if route.get("commitment_drafts") is True:
             ur=ur.replace("رضامندی کے لیے ایک دبائیں", "اے آئی طے شدہ اگلی کال کی تفصیلات تجویز کر سکتا ہے۔ عملے کی منظوری کے بعد اندرونی کام بن سکتا ہے اور منظور شدہ تفصیلات گفتگو کی تحریر کی مدت ختم ہونے کے بعد بھی کاروباری ریکارڈ میں رہ سکتی ہیں۔ رضامندی کے لیے ایک دبائیں")
     else:
-        text="This is an automated AI assistant. Your voice will be processed by our AI provider. Press one to agree to speak with AI, or hang up to decline."
-        ur="یہ ایک خودکار اے آئی معاون ہے۔ آپ کی آواز اے آئی فراہم کنندہ کے ذریعے پراسیس ہوگی۔ رضامندی کے لیے ایک دبائیں، انکار کے لیے کال بند کریں۔"
+        company=route.get("company_name") or ""
+        text=("This is the automated AI assistant of "+company if company else "This is an automated AI assistant")+". Your voice will be processed by our AI provider. Press one to agree to speak with AI, or hang up to decline."
+        ur=("السلام علیکم۔ یہ "+company+" کا اے آئی معاون ہے" if company else "یہ ایک خودکار اے آئی معاون ہے")+"۔ آپ کی آواز اے آئی فراہم کنندہ کے ذریعے پراسیس ہوگی۔ رضامندی کے لیے ایک دبائیں، انکار کے لیے کال بند کریں۔"
     if route.get("public_search") is True:
         if artifacts or route.get("consent_audio"):
             raise ValueError("Public-search disclosure requires a separate AI-only route")
@@ -54,9 +76,15 @@ def prompt(route,artifacts=False):
         voice=route.get("consent_tts_voice")
         if not isinstance(voice,str) or not voice or len(voice)>100:
             raise ValueError("Approved consent voice required for Urdu route")
-        SubElement(gather,"Say",voice=voice).text=ur
+        from abenext_engage import spoken_urdu
+        if spoken_urdu.reads_devanagari(voice):
+            say=SubElement(gather,"Say",voice=voice,language=spoken_urdu.LOCALE)
+            say.text=(spoken_urdu.records(options,route.get("commitment_drafts") is True) if artifacts
+                      else spoken_urdu.assistant(route.get("public_search") is True,route.get("company_name") or ""))
+        else:SubElement(gather,"Say",voice=voice).text=ur
     if language!="Urdu":
-        SubElement(gather,"Say").text=text
+        from abenext_engage.spoken_urdu import english
+        SubElement(gather,"Say",english(route.get("voice"))).text=text
     SubElement(root,"Hangup")
     return tostring(root,encoding="unicode")
 
@@ -66,9 +94,12 @@ class CallFlow:
         self.load=load_authorized_route
         self.validator=validator_factory
         self.claim_call=claim_call
+        # The key each caller pressed, until the voice stream opens; one call at a time.
+        self.picked={}
+        self.again=set()
 
     async def route(self):
-        route=await asyncio.wait_for(self.load(),5)
+        route=await asyncio.wait_for(self.load(),9)
         if route.get("authorized") is not True:
             raise ValueError("Live route not authorized")
         validate(route["settings"])
@@ -116,9 +147,25 @@ class CallFlow:
         row=await asyncio.to_thread(self.match,r,form)
         if self.claim_call is not None:
             await asyncio.to_thread(self.ledger.require_central_claim,row["request"],r["digest"])
+        options=r["settings"]
+        from abenext_engage import call_opening
+        if call_opening.one_message(r) and not artifacts:
+            sid,direction=form["CallSid"],"incoming" if form.get("Direction")=="inbound" else "outgoing"
+            option=call_opening.chosen(r,direction,form.get("Digits"))
+            if option is None:
+                # A wrong key: hear the choices once more, then the call ends.
+                if sid in self.again:return hangup()
+                self.again={sid}
+                return prompt(r,direction=direction)
+            await asyncio.to_thread(self.ledger.advance_consent,row["request"],sid,r["digest"],1)
+            # The one message named every use, so the one key agrees to all of them.
+            if any(options[k] for k in ("recording","transcript","automatic_summary")):
+                await asyncio.to_thread(self.ledger.advance_consent,row["request"],sid,r["digest"],2)
+            self.picked={sid:(direction,option)}
+            receipt=ConsentReceipt(sid,r["digest"],True,options["recording"],options["transcript"],options["automatic_summary"])
+            return await asyncio.to_thread(prepare_media,self.ledger,row["request"],sid,r["digest"],receipt,options,r["public_origin"],artifact_service=True,language=r["language"],announce=False)
         if form.get("Digits")!="1":
             return hangup()
-        options=r["settings"]
         requested=any(options[k] for k in ("recording","transcript","automatic_summary"))
         if artifacts and not requested:
             return hangup()
@@ -126,7 +173,7 @@ class CallFlow:
         if requested and not artifacts:
             return prompt(r,True)
         receipt=ConsentReceipt(form["CallSid"],r["digest"],True,options["recording"],options["transcript"],options["automatic_summary"])
-        return await asyncio.to_thread(prepare_media,self.ledger,row["request"],form["CallSid"],r["digest"],receipt,options,r["public_origin"],artifact_service=True,language=r["language"])
+        return await asyncio.to_thread(prepare_media,self.ledger,row["request"],form["CallSid"],r["digest"],receipt,options,r["public_origin"],artifact_service=True,language=r["language"],voice=r.get("voice"))
 
     async def terminal(self,raw,signature):
         r=await self.route()
@@ -146,7 +193,7 @@ class CallFlow:
         r=await self.route()
         if not isinstance(request_id,str) or not re.fullmatch(r"[0-9a-f]{32}",request_id):
             raise ValueError("Stable request identity required")
-        body=prompt(r)
+        body=prompt(r,direction="outgoing")
         request="out:"+request_id
         extra={"purpose":purpose} if purpose is not None else {}
         result=await asyncio.to_thread(self.ledger.reserve,request,r["digest"],"outgoing",number,r["settings"],**extra)
@@ -159,11 +206,22 @@ class CallFlow:
             submit=create_call if carrier is None else lambda **kw:carrier.submit(request,r["digest"],**kw)
             if submit is None:raise PermissionError("Authorized carrier adapter required")
             sid=await asyncio.wait_for(submit(to=number,from_=r["calling_number"],twiml=body,
-                timeout=20,time_limit=r["settings"]["max_seconds"],record=False,
+                timeout=RING_SECONDS,time_limit=r["settings"]["max_seconds"],record=False,
                 status_callback=r["public_origin"]+STATUS,status_callback_method="POST",
-                status_callback_event=["completed"]),25)
+                status_callback_event=["completed"]),45)
             await asyncio.to_thread(self.ledger.bind,request,sid)
             return {"submitted":True}
-        except Exception:
+        except Exception as exc:
+            import logging
+            from abenext_engage.call_problems import text
+            from abenext_engage.live_carrier import Refused
+            logging.getLogger("uvicorn.error").warning("Engage outgoing call not submitted: %s",type(exc).__name__)
+            if isinstance(exc,Refused):
+                await asyncio.to_thread(self.ledger.release_lost,request)
+                return {"submitted":False,"uncertain":False,"reason":text(str(exc))}
+            if carrier is not None and request not in carrier.sent:
+                # Nothing left this server: free the line at once.
+                await asyncio.to_thread(self.ledger.release_lost,request)
+                return {"submitted":False,"uncertain":False,"reason":text("licence" if isinstance(exc,PermissionError) and "grant" in str(exc) else "not_sent")}
             await asyncio.to_thread(self.ledger.uncertain,request)
             return {"submitted":False,"uncertain":True}

@@ -9,6 +9,7 @@
     "contact_name",
     "company_name",
     "mobile_number",
+    "email_id",
     "reference",
     "timezone",
     "status"
@@ -35,6 +36,12 @@
       "in_list_view": 1
     },
     {
+      "fieldname": "email_id",
+      "label": "Email",
+      "fieldtype": "Data",
+      "reqd": 0
+    },
+    {
       "fieldname": "reference",
       "label": "Reference",
       "fieldtype": "Data",
@@ -58,5 +65,6 @@
     }
   ],
   "permissions": [],
-  "track_changes": 0
+  "track_changes": 0,
+  "modified": "2027-01-01 18:00:00.000000"
 }

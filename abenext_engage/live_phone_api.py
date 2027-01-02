@@ -7,7 +7,7 @@ from abenext_engage.common_voice_api import selected
 from abenext_engage.provider_credentials import private_dir,read_cipher,store_cipher,check_provider
 from abenext_engage.e1_policy import attempt_lock
 from abenext_engage.gemini_setup import protected_post
-from abenext_engage.live_phone_policy import validate,defaults,validate_route,readiness,same_draft,field_limits,MAX_POLICY_CIPHER_BYTES,master_contact_number
+from abenext_engage.live_phone_policy import longest_call,validate,defaults,validate_route,readiness,same_draft,field_limits,MAX_POLICY_CIPHER_BYTES,master_contact_number
 
 def path():
     return private_dir()/"engage-live-phone-draft.enc"
@@ -100,18 +100,41 @@ def report(agent):
     extended=bool(same and saved["settings"]["max_seconds"]>MAX_LOCAL_SECONDS)
     if extended and not active:
         state["activation"]["reason"]="Extended calls require approved provider-retention disclosure, exact owner authorization and provider-supported duration."
-    return {"available":True,"route":public,"settings":saved["settings"] if same else defaults(),
-            "field_limits":field_limits(),
+    return {"available":True,"route":public,"settings":saved["settings"] if same else {**defaults(),"max_seconds":300,"daily_calls":20},
+            "field_limits":{**field_limits(),"max_seconds":{"min":30,"max":longest_call(central_calls())}},
             "contact_master_mode":local_contact_mode(),"contact_candidates":contact_candidates(),
             "revision":saved["revision"] if saved else "",
             "other_agent":bool(saved and not same),
-            "reason":"Authorized production service connected. Calls require consent and current route approval." if active else ("Extended duration draft saved; separate long-session disclosure and owner authorization required." if extended else "Configuration only. Live calling remains locked until production service, acceptance and entitlement are approved."),
+            "reason":"Authorized production service connected. Calls require consent and current route approval." if active else ("Extended duration draft saved; separate long-session disclosure and owner authorization required." if extended else "Settings are kept on this site. Turn calling on in step 3."),
             **state}
+
+def central_calls():
+    from abenext_engage import live_local_authority as local
+    return local.authority(frappe.conf.get("abenext_engage_live_authority"))!=local.MODE
 
 @frappe.whitelist(methods=["GET"])
 def status(agent):
     require_admin()
     return report(agent)
+
+def stale(agent):
+    """True when the agent, its voice or its Twilio account changed after the call settings were saved."""
+    saved=load()
+    return bool(saved and saved["agent"]==agent and saved["route"]!=route(agent)[0])
+
+def refit(agent):
+    """Keep the owner's own call settings for the changed agent. Calling stays off until it is turned on again."""
+    from frappe.utils.password import encrypt
+    import secrets
+    with attempt_lock(private_dir()):
+        saved=load()
+        if not saved or saved["agent"]!=agent:raise ValueError("Saved call settings required")
+        fingerprint,_=route(agent)
+        if saved["route"]==fingerprint:return False
+        item={**saved,"route":fingerprint,"revision":secrets.token_hex(16)}
+        store_cipher(path(),encrypt(json.dumps(item,separators=(",",":"))))
+        if load()!=item:raise ValueError("Configuration read-back failed")
+        return True
 
 @frappe.whitelist(methods=["POST"])
 def save(agent,settings,revision="",confirmation=None,approved_contact=None):
@@ -120,6 +143,8 @@ def save(agent,settings,revision="",confirmation=None,approved_contact=None):
         frappe.throw("Protected configuration authorization required",frappe.PermissionError)
     try:
         values=validate(json.loads(settings) if isinstance(settings,str) else settings)
+        most=longest_call(central_calls())
+        if values["max_seconds"]>most:raise ValueError("The longest call can be "+str(most)+" seconds.")
     except (ValueError,TypeError) as exc:
         reason=str(exc) if isinstance(exc,ValueError) and not isinstance(exc,json.JSONDecodeError) else "Invalid call policy format."
         return {"saved":False,"live_enabled":False,"reason":reason}

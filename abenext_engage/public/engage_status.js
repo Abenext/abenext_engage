@@ -5,10 +5,10 @@ function classify(value){
  const text=String(value||"").trim().toLowerCase();
  if(!text)return "";
  if(/^(playback (stopped|paused)|recording discarded|local audio discarded|microphone is off|conversation context cleared)/.test(text))return "stopped";
- if(/\b(not confirmed|unconfirmed|uncertain|not verified|unverified|not accepted|not tested|pending|locked|cooldown|not enabled|requires? authorization|before retrying|not created|unreadable|not available|not applied)\b/.test(text))return "warning";
+ if(/\b(not confirmed|unconfirmed|uncertain|not verified|unverified|not accepted|not tested|pending|locked|cooldown|not enabled|requires? authorization|before retrying|not created|unreadable|not available|not applied|did not confirm)\b/.test(text))return "warning";
  if(/\b(failed|failure|error|unavailable|permission denied|invalid)\b/.test(text))return "error";
  if(/^(loading|checking|saving|deleting|removing|processing|verifying|running|requesting|recording locally|listening|sending|generating|importing|uploading|extracting|playing|testing|waiting for|connecting to)\b/.test(text))return "working";
- if(/^(audio received|response received|playback completed|local recording ready|saved|configuration saved|preferences saved|follow-up created|draft generated|exchange saved|ai exchange saved|existing event returned|existing ai exchange|replay returned existing record|new fictional inbox record|synthetic callback|connection check passed|provider accepted test send|account metadata verified|local route checked|model access verified|account configuration removed|credentials removed|credential removal confirmed)\b/.test(text)||/\b(checks passed|lifecycle passed|schema checks passed)\b/.test(text))return "success";
+ if(/^(audio received|response received|playback completed|local recording ready|saved|account saved|api key saved|configuration saved|preferences saved|follow-up created|draft generated|exchange saved|ai exchange saved|existing event returned|existing ai exchange|connection check passed|provider accepted test send|account metadata verified|local route checked|model access verified|account configuration removed|credentials removed|credential removal confirmed)\b/.test(text)||/\b(checks passed|lifecycle passed|schema checks passed)\b/.test(text))return "success";
  if(/\b(required|too short|blocked|paused|missing|not configured|not ready|rejected)\b/.test(text))return "warning";
  return "";
 }

@@ -109,7 +109,7 @@ def send(agent,audio,confirmation=None,knowledge=None,history=None,context_confi
             raise ValueError("Invalid PCM")
         with attempt_lock(private_dir()):
             if not cooldown_ready():
-                return {"verified":False,"reason":"Site voice cooldown active.","retry_after":cooldown_seconds()}
+                return {"verified":False,"reason":"Please wait a few seconds and try again.","retry_after":cooldown_seconds()}
             root=Path(frappe.get_app_path("abenext_engage")).parent/"media"
             provider=settings["ai_provider"]
             if provider=="Google Gemini":

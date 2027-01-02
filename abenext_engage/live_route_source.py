@@ -17,6 +17,7 @@ from abenext_engage.live_admission import stopped
 from abenext_engage import live_local_authority as local
 from abenext_engage.live_artifact_crypto import load_key
 from abenext_engage import twilio_setup_api,gemini_setup
+from abenext_engage.spoken_urdu import voice_for
 
 def flag(name):
     value=frappe.conf.get(name)
@@ -52,18 +53,35 @@ def snapshot():
                 raise ValueError("Urdu standalone AI-only consent required")
             consent_audio=checked_file(frappe.get_site_path("public","files"),candidate)
     consent_language=("Urdu" if consent_audio else "English") if mode==local.MODE else doc.language
-    voice="" if mode==local.MODE else frappe.conf.get("abenext_engage_live_consent_tts_voice","")
+    voice="" if mode==local.MODE else frappe.conf.get("abenext_engage_live_consent_tts_voice") or ("" if consent_language=="English" else voice_for(ai["ai_voice"]))
     if not consent_audio and consent_language!="English" and (not isinstance(voice,str) or not voice or len(voice)>100):
         raise ValueError("Approved carrier consent voice required")
     model=None
     if settings["automatic_summary"]:
-        from abenext_engage.gemini_review_policy import review_model
-        model=review_model(frappe.conf.get("abenext_engage_gemini_review_model"))
+        from abenext_engage.gemini_review_policy import review_model,MODELS
+        model=review_model(frappe.conf.get("abenext_engage_gemini_review_model") or MODELS[0])
     route={"agent":agent,"revision":saved["revision"],"digest":digest,"settings":settings,
            "public_origin":"https://"+site,"account_sid":carrier["sid"],"auth_token":carrier["token"],
            "calling_number":carrier["calling_number"],"ai_key":gemini_setup.load(),"model":ai["ai_model"],
            "voice":ai["ai_voice"],"language":doc.language,"greeting":doc.greeting or "",
            "instructions":doc.instructions or "","consent_tts_voice":voice,"summary_model":model}
+    from abenext_engage.e6_api import company_name
+    company=company_name() if mode!=local.MODE else ""
+    if company:
+        # Callers hear this name, so a change needs calling turned on again.
+        route["company_name"]=company
+        route["digest"]=hashlib.sha256(canonical({"base_digest":route["digest"],"company_name":company})).hexdigest()
+    opening=None
+    if mode!=local.MODE:
+        from abenext_engage.call_opening import SETTING,saved as saved_opening
+        opening=saved_opening(frappe.conf.get(SETTING))
+        # Callers hear this and the menu steers the AI, so a change needs calling turned on again.
+        opening_digest=hashlib.sha256(canonical(opening)).hexdigest()
+        route["opening"]=opening
+        route["digest"]=hashlib.sha256(canonical({"base_digest":route["digest"],"opening":opening_digest})).hexdigest()
+        # What the AI knows, not what callers are promised: a change is used at once, without turning calling on again.
+        from abenext_engage.business import for_calls
+        route["business"]=for_calls()
     if mode==local.MODE:
         route["consent_language"]=consent_language
         if extended:route["session_resumption"]=True
@@ -111,9 +129,12 @@ def snapshot():
     live_setup(route)
     from abenext_engage.live_call_flow import prompt
     prompt(route)
+    if opening is not None:prompt(route,direction="outgoing")
     if settings["recording"] or settings["transcript"]:prompt(route,True)
     approval={"site":site,"digest":digest,"public_origin":route["public_origin"],
               "consent_tts_voice":voice,"summary_model":model}
+    if company:approval["company_name"]=company
+    if opening is not None:approval["opening"]=opening_digest
     if mode==local.MODE:
         approval.update(authority=mode,consent_language=consent_language)
         if extended:approval["session_resumption"]=True
@@ -167,7 +188,7 @@ def authorized():
             raise PermissionError("Call direction not entitled")
     if route["settings"]["automatic_summary"] and "engage.call_review" not in features:
         raise PermissionError("Automatic review not entitled")
-    expiry=min(time.time()+60,data["entitlement"]["payload"]["offline_valid_until"])
+    expiry=min(time.time()+120,data["entitlement"]["payload"]["offline_valid_until"])
     if expiry<=time.time() or snapshot()!=(site,route,acceptance) or stopped(private_dir()):
         raise PermissionError("Route or entitlement changed")
     return {"route":{**route,"authorized":True,"authorization_mode":"central",

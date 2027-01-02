@@ -63,7 +63,8 @@ def patch(source, site, port):
         raise ValueError("Exactly one dedicated HTTPS vhost required")
     block = candidates[0]
     # Includes can hide conflicting routes. Do not automatically edit those layouts.
-    if any(d and d[0] == "include" for d in block["directives"]):
+    # Certbot's own TLS options file is known and holds no locations.
+    if any(d and d[0] == "include" and d[1:] != ["/etc/letsencrypt/options-ssl-nginx.conf"] for d in block["directives"]):
         raise ValueError("Review included vhost configuration manually")
     begin = "# BEGIN ABENEXT ENGAGE MANAGED " + site
     end = "# END ABENEXT ENGAGE MANAGED " + site

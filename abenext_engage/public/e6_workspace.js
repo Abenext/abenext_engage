@@ -21,15 +21,17 @@
       return d.message;
     }
     function render(d){
-      activated=d.activated===true||d.activation_pending===true||d.ok===true;
+      activated=d.activated===true;
       const state={active:"Active",grace:"Grace period",read_only:"Read-only"}[d.state]||"Not verified";
       id("v2-license-state").textContent=id("v2-entitlement").textContent=state;
       id("v2-license-reason").textContent=(d.reason||"").replaceAll("_"," ");
       id("v2-plan").textContent=d.plan||"—";
       id("v2-paid-through").textContent=d.paid_through?"Paid through "+d.paid_through+(d.renew_reminder?" · Renew by "+d.grace_until:""):"";
-      id("v2-meters").textContent=Object.entries(d.meters||{}).map(([k,v])=>k+": "+v.remaining+" remaining").join(" · ")||"—";
+      id("v2-meters").textContent=Object.entries(d.meters||{}).map(([k,v])=>k==="telephony.seconds"?Math.floor(v.remaining/60).toLocaleString()+" call minutes left":Number(v.remaining).toLocaleString()+" "+k.replace(/[._]/g," ")+" left").join(" · ")||"—";
       id("v2-access").textContent=["active","grace"].includes(d.state)?"Enabled by entitlement":"Read-only";
-      msg.textContent=d.activation_pending?"Prior activation unconfirmed. Contact Abenext support.":d.renew_reminder?"Renew your subscription before grace ends.":d.needs_refresh?"Licence refresh due.":"Stored licence checked.";
+      msg.textContent=d.reactivation_required?"The licence key saved on this site is missing. Ask Abenext for a new activation code and enter it here."
+        :d.activated&&d.activation_pending?"Activation is not complete. Select Check License."
+        :d.activation_pending?"The last activation was not confirmed. Try the code again, or ask Abenext for a new one.":d.renew_reminder?"Renew your subscription before grace ends.":d.needs_refresh?"Licence refresh due.":"Stored licence checked.";
       loaded=true;window.dispatchEvent(new Event("engage-license-v2-updated"));
     }
     async function load(){render(await licence("v2_status"));}
@@ -40,11 +42,11 @@
   }
   const form=id("e6-form");
   if(form){
-    const fields={workspace_name:id("e6-name"),default_language:id("e6-language"),default_timezone:id("e6-timezone"),company_name:id("e6-company-name"),company_website:id("e6-company-website"),company_country:id("e6-company-country"),support_email:id("e6-support-email")};
+    const fields={workspace_name:id("e6-name"),default_language:id("e6-language"),default_timezone:id("e6-timezone"),company_name:id("e6-company-name"),company_country:id("e6-company-country"),support_email:id("e6-support-email")};
     let ready=false,busy=false;
     function fill(data){Object.keys(fields).forEach(k=>{fields[k].value=data[k]??"";});}
     function sync(){Object.values(fields).forEach(f=>f.disabled=!ready||busy||!csrf);id("e6-save").disabled=!ready||busy||!csrf;}
-    api("get_settings").then(data=>{fill(data);ready=true;status.textContent="Preferences loaded.";}).catch(()=>{status.textContent="Settings unavailable. Verify schema and workers.";}).finally(sync);
+    api("get_settings").then(data=>{fill(data);ready=true;status.textContent="";}).catch(()=>{status.textContent="Settings unavailable. Verify schema and workers.";}).finally(sync);
     form.addEventListener("submit",async e=>{
       e.preventDefault();if(!ready||busy||!csrf||!form.reportValidity())return;
       const values=Object.fromEntries(Object.entries(fields).map(([k,v])=>[k,v.value]));
@@ -130,10 +132,6 @@
         if(item.installed&&item.empty_permissions)passed++;
         id("e6-rows").append(tr);
       });
-      const phaseRows=id("e6-phase-rows");phaseRows.replaceChildren();
-      (data.phase_checks||[]).forEach(item=>{const tr=document.createElement("tr");[item.title,item.developed,item.remaining].forEach(value=>{const td=document.createElement("td");td.textContent=value;tr.append(td);});phaseRows.append(tr);});
-      const matrix=id("e6-milestone-rows");matrix.replaceChildren();
-      (data.milestones||[]).forEach(item=>{const tr=document.createElement("tr"),name=document.createElement("td"),test=document.createElement("td"),gate=document.createElement("td"),link=document.createElement("a");name.textContent=item.number+". "+item.title;link.href="/"+item.route;link.className="manual-link";link.textContent=item.test;test.append(link);gate.textContent=item.remaining;tr.append(name,test,gate);matrix.append(tr);});
       previewReady=data.preview_configured===true;
       if(preview){preview.textContent=previewReady?"Provider Setup Enabled":"Enable Provider & AI Setup";preview.disabled=previewReady||!csrf||data.installation?.encryption_key_format_valid!==true;}
       const runtime=data.runtime_health||{},media=data.media_health||{},auth=data.authorization||{},license=data.licensing||{};

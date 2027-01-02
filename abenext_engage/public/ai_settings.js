@@ -13,12 +13,14 @@
   const values=()=>Object.fromEntries(Object.entries(fields).map(([k,v])=>[k,v.value]));
   const chosen=()=>providers.find(p=>p.name===fields.ai_provider.value);
   const profile=()=>profiles[fields.ai_provider.value];
-  function options(field,items,selected){field.replaceChildren(...items.map(v=>new Option(v,v)));if(items.includes(selected))field.value=selected;}
+  const paintKey=window.EngageStoredSecret.bind(key,{kind:"gemini",stored:()=>geminiCredential.configured===true,empty:"Enter Gemini API Key"});
+  const paintProfileKey=window.EngageStoredSecret.bind(pk,{kind:"ai_profile",name:()=>fields.ai_provider.value,stored:()=>profile()?.key_stored===true,empty:"Enter API key if required"});
+  function options(field,items,selected){field.replaceChildren(...items.map(v=>new Option(({Puck:"Puck (male)",Charon:"Charon (male)",Kore:"Kore (female)",Aoede:"Aoede (female)",Zephyr:"Zephyr (female)"})[v]||v,v)));if(items.includes(selected))field.value=selected;}
   function updateChoices(model,voice){
     const p=chosen();if(!p)return;
     options(fields.realtime_model,p.models,model);options(fields.voice,p.voices,voice);
-    id("ai-provider-description").textContent=p.category+" · "+p.description;
-    id("ai-adapter-status").textContent=isGemini()?"Account setup available — audio runtime pending":"Account profile setup — live runtime pending";
+    id("ai-provider-description").textContent=p.description;
+    id("ai-adapter-status").textContent=isGemini()?"":"Phone calls work with Google Gemini. Choose it if this agent should call or answer.";
   }
   function fillProfile(){
     const p=profile();pk.value="";pc.checked=false;pe.value=p?.endpoint||"";pm.value=p?.model||"";pv.value=p?.voice||"";
@@ -29,7 +31,7 @@
     const account=selected&&credential?.configured===true&&!key.value&&!dirty(p);
     const verified=account&&credential?.verified===true;
     const done=[selected,account,verified];
-    const names=["Selection matches settings","Account saved","Connection verified"];
+    const names=["Saved","Saved","Verified"];
     const first=done.findIndex(v=>!v);
     done.forEach((value,index)=>{
       const n=index+1,step=id("ai-step-"+n);
@@ -47,14 +49,14 @@
     fields.realtime_model.disabled=fields.voice.disabled=blocked||!supported;
     id("gemini-key-section").hidden=!g;
     key.disabled=consent.disabled=blocked||!geminiEnabled||!g;
-    key.placeholder=geminiCredential.configured?"Stored — enter only to replace":"Enter Gemini API Key";
+    if(key.type==="password")paintKey();
     remove.disabled=key.disabled||!geminiCredential.configured;
     id("gemini-key-status").textContent=!ready?status.textContent:geminiCredential.state||"Unavailable";
     id("ai-profile-section").hidden=!p;
     id("ai-profile-title").textContent=fields.ai_provider.value+" Account Configuration";
     id("ai-profile-status").textContent=p?.state||"";
     id("ai-profile-endpoint-wrap").hidden=!p?.endpoint_needed;
-    pk.placeholder=p?.key_stored?"Stored — enter only to replace":"Enter API key if required";
+    if(pk.type==="password")paintProfileKey();
     [pk,pe,pm,pv,pc,pr].forEach(el=>el.disabled=blocked||!p?.enabled||!window.isSecureContext);
     pr.disabled=pr.disabled||!p?.configured;
     const actions=id("ai-account-actions"),target=g?id("gemini-key-section"):p?id("ai-profile-section"):id("ai-step-2").querySelector(".engage-process-body");
@@ -93,7 +95,7 @@
     fillProfile();ready=true;
   }
   id("ai-step-next").addEventListener("click",()=>{id("ai-step-2").open=true;id("ai-step-2").querySelector("summary").focus();});
-  api("get_settings").then(data=>{fill(data);status.textContent="Saved configuration loaded.";}).catch(e=>{ready=false;status.textContent=e.stale?"Application server update required. Reload web workers.":"AI configuration unavailable.";id("ai-adapter-status").textContent=status.textContent;notify(status.textContent);}).finally(sync);
+  api("get_settings").then(data=>{fill(data);status.textContent="";}).catch(e=>{ready=false;status.textContent=e.stale?"Application server update required. Reload web workers.":"AI configuration unavailable.";id("ai-adapter-status").textContent=status.textContent;notify(status.textContent);}).finally(sync);
   fields.ai_provider.addEventListener("change",()=>{failedStep=0;key.value="";consent.checked=false;updateChoices();fillProfile();authorize.checked=false;id("ai-result").textContent="";id("ai-result").classList.remove("engage-verified");sync();});
   form.addEventListener("change",()=>{authorize.checked=false;id("ai-result").textContent="";sync();});
   [key,pk,pe,pm,pv].forEach(el=>el.addEventListener("input",()=>{authorize.checked=false;sync();}));
@@ -122,7 +124,7 @@
       if(newKey)outcome=await api("configure",{api_key:newKey,confirmation:"AUTHORIZE_GEMINI_KEY_STORAGE"},"gemini_setup");
       if(changed)outcome=await api("configure",{provider:payload.ai_provider,profile:profileValues,confirmation:"AUTHORIZE_AI_PROFILE_STORAGE"},"ai_profile_api");
       fill(await api("get_settings"));
-      status.textContent=outcome&&outcome.saved!==true?"Provider settings saved; "+(outcome.reason||"Account storage not confirmed."):g?(geminiCredential.configured?"Configuration and API key saved. Verify AI Connection next.":"Model settings saved; API key not configured."):profile()?.configured?"Account configuration saved successfully. Live runtime pending.":"Provider preference saved.";
+      status.textContent=outcome&&outcome.saved!==true?"Provider settings saved; "+(outcome.reason||"Account storage not confirmed."):g?(geminiCredential.configured?"Configuration and API key saved. Verify AI Connection next.":"Model settings saved; API key not configured."):profile()?.configured?"Account configuration saved.":"Provider preference saved.";
       if(outcome&&outcome.saved!==true)failedStep=2;
       else {id("ai-step-3").open=true;}
       notify(status.textContent,outcome&&outcome.saved!==true?"error":g&&!geminiCredential.configured?"warning":"success",outcome&&outcome.saved!==true?"Configuration incomplete":g&&!geminiCredential.configured?"API Key Required":"Configuration Saved");

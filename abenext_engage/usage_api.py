@@ -39,12 +39,3 @@ def report(start=None,end=None):
                          order_by="creation asc, name asc",limit_page_length=MAX_RECORDS+1)
     return {**aggregate(calls,chats),"start":start,"end":end,"timezone":get_system_timezone(),
             "mode":"Observed test records only" if isolated else "Site-authorized fictional chat usage only","voice_scope":isolated,"actual_charges":None,"commercial_enabled":False}
-
-
-@frappe.whitelist(methods=["POST"])
-def cost_scenario(currency,voice_minutes,voice_rate,input_tokens,input_rate,output_tokens,output_rate):
-    require_admin()
-    try:
-        return estimate(currency,voice_minutes,voice_rate,input_tokens,input_rate,output_tokens,output_rate)
-    except ValueError as exc:
-        frappe.throw(str(exc))

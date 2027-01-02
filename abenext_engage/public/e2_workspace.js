@@ -85,7 +85,7 @@
     });
   }
   async function scheduleCallback(row){
-    if(!canSchedule||busy||!loaded||!csrf||row.status!=="Pending"||row.callback_state)return;
+    if(!canSchedule||busy||!loaded||!csrf||row.status!=="Pending"||row.activity==="Meeting"||row.callback_state)return;
     const note=(text,kind)=>{callbackFeedback.set(row.name,{text,kind});render();};
     busy=true;note("Checking callback eligibility…","working");
     let submitted=false;
@@ -100,11 +100,10 @@
       if(plan.eligible!==true){note(plan.reason||"Callback eligibility not confirmed.","warning");return;}
       if(!plan.digest||!plan.rule_revision)throw Error("Invalid plan");
       const ruleName=options.rules.find(r=>r.name===rule)?.label||"Selected callback rule";
-      const text="Schedule AI callback to "+plan.number+" at "+plan.scheduled_local+
-        " for: "+plan.subject+". Rule: "+ruleName+". Up to "+plan.max_attempts+" paid attempts, each limited to "+plan.max_seconds+
-        " seconds. Dispatch may occur within five minutes of the due time and before approval expires at "+plan.until+
-        ". Confirm only if the recipient agreed to the callback and permitted retries, provider charges are authorized, and the purpose may be shared with the AI after consent.";
-      if(!await window.EngageNotice.confirm(text,"Authorize scheduled callback")){callbackFeedback.delete(row.name);return;}
+      const text="The AI agent will call "+plan.number+" at "+plan.scheduled_local.slice(0,16).replace("T"," ")+" about: "+plan.subject+
+        ". If nobody answers it tries again, up to "+plan.max_attempts+" call(s) in total, each up to "+Math.ceil(plan.max_seconds/60)+
+        " min. Confirm that this person agreed to be called, that the subject may be shared with the AI, and that you accept the call charges.";
+      if(!await window.EngageNotice.confirm(text,"Approve this call?")){callbackFeedback.delete(row.name);return;}
       note("Saving callback authorization…","working");
       submitted=true;
       const saved=await callbackApi("authorize_callback",{...links,approval_digest:plan.digest,rule_revision:plan.rule_revision,
@@ -114,8 +113,28 @@
       callbackFeedback.delete(row.name);
       try{await refresh();}catch(_){note("Callback scheduled. Refresh to verify current state.","success");}
     }catch(_){
-      note(submitted?"Callback not confirmed. Refresh and check Execution Monitor before retrying.":"Callback check unavailable. Refresh and try the eligibility check again.","warning");
+      note(submitted?"Callback not confirmed. Reload the page and check this follow-up before retrying.":"Callback check unavailable. Refresh and try the eligibility check again.","warning");
     }finally{busy=false;render();}
+  }
+  async function cancelCall(row){
+    if(busy||!loaded||!csrf||!await window.EngageNotice.confirm("This call will not be made. The follow-up stays in the list.","Cancel this call?"))return;
+    busy=true;callbackFeedback.set(row.name,{text:"Cancelling…",kind:"working"});render();let problem="The call could not be cancelled. Reload the page and check.";
+    try{await callbackApi("cancel_callback",{name:row.callback_job,expected_modified:row.callback_modified},true);problem="";callbackFeedback.delete(row.name);await refresh();}
+    catch(_){}finally{busy=false;if(problem)callbackFeedback.set(row.name,{text:problem,kind:"warning"});render();}
+  }
+  // A missed follow-up: the present time first, then the usual approval. With standing approval it is called by itself.
+  async function callNow(row){
+    if(busy||!loaded||!csrf)return;
+    if(row.call_auto&&!await window.EngageNotice.confirm((row.call_renew_label==="Call Now"?"The AI agent will call this person in the next few minutes.":"The AI agent will call this person when working hours start again.")+" You accept the call charges.",row.call_renew_label+"?"))return;
+    busy=true;callbackFeedback.set(row.name,{text:"Setting the new time…",kind:"working"});render();
+    let problem="The new time was not saved. Reload the page and try again.";
+    try{
+      const done=await callbackApi("renew_time",{follow_up:row.name,expected_modified:row.modified},true);
+      if(done.renewed){problem="";callbackFeedback.delete(row.name);await refresh();}else problem=done.reason||problem;
+    }catch(_){if(!problem)problem="The time was changed. Reload the page.";}
+    finally{busy=false;if(problem)callbackFeedback.set(row.name,{text:problem,kind:"warning"});render();}
+    const fresh=rows.find(r=>r.name===row.name);
+    if(!problem&&fresh&&fresh.call_can_approve)await scheduleCallback(fresh);
   }
   function render() {
     const query = id("e2-search").value.trim().toLowerCase();
@@ -127,21 +146,42 @@
         const td=document.createElement("td");td.textContent=label(key,row[key]);
         if(key==="status"&&canSchedule){
           const note=callbackFeedback.get(row.name);
-          if(note||row.callback_state){
+          if(note||row.callback_state||row.call_note){
             const detail=document.createElement("div");detail.className="engage-callback-reason";
-            detail.dataset.kind=note?.kind||"info";detail.setAttribute("aria-live","polite");
-            detail.textContent=note?.text||("Callback: "+row.callback_state+(row.callback_reason?" — "+row.callback_reason:""));td.append(detail);
+            detail.dataset.kind=note?.kind||(!row.callback_state&&row.call_note_kind)||"info";detail.setAttribute("aria-live","polite");
+            detail.textContent=note?.text||(row.callback_state?row.callback_reason||"Callback: "+row.callback_state:row.call_note);td.append(detail);
+            if(row.call_can_approve&&!row.callback_state&&!note){
+              const approve=document.createElement("button");approve.type="button";approve.className="engage-approve-call";approve.textContent="Approve Call";
+              approve.disabled=!loaded||!csrf||busy;approve.addEventListener("click",()=>scheduleCallback(row));td.append(approve);
+            }
+            if(row.callback_job&&!note){
+              const stop=document.createElement("button");stop.type="button";stop.className="engage-approve-call";stop.textContent="Cancel Call";
+              stop.disabled=!loaded||!csrf||busy;stop.addEventListener("click",()=>cancelCall(row));td.append(stop);
+            }
+            if(row.call_can_renew&&!row.callback_state&&!note){
+              const again=document.createElement("button");again.type="button";again.className="engage-approve-call";again.textContent=row.call_renew_label;
+              again.disabled=!loaded||!csrf||busy;again.addEventListener("click",()=>callNow(row));td.append(again);
+            }
+            if(row.meeting_action&&!note){
+              const answer=document.createElement("button");answer.type="button";answer.className="engage-approve-call";answer.textContent=row.meeting_action;
+              answer.disabled=!loaded||!csrf||busy;answer.addEventListener("click",()=>window.EngageMeetings.open(row,label("contact",row.contact),async()=>{try{await refresh();}catch(_){loaded=false;render();}}));td.append(answer);
+            }
+            if(row.call_link&&!row.callback_state&&!note){
+              const link=document.createElement("a");link.className="manual-link engage-call-link";link.href=row.call_link;link.textContent="Open Voice Studio";td.append(link);
+            }
           }
         }
         tr.append(td);
       });
       const td=document.createElement("td"), button=document.createElement("button");
       button.type="button";button.textContent="Edit";button.className="studio-reset provider-dismiss";
-      button.disabled=!loaded||!csrf||busy;button.addEventListener("click",()=>open(row));td.append(button);if(canSchedule&&row.status==="Pending"&&!row.callback_state){
+      button.disabled=!loaded||!csrf||busy;button.addEventListener("click",()=>open(row));td.append(button);if(canSchedule&&row.status==="Pending"&&row.activity!=="Meeting"&&!row.callback_state){
         const schedule=document.createElement("button");schedule.type="button";schedule.className="studio-reset";
-        schedule.textContent="Schedule AI Callback";schedule.disabled=!loaded||!csrf||busy;
+        schedule.textContent="Approve Call";schedule.disabled=!loaded||!csrf||busy;
         schedule.addEventListener("click",()=>scheduleCallback(row));td.append(schedule);
-      }tr.append(td);tbody.append(tr);
+      }
+      td.append(window.EngageNotice.deleteButton(kind,row,label(columns[0],row[columns[0]]),async()=>{try{await refresh();}catch(_){loaded=false;render();}},!loaded||!csrf||busy));
+      tr.append(td);tbody.append(tr);
     });
     if(!matches.length){const tr=document.createElement("tr"),td=document.createElement("td");td.colSpan=columns.length+1;td.textContent=loaded?"No matching records.":"Records unavailable.";tr.append(td);tbody.append(tr);}
     id("e2-list-status").textContent = loaded ? matches.length+" of "+rows.length+" records"+(truncated?" (latest 100 only)":"") : "Workflow unavailable. Verify schema, session and application workers.";
@@ -190,7 +230,8 @@
     mobilePolicy(id("e2-mobile_number"));
     if(kind==="followups"&&id("e2-contact"))id("e2-contact").disabled=Boolean(row?.commitment);
     contactPrevious=id("e2-contact")?.value||"";
-    id("e2-form-title").textContent=row?"Edit record":"New record";
+    const what={contacts:"contact",reviews:"call review",followups:"follow-up",commitments:"commitment"}[kind]||"record";
+    id("e2-form-title").textContent=(row?"Edit ":"Add ")+what;id("e2-save").textContent="Save "+what;
     id("e2-message").textContent=Object.values(links).some(x=>x.truncated)?"Link lists show the latest 100 records.":"";
     id("e2-save").disabled=false;
     dialog.showModal();
@@ -227,6 +268,7 @@
       try{
         const values=Object.fromEntries(new FormData(contactForm));
         const saved=await api("save_record",{kind:"contacts",values});
+        if(saved?.duplicate){message.textContent=saved.duplicate;save.disabled=false;cancel.disabled=false;close.disabled=false;return;}
         if(!saved?.name||!saved.contact_name)throw Error("Contact save unconfirmed");
         const list=links.contact||(links.contact={rows:[],truncated:false});
         if(!list.rows.some(r=>r.name===saved.name))list.rows.unshift({name:saved.name,label:saved.contact_name,timezone:saved.timezone});
@@ -297,6 +339,7 @@
     busy=true;id("e2-save").setAttribute("aria-busy","true");id("e2-save").disabled=true;id("e2-message").textContent="Saving…";
     try{
       const saved=await api("save_record",payload);
+      if(saved?.duplicate){id("e2-message").textContent=saved.duplicate;return;}
       if(!saved?.name)throw Error("Save unconfirmed");
       try{await refresh();dialog.close();}
       catch(_){loaded=false;id("e2-message").textContent="Saved. Reload to refresh records.";}

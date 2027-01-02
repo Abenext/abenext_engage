@@ -35,7 +35,7 @@ def summary(provider):
         data=load(provider)
         from abenext_engage.ai_verification import summary
         return {**base,"configured":True,"key_stored":bool(data["key"]),"endpoint":data["endpoint"],
-                "model":data["model"],"voice":data["voice"],"state":"Account configuration stored; access not verified",**summary(path(provider),{"provider":provider},"Account metadata access")}
+                "model":data["model"],"voice":data["voice"],"state":"Account saved",**summary(path(provider),{"provider":provider},"Account metadata access")}
     except FileNotFoundError:
         return {**base,"state":"Account not configured"}
     except Exception:

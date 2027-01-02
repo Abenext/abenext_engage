@@ -17,13 +17,15 @@ function attachProgress(root,steps,openOnly){
    const b=make("button","engage-horizontal-step"),circle=make("span","engage-horizontal-circle"),name=make("span","engage-horizontal-name");
    b.type="button";name.textContent=step.querySelector("summary .engage-process-copy strong")?.textContent.trim()||"Setup";
    b.append(circle,name);b.addEventListener("click",()=>{if(!step.hidden){openOnly(step);refresh();}});
+   // The bar lists every step; only the chosen one is shown below it.
+   step.querySelector(":scope > summary").addEventListener("click",e=>e.preventDefault());
    nav.append(b);return {step,b,circle};
  });
  function refresh(){
    const shown=entries.filter(x=>!x.step.hidden);
    nav.hidden=shown.length<2;
    let active=shown.find(x=>x.step.open);
-   if(!active&&shown.length){active=shown.find(x=>x.step.dataset.state!=="done")||shown[0];}
+   if(!active&&shown.length){active=shown.find(x=>x.step.dataset.state!=="done")||shown[0];active.step.open=true;}
    entries.forEach(({step,b,circle})=>{
      const visible=!step.hidden,i=shown.findIndex(x=>x.step===step),current=active?.step===step;
      b.hidden=!visible;
@@ -132,7 +134,7 @@ function alignRecordActions(){
  }
 }
 // One local-only visibility control for every credential input in the workspace.
-// Never fetch saved credentials, copy values into markup, or change validation.
+// Saved credentials are loaded by stored_secret.js, only while the eye is open.
 function bindCredentialVisibility(){
  const controls=[];
  for(const field of document.querySelectorAll('input[type="password"]')){
@@ -143,7 +145,9 @@ function bindCredentialVisibility(){
    field.before(wrap);wrap.append(field,button);
    field.dataset.engageVisibility="1";
    if(field.id)button.setAttribute("aria-controls",field.id);
+   let closing=0;
    function render(show){
+     clearTimeout(closing);if(show&&!field.value)closing=setTimeout(hide,30000);
      field.type=show?"text":"password";
      button.setAttribute("aria-pressed",String(show));
      button.setAttribute("aria-label",(show?"Hide ":"Show ")+label);
@@ -174,24 +178,10 @@ function init(){
  for(const root of document.querySelectorAll(".engage-process"))bindAccordion(root);
  if(id("voice-workflow")&&id("studio-agent")){
    const root=id("voice-workflow"),agent=id("studio-agent");
-   const syncAgent=()=>{const step=id("voice-step-agent"),selected=!!agent.value;step.dataset.state=selected?"done":"pending";id("voice-step-agent-state").textContent=selected?"Selected":"Select agent";};
-   agent.addEventListener("change",syncAgent);syncAgent();
-   for(const [stepId,buttonId,success] of [["voice-step-mic","mic-start","Recording ready"],["voice-step-preview","turn-stop","Response received"]]){
-     const step=id(stepId),button=id(buttonId),label=id(stepId+"-state");
-     const sync=()=>{const state=button.dataset.testState;step.dataset.state=state==="success"?"done":state==="working"?"running":state==="error"?"error":"pending";label.textContent=state==="success"?success:state==="working"?"Processing…":state==="error"?"Check result":"Not tested";};
-     new MutationObserver(sync).observe(button,{attributes:true,attributeFilter:["data-test-state"]});sync();
-   }
-   // The ordinary workflow never exposes the technical panels.
-   if(new URLSearchParams(location.search).get("diagnostics")==="1"){
-     const panel=id("studio-diagnostics"),details=id("studio-diagnostics-details");
-     panel.hidden=false;panel.style.removeProperty("display");
-     for(const el of panel.querySelectorAll("[data-studio-technical]"))el.hidden=false;
-     if(location.hash==="#live-license-panel"){location.replace("/engage_licensing#live-license-panel");}
-   }
+   // go_live.js reports whether the chosen agent is ready.
+   if(!agent.value)root.querySelector("#voice-step-agent-state").textContent="Choose";
  }
 
- group("Messaging & AI connection",[["chat-channels","Configure and test supported messaging channels."],["ai-chat-test","Verify the selected AI chat connection."]]);
- group("Usage & cost review",[["test-usage-meter","Review observed usage."],["cost-scenario","Calculate an illustrative cost estimate."]]);
  group("Provider connection setup",[["provider-new-section","Select country and provider, then continue."],["provider-form","Enter provider connection and routing details.","Connection details"],["twilio-account-panel","Store and verify the authorized Twilio account.","Twilio account"],["common-account-panel","Configure the selected provider account.","Account configuration"],["connection-credential-panel","Review protected credentials and read-only account checks.","Credential verification"]]);
  // Save and Close controls remain outside the section group.
 }

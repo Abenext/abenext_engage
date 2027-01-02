@@ -5,6 +5,7 @@ import re
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 from abenext_engage.agent_policy import valid_id
 
+EMAIL = re.compile(r"[^\s@<>\"',;:()\[\]\\]{1,64}@(?:[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?\.)+[A-Za-z]{2,24}")
 SPECS = json.loads(r'''{
   "contacts": {
     "doctype": "ABX Engage Contact",
@@ -18,6 +19,10 @@ SPECS = json.loads(r'''{
         "required": false
       },
       "mobile_number": {
+        "kind": "Data",
+        "required": false
+      },
+      "email_id": {
         "kind": "Data",
         "required": false
       },
@@ -263,6 +268,8 @@ def validate_record(kind, values):
             raise ValueError("Use an IANA timezone, e.g. Asia/Karachi")
     if "due_date" in result:
         result["due_date"], result["due_time"] = local_due(result["due_date"], result["due_time"], result["timezone"])
+    if kind == "contacts" and result["email_id"] and not EMAIL.fullmatch(result["email_id"]):
+        raise ValueError("Enter an email address such as name@example.com")
     if kind == "contacts" and result["mobile_number"]:
         # Keep the same international number format as the live call policy.
         from abenext_engage.live_phone_policy import valid_number

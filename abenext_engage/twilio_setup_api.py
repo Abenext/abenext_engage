@@ -6,7 +6,7 @@ from abenext_engage.provider_credentials import private_dir,check_provider,read_
 from abenext_engage.provider_test_policy import account_read,CONFIRM as READ_CONFIRM
 from abenext_engage.e1_policy import attempt_lock
 from abenext_engage.agent_policy import valid_id
-from abenext_engage.twilio_setup_policy import permitted,validate,masked,CONFIRM
+from abenext_engage.twilio_setup_policy import permitted,validate,CONFIRM
 
 def enabled():
     return permitted(frappe.get_installed_apps(),frappe.session.user,frappe.conf.get("abenext_engage_twilio_setup"))
@@ -27,7 +27,7 @@ def load(name):
     return validate(data["sid"],data["token"],data["calling_number"])
 
 def summary(data):
-    return {"configured":True,"account_sid":masked(data["sid"]),"auth_token":"Stored",
+    return {"configured":True,"account_sid":data["sid"],"auth_token":"Stored",
             "calling_number":data["calling_number"],"live_calls_enabled":False}
 
 @frappe.whitelist(methods=["GET"])
@@ -42,24 +42,14 @@ def status(name):
     gate()
     check_provider(name)
     try:
-        return summary(load(name))
+        from abenext_engage.ai_verification import summary as receipt
+        result=summary(load(name))
+        check=receipt(path_for(name),{"check":"twilio"},"Account access")
+        return {**result,"verified":check["verified"],"verified_at":check.get("verified_at")}
     except FileNotFoundError:
         return {"configured":False,"live_calls_enabled":False}
     except Exception:
         return {"configured":False,"unavailable":True,"reason":"Stored credentials could not be read or decrypted.","live_calls_enabled":False}
-
-@frappe.whitelist(methods=["POST"])
-def reveal_account_sid(name):
-    """Reveal only the account identifier, never its authentication token."""
-    gate()
-    from abenext_engage.gemini_setup import protected_post
-    if not protected_post():
-        frappe.throw("Protected administrator request required",frappe.PermissionError)
-    check_provider(name)
-    try:
-        return {"account_sid":load(name)["sid"]}
-    except Exception:
-        return {"account_sid":None}
 
 @frappe.whitelist(methods=["POST"])
 def configure(name,account_sid,auth_token,calling_number,confirmation=None):
@@ -78,6 +68,11 @@ def configure(name,account_sid,auth_token,calling_number,confirmation=None):
     if not frappe.conf.get("encryption_key"):
         return rejected("Site encryption key is unavailable. Contact the administrator.")
     try:
+        if auth_token=="":
+            # Changing only the number keeps the saved token of the same account.
+            try:old=load(name)
+            except Exception:old=None
+            if old and old["sid"]==account_sid:auth_token=old["token"]
         data=validate(account_sid,auth_token,calling_number)
     except (ValueError,TypeError):
         return rejected("Invalid Account SID, Auth Token or international calling number format.")
@@ -121,6 +116,8 @@ def verify(name,confirmation=None):
                 return {**account,"live_calls_enabled":False}
             from abenext_engage.twilio_number_policy import number_read
             number=licensed_verification("twilio-number",{"connection":name,"account":data["sid"],"number":data["calling_number"]},lambda:number_read(data["sid"],data["token"],data["calling_number"]),lambda r:r.get("verified") is True)
+            from abenext_engage.ai_verification import record
+            record(path_for(name),{"check":"twilio"},{"verified":True})
             return {**account,"reason":account["reason"]+"; "+number["reason"],"number_verified":number["verified"],"live_calls_enabled":False}
     except Exception:
         return {"state":"Unverified","reason":"Account verification unavailable","live_calls_enabled":False}

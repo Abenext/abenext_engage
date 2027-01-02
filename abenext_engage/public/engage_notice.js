@@ -25,7 +25,50 @@
   }
   function report(text,kind="error",title=null){if(text){queue.push({text:String(text),kind,title:title||({success:"Success",warning:"Please review",error:"Error"}[kind]||"Please review")});next();}return text;}
   function confirm(text,title="Confirm action"){return new Promise(resolve=>{queue.push({text:String(text),kind:"warning",title,resolve});next();});}
-  window.EngageNotice=Object.freeze({report,confirm});
+  // Every list deletes the same way: ask, delete on the server, then load the list again.
+  const LOSES={contacts:"Follow-ups, planned calls and call reviews are deleted too.",followups:"Planned calls are cancelled.",chat:"All messages of this chat are deleted.",
+    rules:"Follow-ups are not called without a callback rule.",knowledge:"The AI no longer knows this text. If calls use it, press Turn On Calling again in Voice Studio."};
+  const UNSURE="Not confirmed. Reload the page and check.";
+  let deleting=false;
+  // Returns an empty text when the record is gone, otherwise the reason.
+  async function removeOne(kind,name,modified){
+    try{
+      const csrf=document.querySelector('meta[name="engage-csrf"]')?.content||"";
+      const response=await fetch("/api/method/abenext_engage.record_delete.delete",{method:"POST",credentials:"same-origin",cache:"no-store",headers:{"Accept":"application/json","Content-Type":"application/json","X-Frappe-CSRF-Token":csrf},body:JSON.stringify({kind,name,expected_modified:modified||null,confirmation:"DELETE_RECORD"})});
+      const done=(await response.json()).message;
+      return response.ok&&done?.deleted===true?"":done?.reason||UNSURE;
+    }catch(_){return UNSURE;}
+  }
+  function deleteButton(kind,row,title,after,disabled=false){
+    const b=document.createElement("button");b.type="button";b.className="studio-reset";b.textContent="Delete";b.disabled=disabled;
+    removable(b,()=>removeOne(kind,row.name,row.modified),after,LOSES[kind]||"");
+    b.addEventListener("click",async()=>{
+      if(deleting||!await confirm("“"+(title||"This record")+"” will be deleted. "+(LOSES[kind]||""),"Delete this record?"))return;
+      deleting=true;let problem;try{problem=await b.engageRemoval.run();}finally{deleting=false;}
+      if(problem)report(problem,"warning","Not deleted");else await after();
+    });return b;
+  }
+  // Lets a list delete several ticked rows with one question (engage_lists.js).
+  function removable(button,run,after,loses=""){button.engageRemoval={run,after,loses};return button;}
+  async function deleteMany(items,progress){
+    if(deleting||!items.length||!await confirm(items.length+(items.length===1?" record":" records")+" will be deleted. "+items[0].removal.loses,"Delete all selected?"))return;
+    deleting=true;const failed=[];
+    try{
+      for(const [i,item] of items.entries()){
+        progress(i+1,items.length);let problem="";
+        // A planned call may hold the records for a moment; wait for it.
+        for(let attempt=0;attempt<4;attempt++){
+          try{problem=await item.removal.run();}catch(_){problem=UNSURE;}
+          if(!/right now/.test(problem))break;
+          await new Promise(done=>setTimeout(done,2000));
+        }
+        if(problem)failed.push(item.title+": "+problem);
+      }
+    }finally{deleting=false;}
+    try{await items[0].removal.after();}catch(_){}
+    if(failed.length)report((items.length-failed.length)+" of "+items.length+" deleted. "+failed.slice(0,5).join(" ")+(failed.length>5?" And "+(failed.length-5)+" more.":""),"warning","Some records stay");
+  }
+  window.EngageNotice=Object.freeze({report,confirm,deleteButton,removable,deleteMany});
   document.addEventListener("invalid",e=>{
     const field=e.target;if(!field.form)return;if(invalidForm===field.form){e.preventDefault();return;}
     invalidForm=field.form;

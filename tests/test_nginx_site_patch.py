@@ -28,6 +28,10 @@ class NginxPatchTest(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     patch(source, SITE, PORT)
 
+    def test_certbot_options_are_known(self):
+        source = TARGET.replace("location /", "include /etc/letsencrypt/options-ssl-nginx.conf; location /")
+        self.assertEqual(patch(source, SITE, PORT).count("proxy_pass http://127.0.0.1:22968;"), 6)
+
     def test_changed_managed_port(self):
         with self.assertRaises(ValueError):
             patch(patch(TARGET, SITE, PORT), SITE, PORT + 1)

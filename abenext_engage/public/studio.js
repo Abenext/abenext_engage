@@ -48,7 +48,7 @@
     connection.value = linked;
     select.value = item ? item.name : "";
     byId("agent-detail-title").textContent=item?.agent_name||"New Agent";
-    byId("agent-detail-state").textContent=item?"Saved draft":"New draft";
+    byId("agent-detail-state").textContent=item?"Saved":"New";
     byId("agent-cancel").disabled=busy||!loaded;
     if(item?.ai_provider&&!Array.from(ai.options).some(o=>o.value===item.ai_provider))ai.add(new Option(item.ai_provider+" (configuration unavailable)",item.ai_provider));
     ai.value=item?.ai_provider||"";showAI();
@@ -85,11 +85,12 @@
       const tr=document.createElement("tr");
       const name=document.createElement("td"),link=document.createElement("button");
       const open=()=>openEditor(row.name);
-      link.type="button";link.className="engage-record-name";link.textContent=row.agent_name||"Unnamed agent";link.disabled=busy||!loaded;link.addEventListener("click",open);name.append(link);tr.append(name);
-      for(const value of [row.language,row.ai_provider,row.custom_provider||row.voice_provider]){const td=document.createElement("td");td.textContent=value||"—";tr.append(td);}
-      const td=document.createElement("td"),edit=document.createElement("button");edit.type="button";edit.textContent="Edit";edit.className="studio-reset";edit.disabled=busy||!loaded;edit.addEventListener("click",open);const del=document.createElement("button");del.type="button";del.textContent="Delete";del.className="provider-delete";del.disabled=busy||!loaded||!csrf;del.addEventListener("click",()=>requestDelete(row));td.append(edit,del);tr.append(td);list.append(tr);
+      link.type="button";link.className="engage-record-name";link.textContent=row.agent_name||"Unnamed agent";link.disabled=busy||!loaded;link.addEventListener("click",open);name.append(link);if(row.greeting)name.dataset.sub=row.greeting;tr.append(name);
+      for(const value of [row.language,row.ai_provider,row.voice,row.custom_provider||row.voice_provider,row.calling?"On":"Off"]){const td=document.createElement("td");td.textContent=value||"—";tr.append(td);}
+      const td=document.createElement("td"),edit=document.createElement("button");edit.type="button";edit.textContent="Edit";edit.className="studio-reset";edit.disabled=busy||!loaded;edit.addEventListener("click",open);const del=document.createElement("button");del.type="button";del.textContent="Delete";del.className="provider-delete";del.disabled=busy||!loaded||!csrf;del.addEventListener("click",()=>requestDelete(row));
+      window.EngageNotice?.removable(del,async()=>{const r=await api("delete_agent",{name:row.name,expected_modified:row.modified,confirmation:"DELETE_AGENT_DRAFT"});return r?.deleted===true?"":r?.reason||"Not confirmed. Reload the page and check.";},async()=>{try{await refresh();}catch(_){loaded=false;}renderAgents();});td.append(edit,del);tr.append(td);list.append(tr);
     }
-    if(!drafts.length){const tr=document.createElement("tr"),td=document.createElement("td");td.colSpan=5;td.textContent=loaded?"No saved agents.":"Agent list unavailable.";tr.append(td);list.append(tr);}
+    if(!drafts.length){const tr=document.createElement("tr"),td=document.createElement("td");td.colSpan=7;td.textContent=loaded?"No saved agents.":"Agent list unavailable.";tr.append(td);list.append(tr);}
   }
   function setBusy(value) {
     busy = value;
@@ -138,7 +139,7 @@
       connection.replaceChildren(new Option("No linked connection", ""));
       connections.forEach(row => connection.add(new Option(row.connection_name + " — " + (row.custom_provider || row.voice_provider), row.name)));
       connectionsLoaded = true;
-      byId("agent-connection-status").textContent = "Draft linking only. No live routing." + (result.message.truncated ? " Showing latest 100 connections." : "");
+      byId("agent-connection-status").textContent = "" + (result.message.truncated ? " Showing latest 100 connections." : "");
     } catch (_) {
       byId("agent-connection-status").textContent = "Provider list unavailable. Existing links will be preserved.";
     }
@@ -178,7 +179,7 @@
     try {
       const draft = await api("save_agent", payload);
       if (!draft || !draft.name) throw new Error("Missing ID");
-      message.textContent = "Draft saved. Live calling remains locked.";window.EngageNotice?.report(message.textContent,"success","Agent Saved");
+      message.textContent = "Agent saved.";window.EngageNotice?.report(message.textContent,"success","Agent Saved");
       requestedName=draft.name;window.history.replaceState(null,"",setupUrl(draft.name));
       try { await refresh(draft.name); }
       catch (_) { loaded = false; message.textContent = "Draft saved. Reload the page to refresh the list."; }
@@ -196,7 +197,7 @@
       preview();
       window.history.replaceState(null, "", setupUrl(""));
     }
-    message.textContent = csrf ? (setupPage?"Ready for offline draft configuration.":"") : "Session token unavailable. Reload the page.";
+    message.textContent = csrf ? (setupPage?"":"") : "Session token unavailable. Reload the page.";
   })
     .catch(() => { message.textContent = "Agent module unavailable. Complete the targeted schema upgrade and reload."; })
     .finally(() => setBusy(false));

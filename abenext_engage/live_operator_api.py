@@ -63,6 +63,17 @@ def selected_contact_number(contact_id):
     from abenext_engage.e2_api import resolved_contact
     return master_contact_number(resolved_contact(row))
 
+def calling_time(number,saved):
+    """Local time where the phone rings, so nobody is called at night by mistake."""
+    import datetime as dt
+    from zoneinfo import ZoneInfo
+    from abenext_engage.calling_hours import SETTING,hours,is_open,zone_for
+    try:zone=zone_for(number,saved)
+    except ValueError:return {"zone":None,"working":False,"hours":None}
+    now=dt.datetime.now(dt.timezone.utc)
+    span=hours(frappe.conf.get(SETTING))
+    return {"zone":zone,"working":is_open(now,zone,span),"hours":"%02d:00–%02d:00"%span}
+
 @frappe.whitelist(methods=["GET"])
 def contact_options(agent,revision):
     """Use the same site contact master as scheduled callbacks."""
@@ -74,14 +85,15 @@ def contact_options(agent,revision):
     if not frappe.db.exists("DocType","ABX Engage Contact"):
         return {"rows":[],"reason":"Engage contact directory unavailable."}
     rows=frappe.get_list("ABX Engage Contact",filters={"status":"Active"},
-                         fields=["name","contact_name","status","mobile_number","reference"],
+                         fields=["name","contact_name","status","mobile_number","reference","timezone"],
                          order_by="modified desc, name asc",limit_page_length=100)
     result=[]
     for row in rows:
         try:number=selected_contact_number(row.name)
         except ValueError:continue
         if permits(saved["settings"],"outgoing",number):
-            result.append({"name":row.name,"label":str(row.contact_name)[:140],"number":number})
+            local=calling_time(number,row.timezone)
+            result.append({"name":row.name,"label":str(row.contact_name)[:140],"number":number,**local})
     return {"rows":result,"reason":"Select an eligible active contact. Selection is not consent."}
 
 def runtime_state():
@@ -112,8 +124,10 @@ def start_call(agent,number,revision,request_id,contact_permission=False,charges
         if (stopped() or not saved or saved["agent"]!=agent or saved["revision"]!=revision or saved["route"]!=fingerprint
                 or selected_contact_number(contact_id)!=number or not permits(saved["settings"],"outgoing",number) or not isinstance(request_id,str) or not REQUEST.fullmatch("out:"+request_id)):
             raise PermissionError("Exact saved route and request required")
+        from abenext_engage.live_call_ledger import Ledger
+        Ledger(private_dir()).note_contact("out:"+request_id,contact_id)
         return exchange(private_dir(),{"action":"start","agent":agent,"revision":revision,"number":number,"request":request_id,
-                     "contact_permission":True,"charges_confirmed":True,"confirmation":confirmation},timeout=40)
+                     "contact_permission":True,"charges_confirmed":True,"confirmation":confirmation},timeout=60)
     except Exception:return {"submitted":False,"uncertain":True,"reason":"Call submission not confirmed; review history before retrying."}
 
 @frappe.whitelist(methods=["POST"])

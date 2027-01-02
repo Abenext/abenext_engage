@@ -63,6 +63,28 @@ class SignedCallFlowTests(unittest.IsolatedAsyncioTestCase):
         self.assertTrue(await summary_tick(self.ledger,self.load,fake_summary))
         self.assertFalse(await summary_tick(self.ledger,self.load,fake_summary))
         self.assertEqual(self.ledger.artifact(req,"summary"),"Fictional summary draft")
+    async def test_one_key_agrees_to_everything_and_picks_the_subject(self):
+        from abenext_engage.call_opening import validate
+        self.route.update(voice="Charon",opening=validate({"menu":[{"digit":"1","label":"Sales"},{"digit":"2","label":"Support"}]}))
+        first=fromstring(await self.flow.incoming(*self.signed(INCOMING,self.form)))
+        self.assertIn("for Support, press two",first.find("Gather/Say").text)
+        press=lambda digit:self.flow.consent(*self.signed(CONSENT,{**self.form,"Digits":digit}))
+        self.assertIsNotNone(fromstring(await press("7")).find("Gather"))
+        req="in:"+self.sid
+        with self.assertRaises(Denied):self.ledger.issue_media(req,self.sid,self.route["digest"])
+        tree=fromstring(await press("2"))
+        self.assertIsNone(tree.find("Say"))
+        token=tree.find("./Connect/Stream/Parameter").get("value")
+        self.assertEqual(self.ledger.claim_media(token,self.sid,self.route["digest"]),req)
+        self.assertEqual(self.flow.picked[self.sid][1]["label"],"Support")
+        self.ledger.close_media(req,time.time()+60,[{"role":"tester","text":"Fictional"}],None,None,True,{})
+    async def test_two_wrong_keys_end_the_call(self):
+        from abenext_engage.call_opening import validate
+        self.route.update(voice="Charon",opening=validate({}))
+        await self.flow.incoming(*self.signed(INCOMING,self.form))
+        press=lambda digit:self.flow.consent(*self.signed(CONSENT,{**self.form,"Digits":digit}))
+        self.assertIsNotNone(fromstring(await press("5")).find("Gather"))
+        self.assertEqual([x.tag for x in fromstring(await press("5"))],["Hangup"])
     async def test_outgoing_confirmation_and_duplicate(self):
         number="+12025550103"
         request="d"*32

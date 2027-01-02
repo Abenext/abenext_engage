@@ -17,7 +17,7 @@ def summary(path,settings,label):
         if data["fingerprint"]!=fingerprint(path,settings) or data["verified"] is not True:
             return {"verified":False}
         timestamp=datetime.strptime(data["at"],"%Y-%m-%d %H:%M:%S").strftime("%Y-%m-%d %H:%M:%S")
-        return {"verified":True,"verified_at":timestamp,"state":label+" verified (last check; live runtime not tested)"}
+        return {"verified":True,"verified_at":timestamp,"state":label+" verified"}
     except Exception:
         return {"verified":False}
 

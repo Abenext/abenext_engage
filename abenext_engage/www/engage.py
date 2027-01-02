@@ -24,6 +24,8 @@ def get_context(context):
         frappe.get_installed_apps(),
         frappe.session.user,
     )
+    from abenext_engage.dashboard_status import summary
+    context.engage_status = summary()
     context.attempts = []
     if context.test_enabled:
         context.attempts = frappe.get_all(

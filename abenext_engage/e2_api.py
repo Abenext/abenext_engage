@@ -39,8 +39,14 @@ def validate_links(kind, values):
                 raise ValueError("Linked record belongs to a different contact")
 
 
+def meeting_fields(spec):
+    from abenext_engage import meetings
+    return meetings.FIELDS if spec["doctype"]==meetings.FOLLOW and meetings.available() else ()
+
+
 def record_fields(spec):
-    return ["name", *spec["fields"], "modified"]
+    # A field that is newer than this site's table is left out until the record type is reloaded.
+    return ["name", *(f for f in spec["fields"] if f!="email_id" or frappe.db.has_column(spec["doctype"],f)), *meeting_fields(spec), "modified"]
 
 
 def connect_customer(reference,*,for_update=False):
@@ -110,13 +116,19 @@ def list_records(kind):
                 linked={}
         names={key:live_job_id(ids[0]) for key,ids in linked.items() if len(ids)==1}
         jobs=frappe.get_all("ABX Engage Execution",filters={"mode":LIVE_MODE,"name":["in",list(names.values())]},
-            fields=["name","state","reason"],limit_page_length=100) if names else []
+            fields=["name","state","reason","modified"],limit_page_length=100) if names else []
         by_id={job.name:job for job in jobs}
         for row in result:
             job=by_id.get(names.get(row["name"]))
             if job:
                 row["callback_state"]=job.state
                 row["callback_reason"]=job.reason
+                if job.state in ("Scheduled","Retry scheduled"):row["callback_job"],row["callback_modified"]=job.name,str(job.modified)
+        if kind=="followups":
+            from abenext_engage.auto_callbacks import explain
+            explain(result)
+            from abenext_engage.meetings import explain as explain_meetings
+            explain_meetings(result)
     return {"rows":result,"truncated":len(rows)>100}
 
 
@@ -173,6 +185,55 @@ def link_options(kind):
     return result
 
 
+def same_already(kind,clean,name=None):
+    """One sentence when this contact or follow-up exists already: two of them would mean two calls."""
+    other={"name":["!=",name or ""]}
+    if kind=="contacts" and clean.get("mobile_number") and not clean["reference"].startswith("CONNECT-"):
+        if name and frappe.db.get_value("ABX Engage Contact",name,"mobile_number")==clean["mobile_number"]:return ""
+        found=frappe.db.get_value("ABX Engage Contact",{"mobile_number":clean["mobile_number"],**other},"contact_name")
+        if found:return "This number is already saved for "+str(found)+". Open that contact instead."
+    if kind=="followups" and clean["status"]=="Pending":
+        pending=frappe.get_all("ABX Engage Follow Up",filters={"contact":clean["contact"],"status":"Pending",**other},fields=["name","subject","due_date","due_time"],limit_page_length=100)
+        # One whose call was made, cancelled or stopped does not ring again, so a new one is no repetition.
+        from abenext_engage.execution_policy import live_job_id
+        over=set(frappe.get_all("ABX Engage Execution",filters={"name":["in",[live_job_id(r.name) for r in pending]],"state":["in",["Completed","Cancelled","Blocked"]]},pluck="name")) if pending else set()
+        pending=[r for r in pending if live_job_id(r.name) not in over]
+        same=lambda row:str(row.subject).strip().lower()==clean["subject"].strip().lower()
+        for row in pending:
+            if same(row):return "This contact already has a pending follow-up with this subject, for "+frappe.utils.formatdate(row.due_date,"d MMM yyyy")+". Change that one instead."
+            if str(row.due_date)==str(clean["due_date"]) and str(frappe.utils.get_time(row.due_time))[:5]==str(frappe.utils.get_time(clean["due_time"]))[:5]:
+                return "This contact already has a pending follow-up at this time: "+str(row.subject)+"."
+    return ""
+
+
+def called_again(old,clean):
+    """A follow-up that already has a call gets a new time: one call belongs to one follow-up,
+    so this one is closed and a new one takes its place. Returns None when nothing has to move."""
+    from abenext_engage.execution_policy import live_job_id,new_time
+    if old.status!="Pending" or clean["status"]!="Pending":return None
+    if not frappe.db.exists("DocType","ABX Engage Execution") or not frappe.db.exists("ABX Engage Execution",live_job_id(old.name)):return None
+    from abenext_engage.execution_api import callback_write,lock
+    clock=lambda day,time:(str(day),str(frappe.utils.get_time(time))[:5])
+    changed=clock(old.due_date,old.due_time)!=clock(clean["due_date"],clean["due_time"]) or old.timezone!=clean["timezone"]
+    try:
+        with lock():
+            job=frappe.get_doc("ABX Engage Execution",live_job_id(old.name),for_update=True)
+            step=new_time(job.state,changed)
+            if step=="keep":return None
+            if step=="wait":raise RuntimeError("Call in progress")
+            if job.state in ("Scheduled","Retry scheduled"):
+                callback_write(job,{"state":"Cancelled","last_outcome":"Cancelled","reason":"Changed: see the new follow-up."})
+            old.status="Cancelled"
+            old.notes=((old.notes or "")+"\nChanged: see the new follow-up.").strip()[-1000:]
+            old.save(ignore_permissions=True)
+            new=frappe.get_doc({"doctype":old.doctype,**clean});new.insert(ignore_permissions=True)
+            frappe.db.commit()
+            return new
+    except RuntimeError as exc:
+        if str(exc) not in ("Call in progress","Another E1 operation is active"):raise
+        frappe.throw("A call is being made or checked right now. Try again in two minutes.")
+
+
 @frappe.whitelist(methods=["POST"])
 def save_record(kind, values, name=None, expected_modified=None):
     require_admin()
@@ -182,6 +243,8 @@ def save_record(kind, values, name=None, expected_modified=None):
             values = json.loads(values)
         if kind=="contacts" and name and valid_id(name) and isinstance(values,dict) and "mobile_number" not in values:
             values={**values,"mobile_number":frappe.db.get_value(spec["doctype"],name,"mobile_number") or ""}
+        if kind=="contacts" and name and valid_id(name) and isinstance(values,dict) and "email_id" not in values and "email_id" in record_fields(spec):
+            values={**values,"email_id":frappe.db.get_value(spec["doctype"],name,"email_id") or ""}
         if kind=="followups" and name and valid_id(name) and isinstance(values,dict):
             # The unified editor no longer exposes the legacy commitment link.
             # Keep existing references even when an older/newer client omits it.
@@ -209,10 +272,16 @@ def save_record(kind, values, name=None, expected_modified=None):
             raise ValueError("Invalid record ID")
     except (ValueError, TypeError) as exc:
         frappe.throw(str(exc))
+    twice=same_already(kind,clean,name)
+    if twice:return {"duplicate":twice}
     if name:
         doc = frappe.get_doc(spec["doctype"], name)
         if not expected_modified or str(doc.modified) != str(expected_modified):
             frappe.throw("Record changed; reload before editing")
+        moved=called_again(doc,clean) if kind=="followups" else None
+        if moved:return public_row(moved,spec)
+        if kind=="followups" and doc.get("meeting_state")=="Confirmed" and (str(doc.due_date),normalize_time(doc.due_time),doc.timezone)!=(clean["due_date"],clean["due_time"],clean["timezone"]):
+            doc.meeting_state="Requested" # the client knows only the old time
         doc.update(clean)
         doc.save(ignore_permissions=True)
     else:

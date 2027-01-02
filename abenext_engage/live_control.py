@@ -14,6 +14,21 @@ def directory(private,create=False):
         raise PermissionError("Protected control directory required")
     return path
 
+def clear_stale(path):
+    """After a crash or a power cut the old socket file stays behind and would stop every restart.
+    Only our own socket that nobody listens on is removed; a running service is never replaced."""
+    try:st=path.lstat()
+    except FileNotFoundError:return False
+    if not stat.S_ISSOCK(st.st_mode) or st.st_uid!=os.getuid():
+        raise PermissionError("Unexpected file at the control socket")
+    with socket.socket(socket.AF_UNIX,socket.SOCK_STREAM) as probe:
+        probe.settimeout(3)
+        try:probe.connect(str(path))
+        except ConnectionRefusedError:
+            path.unlink()
+            return True
+    raise RuntimeError("The voice service is already running")
+
 def exchange(private,message,timeout=40):
     path=directory(private)/"control.sock"
     st=path.lstat()

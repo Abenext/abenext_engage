@@ -3,8 +3,6 @@ import json
 import frappe
 from abenext_engage import __version__
 from abenext_engage.e2_api import require_admin
-from abenext_engage.acceptance_policy import phases
-from abenext_engage.testing_matrix import milestones
 from abenext_engage.e6_policy import SETTINGS_FIELDS, DEFAULTS, DOCTYPES, ROUTES, validate_settings
 
 DT="ABX Engage Settings"
@@ -18,6 +16,11 @@ def require_settings():
 
 def public_settings(doc):
     return validate_settings({key:doc.get(key) or DEFAULTS[key] for key in SETTINGS_FIELDS})
+
+
+def company_name():
+    """The name callers hear; empty until the owner saves one in Settings."""
+    return " ".join(str(frappe.db.get_single_value(DT,"company_name") or "").split())[:100]
 
 
 @frappe.whitelist(methods=["GET"])
@@ -71,7 +74,7 @@ def readiness():
                              "mode":state.get("authorization_mode") if live else None,
                              "central_grant_active":central,"stop_requested":state.get("stop_requested") is True},
             "licensing":vars(licence),
-            "phase_checks":phases(),"milestones":milestones(),"mode":"Administrator setup"}
+            "mode":"Administrator setup"}
 
 
 @frappe.whitelist(methods=["POST"])

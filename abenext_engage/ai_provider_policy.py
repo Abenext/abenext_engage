@@ -6,14 +6,14 @@ from abenext_engage.gemini_policy import MODELS as GEMINI_MODELS, VOICES as GEMI
 from abenext_engage.ai_policy import FIELDS, MODELS, VOICES, validate_settings
 
 CATALOG = (
-    ("OpenAI", "Cloud API", "Existing isolated OpenAI adapter; live calling not enabled."),
-    ("Google Gemini", "Cloud / eligible free tier", "Secure key setup and model metadata check available. Audio runtime pending; free usage depends on model, region and account."),
-    ("Ollama", "Local AI", "Adapter and speech components required. Local hardware and hosting costs apply."),
-    ("Anthropic Claude", "Cloud API", "Text intelligence adapter and separate speech components required."),
-    ("Azure OpenAI", "Cloud / enterprise", "Azure deployment and authentication adapter required."),
-    ("Deepgram", "Voice AI", "Voice agent or speech adapter required."),
-    ("ElevenLabs", "Voice AI", "Conversation and speech adapter required."),
-    ("Custom AI Provider", "Custom", "Custom adapter required; no arbitrary endpoint requests."),
+    ("OpenAI", "Cloud API", "For chat and voice trials. Phone calls use Google Gemini."),
+    ("Google Gemini", "Cloud / eligible free tier", "For phone calls, chat and voice trials. Free use depends on the model, your region and your Google account."),
+    ("Ollama", "Local AI", "Runs on your own server. Your server administrator connects it first."),
+    ("Anthropic Claude", "Cloud API", "For chat. Voice trials also need an ElevenLabs account."),
+    ("Azure OpenAI", "Cloud / enterprise", "For voice trials with your own Azure deployment."),
+    ("Deepgram", "Voice AI", "For voice trials in English."),
+    ("ElevenLabs", "Voice AI", "Gives a voice to Claude, Ollama and custom AI in voice trials."),
+    ("Custom AI Provider", "Custom", "Your own AI server. Your server administrator connects it first."),
 )
 
 PROVIDERS = tuple(entry[0] for entry in CATALOG)

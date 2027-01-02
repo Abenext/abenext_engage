@@ -32,7 +32,7 @@ def credential_status():
         from abenext_engage.ai_api import public_preference,DT
         from abenext_engage.ai_verification import summary
         settings=public_preference(frappe.get_single(DT))
-        return {"configured":True,"state":"API key stored securely; model access not yet verified",**summary(path(),settings,"Model access")}
+        return {"configured":True,"state":"API key saved",**summary(path(),settings,"Model access")}
     except FileNotFoundError:
         return {"configured":False,"state":"API key not configured"}
     except Exception:

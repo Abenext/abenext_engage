@@ -17,6 +17,11 @@ def field_limits():
             "daily_calls":{"min":1,"max":MAX_SAFE_INTEGER},
             "retention_days":{"min":1,"max":retention_max}}
 
+def longest_call(central):
+    """Signed (commercial) calls use one Gemini connection, which lasts about ten minutes."""
+    from abenext_engage.gemini_telephone_session import MAX_CALL_SECONDS
+    return MAX_CALL_SECONDS if central else MAX_PROVIDER_SECONDS
+
 FLAGS=("incoming","outgoing","automatic_greeting","recording","transcript","automatic_summary")
 LEGACY_FIELDS=set(FLAGS)|{"max_seconds","daily_calls","retention_days","allowed_numbers"}
 FIELDS=LEGACY_FIELDS|{"incoming_mode","outgoing_mode","blocked_numbers"}

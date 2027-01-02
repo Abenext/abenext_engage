@@ -68,6 +68,7 @@ class Ledger:
             db.execute("CREATE TABLE IF NOT EXISTS central_call_claim (request TEXT PRIMARY KEY REFERENCES attempts(request), digest TEXT NOT NULL)")
             db.execute("CREATE TABLE IF NOT EXISTS live_callback_context (request TEXT PRIMARY KEY REFERENCES attempts(request), payload BLOB NOT NULL)")
             db.execute("CREATE TABLE IF NOT EXISTS live_route_archive (digest TEXT PRIMARY KEY, payload BLOB NOT NULL)")
+            db.execute("CREATE TABLE IF NOT EXISTS call_contact (request TEXT PRIMARY KEY, contact TEXT NOT NULL)")
             db.execute("CREATE TABLE IF NOT EXISTS live_end_requests (request TEXT PRIMARY KEY REFERENCES attempts(request))")
             db.execute("CREATE TABLE IF NOT EXISTS live_carrier_observation (request TEXT PRIMARY KEY REFERENCES attempts(request), status TEXT NOT NULL, duration_seconds INTEGER, observed_at TEXT NOT NULL)")
             db.execute("""CREATE TABLE IF NOT EXISTS media_tickets(
@@ -153,6 +154,28 @@ class Ledger:
             db.execute("DELETE FROM live_callback_context WHERE request=?",(request,))
             return purpose
 
+    def note_contact(self,request,contact):
+        """Which saved contact a hand-started call is for. No number is kept."""
+        if not isinstance(request,str) or not request.startswith("out:") or not REQUEST.fullmatch(request):raise Denied("Invalid request")
+        with self.transaction() as db:
+            db.execute("INSERT OR IGNORE INTO call_contact(request,contact) VALUES(?,?)",(request,contact))
+
+    def finished_contact_calls(self):
+        """Only calls with a confirmed carrier result; uncertain calls stay untouched."""
+        with self.transaction() as db:
+            return [dict(row) for row in db.execute("""SELECT c.request,c.contact,a.terminal FROM call_contact c
+                JOIN attempts a ON a.request=c.request WHERE a.state='terminal' ORDER BY a.created LIMIT 50""").fetchall()]
+
+    def forget_contact_call(self,request):
+        with self.transaction() as db:
+            db.execute("DELETE FROM call_contact WHERE request=?",(request,))
+
+    def recent_outcomes(self,limit=5):
+        """When the last calls were made and how the carrier ended them. No numbers."""
+        with self.transaction() as db:
+            return [dict(row) for row in db.execute("""SELECT a.created,a.direction,a.state,a.terminal,o.duration_seconds FROM attempts a
+                LEFT JOIN live_carrier_observation o ON o.request=a.request ORDER BY a.created DESC LIMIT ?""",(int(limit),)).fetchall()]
+
     def callback_observation(self,request):
         """Read exact durable carrier outcome; never infer from a missing row."""
         if not isinstance(request,str) or not REQUEST.fullmatch(request):raise Denied("Invalid request")
@@ -217,6 +240,41 @@ class Ledger:
             try:db.execute("INSERT INTO carrier_dispatch VALUES(?)",(request,))
             except sqlite3.IntegrityError:raise Denied("Provider write already claimed; no retry") from None
         return True
+
+    def release_unsent(self,request):
+        """A reservation that never reached the provider write is a failed call, not an open one."""
+        if not isinstance(request,str) or not request.startswith("out:") or not REQUEST.fullmatch(request):raise Denied("Invalid request")
+        with self.transaction() as db:
+            changed=db.execute("""UPDATE attempts SET state='terminal',terminal='failed' WHERE request=? AND sid IS NULL
+                AND state IN ('reserved','uncertain') AND request NOT IN (SELECT request FROM carrier_dispatch)""",(request,)).rowcount
+            if changed:db.execute("DELETE FROM live_callback_context WHERE request=?",(request,))
+            return changed==1
+
+    def release_lost(self,request):
+        """Only after the provider refused the call, or its own list shows that it does not exist."""
+        if not isinstance(request,str) or not request.startswith("out:") or not REQUEST.fullmatch(request):raise Denied("Invalid request")
+        with self.transaction() as db:
+            changed=db.execute("UPDATE attempts SET state='terminal',terminal='failed' WHERE request=? AND sid IS NULL AND state IN ('reserved','uncertain')",(request,)).rowcount
+            if changed:db.execute("DELETE FROM live_callback_context WHERE request=?",(request,))
+            return changed==1
+
+    def lost_call(self,request):
+        with self.transaction() as db:
+            row=db.execute("""SELECT a.request,a.digest,c.peer_hash FROM attempts a JOIN live_context c ON c.request=a.request
+                WHERE a.request=? AND a.direction='outgoing' AND a.sid IS NULL AND a.state IN ('reserved','uncertain')""",(request,)).fetchone()
+            if not row:raise Denied("No lost call")
+            return dict(row)
+
+    @staticmethod
+    def is_peer(lost,number):
+        return isinstance(number,str) and hmac.compare_digest(lost["peer_hash"],hashlib.sha256((lost["digest"]+number).encode()).hexdigest())
+
+    def adopt(self,request,sid):
+        """Bind the provider's own record of a lost call; it then ends like any other."""
+        if not isinstance(sid,str) or not CALL_SID.fullmatch(sid):raise Denied("Invalid carrier identity")
+        with self.transaction() as db:
+            if db.execute("UPDATE attempts SET sid=?,state='uncertain' WHERE request=? AND sid IS NULL AND state IN ('reserved','uncertain')",(sid,request)).rowcount!=1:
+                raise Denied("Cannot bind carrier identity")
 
     def bound_attempt(self,request):
         if not isinstance(request,str) or not REQUEST.fullmatch(request):raise Denied("Invalid request")

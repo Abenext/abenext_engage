@@ -171,13 +171,14 @@
       remove.type="button";remove.className="provider-delete";remove.textContent="Delete";
       remove.disabled=busy||testing||!loaded||!csrf||row.status!=="Draft";
       remove.addEventListener("click",()=>deleteProvider(row));
+      window.EngageNotice?.removable(remove,async()=>{const r=await api("delete_provider",{name:row.name,expected_modified:row.modified,confirmation:"DELETE_PROVIDER_DRAFT"});return r?.deleted===true?"":r?.reason||"Not confirmed. Reload the page and check.";},async()=>{try{await refresh();}catch(_){loaded=false;render();}});
       actions.append(button,remove);td.append(actions);tr.append(td);list.append(tr);
     });
     if (!matches.length) {
       const tr=document.createElement("tr"),td=document.createElement("td");td.colSpan=6;td.textContent=loaded?"No matching saved connections.":"Saved connections unavailable.";tr.append(td);list.append(tr);
     }
     id("provider-refresh").disabled=busy||testing;
-    id("provider-list-status").textContent = loaded ? matches.length+" of "+rows.length+" saved drafts"+(truncated?" (latest 100 only)":"") : "Saved connections could not be refreshed. Use Refresh List.";
+    id("provider-list-status").textContent = loaded ? matches.length+" of "+rows.length+" providers"+(truncated?" (latest 100 only)":"") : "Saved connections could not be refreshed. Use Refresh List.";
   }
   async function deleteProvider(row) {
     if(busy||testing||!loaded||!csrf||row.status!=="Draft")return;
