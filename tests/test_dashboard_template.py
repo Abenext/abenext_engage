@@ -64,7 +64,7 @@ class DashboardTests(unittest.TestCase):
                "engage_queue","engage_execution","engage_knowledge","engage_channels")
         for page in pages:
             html=self.render(page)
-            self.assertIn("engage_lists.js?v=0.1.122&amp;ui=16",html)
+            self.assertIn("engage_lists.js?v=0.1.122&amp;ui=17",html)
             self.assertIn('class="provider-table"',html)
         js=(ROOT/"abenext_engage/public/engage_lists.js").read_text()
         css=(ROOT/"abenext_engage/public/engage.css").read_text()

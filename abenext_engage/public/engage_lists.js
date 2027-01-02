@@ -160,6 +160,9 @@ function enhance(table){
   menuButton("Select all visible",()=>{for(const r of records())if(!r.hidden)rowSelection.get(r).checked=true;render();},!records().some(r=>!r.hidden));
   menuButton("Clear selection",()=>{for(const r of records())rowSelection.get(r).checked=false;selectedOnly.checked=false;render();},!rows.length);
   menuButton("Export selected (CSV)",exportRows,!rows.length);
+  // Only rows that can be seen: a ticked row behind a filter is not deleted.
+  const going=action<0?[]:rows.filter(r=>!r.hidden).flatMap(r=>{const b=Array.from(r.cells[action+1].querySelectorAll("button")).find(x=>x.engageRemoval&&!x.disabled);return b?[{removal:b.engageRemoval,title:r.cells[1].textContent.trim().slice(0,60)}]:[];});
+  if(going.length)menuButton("Delete selected ("+going.length+")",()=>window.EngageNotice.deleteMany(going,(i,n)=>{actionSummary.textContent="Deleting "+i+" of "+n+"…";})).dataset.actionKind="delete";
   if(action>=0){
    actionItems.append(make("div","engage-list-action-hint",rows.length===1?"Record actions":"Select one record for record actions."));
    if(rows.length===1){

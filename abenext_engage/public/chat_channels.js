@@ -46,9 +46,11 @@ async function list(){
  for(const [c,d] of saved){const tr=document.createElement("tr");cell(tr,c.label);cell(tr,d.profile?.label);cell(tr,names[d.profile?.agent]||d.profile?.agent);cell(tr,d.unavailable?"Can't be read":!d.route_ready?"Needs review":c.id==="website"?(chatOn?"On":"Off"):"Not connected");
   const td=cell(tr,"");td.textContent="";const b=document.createElement("button");b.type="button";b.className="studio-reset";b.textContent="Edit";b.addEventListener("click",()=>openForm(c.id,"Edit "+c.label));td.append(b);
   const x=document.createElement("button");x.type="button";x.className="studio-reset";x.textContent="Delete";x.disabled=!csrf||!d.revision;
-  x.addEventListener("click",async()=>{if(!await window.EngageNotice.confirm(c.label+" and its saved access details will be deleted."+(c.id==="website"?" The chat and phone buttons on your website stop working.":""),"Delete this channel?"))return;
-   try{const r=await api("clear",{channel:c.id,expected_revision:d.revision,confirmation:"REMOVE_CHAT_CHANNEL_SETUP"},true);if(!r.removed)window.EngageNotice.report(r.reason||"Not confirmed. Reload the page.","warning","Not deleted");}catch(_){window.EngageNotice.report("Not confirmed. Reload the page and check.","warning","Not deleted");}
-   list();});td.append(x);body.append(tr);}
+  const loses=c.id==="website"?"The chat and phone buttons on your website stop working.":"Its saved access details are deleted too.";
+  const clear=async()=>{try{const r=await api("clear",{channel:c.id,expected_revision:d.revision,confirmation:"REMOVE_CHAT_CHANNEL_SETUP"},true);return r.removed?"":r.reason||"Not confirmed. Reload the page.";}catch(_){return "Not confirmed. Reload the page and check.";}};
+  window.EngageNotice.removable(x,clear,list,loses);
+  x.addEventListener("click",async()=>{if(!await window.EngageNotice.confirm(c.label+" will be deleted. "+loses,"Delete this channel?"))return;
+   const problem=await clear();if(problem)window.EngageNotice.report(problem,"warning","Not deleted");list();});td.append(x);body.append(tr);}
  if(!saved.length){const tr=document.createElement("tr"),td=document.createElement("td");td.colSpan=5;td.textContent=failed?"Channels unavailable. Reload the page.":"No channels yet.";tr.append(td);body.append(tr);}
  listStatus.textContent=failed?"Some channels could not be loaded.":saved.length+" of "+channels.length+" channels set up";
  const free=channels.filter(c=>!saved.some(([x])=>x.id===c.id));add.disabled=!enabled||!free.length;add.onclick=()=>openForm((free[0]||channels[0]).id,"Add channel");

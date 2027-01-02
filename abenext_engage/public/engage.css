@@ -928,3 +928,5 @@ body.engage-workspace #go-live code{overflow-wrap:anywhere;color:var(--navy)}
 #voice-studio .vs-progress{max-width:640px;margin-inline:auto}
 #voice-studio [hidden]{display:none!important}
 body.engage-workspace input.engage-stored::placeholder{color:#0f172a;opacity:1}
+
+.engage-list-action-menu>button[data-action-kind=delete]{color:#b42318}

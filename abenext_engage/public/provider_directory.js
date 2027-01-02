@@ -171,6 +171,7 @@
       remove.type="button";remove.className="provider-delete";remove.textContent="Delete";
       remove.disabled=busy||testing||!loaded||!csrf||row.status!=="Draft";
       remove.addEventListener("click",()=>deleteProvider(row));
+      window.EngageNotice?.removable(remove,async()=>{const r=await api("delete_provider",{name:row.name,expected_modified:row.modified,confirmation:"DELETE_PROVIDER_DRAFT"});return r?.deleted===true?"":r?.reason||"Not confirmed. Reload the page and check.";},async()=>{try{await refresh();}catch(_){loaded=false;render();}});
       actions.append(button,remove);td.append(actions);tr.append(td);list.append(tr);
     });
     if (!matches.length) {
